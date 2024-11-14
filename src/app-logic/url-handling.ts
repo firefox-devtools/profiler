@@ -205,6 +205,7 @@ type BaseQuery = {
   sourceViewIndex: number;
   sourceViewPretty: null | undefined;
   assemblyView: string;
+  activeFlows: string;
 };
 
 type CallTreeQuery = BaseQuery & {
@@ -455,6 +456,9 @@ export function getQueryStringFromUrlState(urlState: UrlState): string {
           urlState.profileSpecific.markerTableSort
         );
       }
+      query.activeFlows =
+        encodeUintArrayForUrlComponent(urlState.profileSpecific.activeFlows) ||
+        undefined;
       break;
     case 'network-chart':
       query = baseQuery as NetworkQueryShape;
@@ -599,6 +603,8 @@ export function stateFromLocation(
     implementation = query.implementation;
   }
 
+  const activeFlows = decodeUintArrayFromUrlComponent(query.activeFlows ?? '');
+
   const transforms: { [key: string]: Transform[] } = {};
   if (selectedThreadsKey !== null) {
     transforms[selectedThreadsKey] = parseTransforms(query.transforms);
@@ -701,6 +707,7 @@ export function stateFromLocation(
       transforms,
       sourceView,
       assemblyView,
+      activeFlows,
       isBottomBoxOpenPerPanel,
       isBottomBoxFullscreen: query.bottomFullscreen || false,
       timelineType: validateTimelineType(query.timelineType),
