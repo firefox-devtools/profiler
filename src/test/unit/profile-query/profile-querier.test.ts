@@ -46,6 +46,7 @@ import { mergeProfilesForDiffing } from 'firefox-profiler/profile-logic/merge-co
 import { stateFromLocation } from 'firefox-profiler/app-logic/url-handling';
 import { getFunctionHandle } from 'firefox-profiler/profile-query/function-map';
 import {
+  describeSpec,
   IMPLEMENTATION_NAMES,
   implementationName,
   parseImplementationName,
@@ -1041,6 +1042,87 @@ describe('ProfileQuerier', function () {
       const combined = await querier.threadSamplesTopDown();
       expect(combined.implementation).toBe('combined');
       expect(collectTreeNames(combined.regularCallTree)).toContain('Y');
+    });
+
+    it('focus-self with the JS implementation shows the native code of the JS self time', async function () {
+      const { querier, funcNames } = querierWithJsAndNative();
+
+      const result = await querier.threadSamplesTopDown(
+        undefined,
+        undefined,
+        false,
+        undefined,
+        [
+          {
+            type: 'focus-self',
+            funcIndex: funcNames['X.js'],
+            implementation: 'js',
+          },
+        ]
+      );
+
+      const root = result.regularCallTree;
+      const rootNames = (root.children ?? []).map((child) => child.name);
+      expect(rootNames).toEqual(['X.js']);
+      const xChildren = root.children![0].children ?? [];
+      expect(xChildren.map((child) => child.name).sort()).toEqual([
+        'W',
+        'Y',
+        'Z',
+      ]);
+      expect(collectTreeNames(root)).not.toContain('A.js');
+    });
+
+    it('describes focus-self filters with the CLI implementation names', function () {
+      const { querier, funcNames } = querierWithJsAndNative();
+      const x = funcNames['X.js'];
+
+      querier.filterPush({
+        type: 'focus-self',
+        funcIndex: x,
+        implementation: 'js',
+      });
+      querier.filterPush({
+        type: 'focus-self',
+        funcIndex: x,
+        implementation: 'combined',
+      });
+      expect(
+        querier.filterList().filters.map((filter) => filter.description)
+      ).toEqual([`focus-self: f-${x} (script)`, `focus-self: f-${x}`]);
+
+      expect(
+        describeSpec({
+          type: 'focus-self',
+          funcIndex: x,
+          implementation: 'cpp',
+        })
+      ).toBe(`focus-self: f-${x} (native)`);
+    });
+
+    it('carries the implementation and focus-self into permalinks', async function () {
+      const { store, querier, funcNames } = querierWithJsAndNative();
+      store.dispatch(profilePublished('abc123', 'my profile', null));
+
+      const result = await querier.permalink({
+        tab: 'calltree',
+        implementation: 'js',
+        sampleFilters: [
+          {
+            type: 'focus-self',
+            funcIndex: funcNames['X.js'],
+            implementation: 'js',
+          },
+        ],
+      });
+      const url = new URL(result.url);
+      expect(url.searchParams.get('implementation')).toBe('js');
+      expect(url.searchParams.get('transforms')).toBe(
+        `ffs-js-${funcNames['X.js']}`
+      );
+
+      const plain = new URL((await querier.permalink()).url);
+      expect(plain.searchParams.has('implementation')).toBe(false);
     });
   });
 

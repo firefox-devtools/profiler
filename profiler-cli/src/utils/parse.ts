@@ -7,6 +7,7 @@
  */
 
 import { assertExhaustiveCheck } from 'firefox-profiler/utils/types';
+import { parseImplementationName } from 'firefox-profiler/profile-query/filter-stack';
 import type { SampleFilterSpec } from '../protocol';
 
 /**
@@ -27,6 +28,26 @@ export function parseFuncList(value: string): number[] {
     }
     return parseInt(m[1], 10);
   });
+}
+
+/**
+ * Parse a `--focus-self` value: a function handle with an optional
+ * implementation suffix, e.g. "f-12" or "f-12:script".
+ */
+export function parseFocusSelf(value: string): SampleFilterSpec {
+  const m = /^f-(\d+)(?::(\w+))?$/.exec(value.trim());
+  const implementation = m ? parseImplementationName(m[2] ?? 'combined') : null;
+  if (!m || implementation === null) {
+    console.error(
+      `Error: invalid --focus-self value "${value.trim()}" (expected f-<N>, f-<N>:script or f-<N>:native)`
+    );
+    process.exit(1);
+  }
+  return {
+    type: 'focus-self',
+    funcIndex: parseInt(m[1], 10),
+    implementation,
+  };
 }
 
 /**
@@ -57,6 +78,7 @@ export interface EphemeralFilterOpts {
   excludesFunction?: string[];
   merge?: string[];
   rootAt?: string[];
+  focusSelf?: string[];
   includesFunction?: string[];
   includesPrefix?: string[];
   includesSuffix?: string[];
@@ -87,6 +109,9 @@ export function parseEphemeralFilters(
       throw new Error('--root-at takes exactly one function handle');
     }
     specs.push({ type: 'root-at', funcIndex: indexes[0] });
+  }
+  for (const v of opts.focusSelf ?? []) {
+    specs.push(parseFocusSelf(v));
   }
   for (const v of opts.includesFunction ?? []) {
     specs.push({ type: 'includes-function', funcIndexes: parseFuncList(v) });
@@ -126,6 +151,7 @@ export function parseFilterSpec(opts: EphemeralFilterOpts): SampleFilterSpec {
     'excludesFunction',
     'merge',
     'rootAt',
+    'focusSelf',
     'includesFunction',
     'includesPrefix',
     'includesSuffix',
@@ -143,6 +169,7 @@ export function parseFilterSpec(opts: EphemeralFilterOpts): SampleFilterSpec {
       '--excludes-function',
       '--merge',
       '--root-at',
+      '--focus-self',
       '--includes-function',
       '--includes-prefix',
       '--includes-suffix',
@@ -173,6 +200,8 @@ export function parseFilterSpec(opts: EphemeralFilterOpts): SampleFilterSpec {
         }
         return { type: 'root-at', funcIndex: indexes[0] };
       }
+      case 'focusSelf':
+        return parseFocusSelf(value);
       case 'includesFunction':
         return { type: 'includes-function', funcIndexes: parseFuncList(value) };
       case 'includesPrefix':

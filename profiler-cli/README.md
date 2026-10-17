@@ -150,16 +150,17 @@ profiler-cli thread info --thread t-0      # View info for specific thread witho
 
 These work ephemerally on `thread samples` / `thread functions`, and as persistent filters via `filter push`.
 
-| Flag                               | Description                                                        |
-| ---------------------------------- | ------------------------------------------------------------------ |
-| `--excludes-function <f-N>`        | Drop samples containing this function                              |
-| `--merge <f-N,...>`                | Remove functions from stacks (collapse them out)                   |
-| `--root-at <f-N>`                  | Re-root stacks at this function                                    |
-| `--includes-function <f-N,...>`    | Keep only samples containing any of these functions                |
-| `--includes-prefix <f-N,...>`      | Keep only samples whose stack starts with this root-first sequence |
-| `--includes-suffix <f-N>`          | Keep only samples whose leaf frame is this function                |
-| `--during-marker --search <text>`  | Keep only samples that fall during matching markers                |
-| `--outside-marker --search <text>` | Keep only samples that fall outside matching markers               |
+| Flag                                   | Description                                                           |
+| -------------------------------------- | --------------------------------------------------------------------- |
+| `--excludes-function <f-N>`            | Drop samples containing this function                                 |
+| `--merge <f-N,...>`                    | Remove functions from stacks (collapse them out)                      |
+| `--root-at <f-N>`                      | Re-root stacks at this function                                       |
+| `--focus-self <f-N[:script\|:native]>` | Keep only this function's self time; `:script` uses JS-only self time |
+| `--includes-function <f-N,...>`        | Keep only samples containing any of these functions                   |
+| `--includes-prefix <f-N,...>`          | Keep only samples whose stack starts with this root-first sequence    |
+| `--includes-suffix <f-N>`              | Keep only samples whose leaf frame is this function                   |
+| `--during-marker --search <text>`      | Keep only samples that fall during matching markers                   |
+| `--outside-marker --search <text>`     | Keep only samples that fall outside matching markers                  |
 
 For `filter push`, exactly one flag per push. For ephemeral use, multiple flags may be combined and applied left-to-right; the same flag may also be repeated (e.g. `--merge f-1 --merge f-2`).
 
