@@ -12,10 +12,15 @@ import { collectStrings } from '../utils/parse';
 import { sendCommand } from '../client';
 import { formatOutput } from '../output';
 import { CALL_TREE_SUMMARY_STRATEGIES } from 'firefox-profiler/profile-logic/profile-data';
+import {
+  IMPLEMENTATION_NAMES,
+  parseImplementationName,
+} from 'firefox-profiler/profile-query/filter-stack';
 import type {
   ClientCommand,
   CallTreeSummaryStrategy,
   CommandResult,
+  ImplementationFilter,
   PermalinkFormat,
 } from '../protocol';
 
@@ -135,6 +140,36 @@ export function addStrategyOption(cmd: Command): Command {
   return cmd.option(
     '--strategy <name>',
     `Data source to summarize: ${CALL_TREE_SUMMARY_STRATEGIES.join(', ')}. Allocation strategies report bytes instead of samples.`
+  );
+}
+
+/**
+ * Parse the optional --implementation flag and exit with an error if the
+ * value is not a valid implementation name.
+ */
+export function parseOptionalImplementationArg(
+  value: string | undefined
+): ImplementationFilter | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  const implementation = parseImplementationName(value);
+  if (implementation === null) {
+    console.error(
+      `Error: --implementation must be one of: ${IMPLEMENTATION_NAMES.join(', ')}`
+    );
+    process.exit(1);
+  }
+  return implementation;
+}
+
+/**
+ * Add the --implementation option to a command.
+ */
+export function addImplementationOption(cmd: Command): Command {
+  return cmd.option(
+    '--implementation <name>',
+    "Which frames stacks keep: combined (all frames, the default), script (JS only) or native (native only). Dropped frames are merged into their callers, so their time becomes the caller's self time"
   );
 }
 

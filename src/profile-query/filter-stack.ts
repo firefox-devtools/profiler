@@ -19,8 +19,53 @@
 import { addTransformToStack } from '../actions/profile-view';
 import type { SampleFilterSpec } from './types';
 import type { Store } from '../types/store';
-import type { ThreadsKey, Transform } from 'firefox-profiler/types';
+import type {
+  ImplementationFilter,
+  ThreadsKey,
+  Transform,
+} from 'firefox-profiler/types';
 import { assertExhaustiveCheck } from 'firefox-profiler/utils/types';
+
+/**
+ * The names profiler-cli uses for implementation filters. The URL and the
+ * transforms keep the web app's names ("js" and "cpp").
+ */
+export const IMPLEMENTATION_NAMES = ['combined', 'script', 'native'] as const;
+export type ImplementationName = (typeof IMPLEMENTATION_NAMES)[number];
+
+export function implementationName(
+  implementation: ImplementationFilter
+): ImplementationName {
+  switch (implementation) {
+    case 'combined':
+      return 'combined';
+    case 'js':
+      return 'script';
+    case 'cpp':
+      return 'native';
+    default:
+      throw assertExhaustiveCheck(implementation);
+  }
+}
+
+/**
+ * Return the implementation filter for a profiler-cli name, or null if the
+ * name is unknown.
+ */
+export function parseImplementationName(
+  name: string
+): ImplementationFilter | null {
+  switch (name) {
+    case 'combined':
+      return 'combined';
+    case 'script':
+      return 'js';
+    case 'native':
+      return 'cpp';
+    default:
+      return null;
+  }
+}
 
 /**
  * Build a human-readable description for a filter spec.
