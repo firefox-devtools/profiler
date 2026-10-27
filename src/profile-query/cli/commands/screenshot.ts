@@ -6,10 +6,9 @@
  * `profiler-cli screenshot` command.
  */
 
-import * as path from 'path';
 import type { Command } from 'commander';
-import { addGlobalOptions, runCommand } from './shared';
-import { parseLimitArg } from '../utils/parse';
+import { addGlobalOptions, type CommandContext } from './shared';
+import { parseLimitArg } from 'firefox-profiler/profile-query/cli/parse';
 
 const DEFAULT_FRAME_LIMIT = 20;
 
@@ -31,7 +30,7 @@ function addSelectionOptions(command: Command): Command {
 
 export function registerScreenshotCommand(
   program: Command,
-  sessionDir: string
+  ctx: CommandContext
 ): void {
   const screenshot = program
     .command('screenshot')
@@ -54,8 +53,7 @@ export function registerScreenshotCommand(
       opts.limit === undefined
         ? DEFAULT_FRAME_LIMIT
         : parseLimitArg('--limit', opts.limit);
-    await runCommand(
-      sessionDir,
+    await ctx.run(
       {
         command: 'screenshot',
         subcommand: 'list',
@@ -65,6 +63,11 @@ export function registerScreenshotCommand(
       opts
     );
   });
+
+  const { fileSystem } = ctx;
+  if (fileSystem === null) {
+    return;
+  }
 
   addGlobalOptions(
     addSelectionOptions(
@@ -84,9 +87,8 @@ export function registerScreenshotCommand(
     )
   ).action(async (markers: string[], opts) => {
     // Resolved here: the daemon runs with a different cwd.
-    const dir = path.resolve(opts.output);
-    await runCommand(
-      sessionDir,
+    const dir = fileSystem.resolvePath(opts.output);
+    await ctx.run(
       {
         command: 'screenshot',
         subcommand: 'save',

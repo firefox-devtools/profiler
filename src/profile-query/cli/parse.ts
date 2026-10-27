@@ -7,7 +7,7 @@
  */
 
 import { assertExhaustiveCheck } from 'firefox-profiler/utils/types';
-import type { SampleFilterSpec } from '../protocol';
+import type { SampleFilterSpec } from './protocol';
 
 /**
  * Accumulator for Commander repeated options (--flag a --flag b -> ['a', 'b']).

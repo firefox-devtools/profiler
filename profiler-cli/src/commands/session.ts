@@ -8,7 +8,7 @@
 
 import type { Command } from 'commander';
 import type { SessionMetadata } from '../protocol';
-import { wasExplicit } from './shared';
+import { wasExplicit } from 'firefox-profiler/profile-query/cli/commands/shared';
 import {
   cleanupIfDaemonGone,
   cleanupSession,

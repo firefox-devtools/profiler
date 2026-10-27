@@ -7,7 +7,10 @@
  */
 
 import type { Command } from 'commander';
-import { parseEphemeralFilters, parseLimitArg } from '../utils/parse';
+import {
+  parseEphemeralFilters,
+  parseLimitArg,
+} from 'firefox-profiler/profile-query/cli/parse';
 import {
   addGlobalOptions,
   addSampleFilterOptions,
@@ -15,7 +18,7 @@ import {
   parseIntArg,
   parseFloatArg,
   parseOptionalStrategyArg,
-  runCommand,
+  type CommandContext,
 } from './shared';
 import type {
   CallTreeScoringStrategy,
@@ -23,7 +26,7 @@ import type {
   FunctionFilterOptions,
   ThreadListOptions,
   ThreadListSort,
-} from '../protocol';
+} from 'firefox-profiler/profile-query/cli/protocol';
 
 const VALID_THREAD_LIST_SORTS: ThreadListSort[] = [
   'cpu',
@@ -94,7 +97,7 @@ function parseCallTreeOptions(opts: {
 }
 
 /** Add the flags and action of `thread list` to its command. */
-function addThreadListCommand(cmd: Command, sessionDir: string): Command {
+function addThreadListCommand(cmd: Command, ctx: CommandContext): Command {
   return addGlobalOptions(
     cmd
       .description(
@@ -155,8 +158,7 @@ process lifetimes, counters, and CPU activity over time.`
       );
     }
 
-    await runCommand(
-      sessionDir,
+    await ctx.run(
       { command: 'thread', subcommand: 'list', threadListOptions },
       opts
     );
@@ -165,12 +167,12 @@ process lifetimes, counters, and CPU activity over time.`
 
 export function registerThreadCommand(
   program: Command,
-  sessionDir: string
+  ctx: CommandContext
 ): void {
   const thread = program.command('thread').description('Thread-level commands');
 
   // thread list
-  addThreadListCommand(thread.command('list'), sessionDir);
+  addThreadListCommand(thread.command('list'), ctx);
 
   // thread info
   addGlobalOptions(
@@ -179,8 +181,7 @@ export function registerThreadCommand(
       .description('Print detailed thread information')
       .option('--thread <handle>', 'Thread handle (e.g. t-0)')
   ).action(async (opts) => {
-    await runCommand(
-      sessionDir,
+    await ctx.run(
       { command: 'thread', subcommand: 'info', thread: opts.thread },
       opts
     );
@@ -194,8 +195,7 @@ export function registerThreadCommand(
       .option('--thread <handle>', 'Thread handle')
   ).action(async (handleArg: string | undefined, opts) => {
     const threadHandle = handleArg ?? opts.thread;
-    await runCommand(
-      sessionDir,
+    await ctx.run(
       { command: 'thread', subcommand: 'select', thread: threadHandle },
       opts
     );
@@ -208,8 +208,7 @@ export function registerThreadCommand(
       .description('Show hot functions list for a thread')
   ).action(async (opts) => {
     const sampleFilters = parseEphemeralFilters(opts);
-    await runCommand(
-      sessionDir,
+    await ctx.run(
       {
         command: 'thread',
         subcommand: 'samples',
@@ -230,8 +229,7 @@ export function registerThreadCommand(
       .description('Show top-down call tree (where CPU time is spent)')
   ).action(async (opts) => {
     const sampleFilters = parseEphemeralFilters(opts);
-    await runCommand(
-      sessionDir,
+    await ctx.run(
       {
         command: 'thread',
         subcommand: 'samples-top-down',
@@ -253,8 +251,7 @@ export function registerThreadCommand(
       .description('Show bottom-up call tree (what calls hot functions)')
   ).action(async (opts) => {
     const sampleFilters = parseEphemeralFilters(opts);
-    await runCommand(
-      sessionDir,
+    await ctx.run(
       {
         command: 'thread',
         subcommand: 'samples-bottom-up',
@@ -391,8 +388,7 @@ Examples:
       }
     }
 
-    await runCommand(
-      sessionDir,
+    await ctx.run(
       {
         command: 'thread',
         subcommand: 'markers',
@@ -465,8 +461,7 @@ Examples:
       networkFilters.limit = 20;
     }
 
-    await runCommand(
-      sessionDir,
+    await ctx.run(
       {
         command: 'thread',
         subcommand: 'network',
@@ -512,8 +507,7 @@ Examples:
         parseLimitArg('--jank-limit', opts.jankLimit) ?? 0;
     }
 
-    await runCommand(
-      sessionDir,
+    await ctx.run(
       {
         command: 'thread',
         subcommand: 'page-load',
@@ -570,8 +564,7 @@ Examples:
 
     const sampleFilters = parseEphemeralFilters(opts);
 
-    await runCommand(
-      sessionDir,
+    await ctx.run(
       {
         command: 'thread',
         subcommand: 'functions',
