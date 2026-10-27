@@ -323,6 +323,9 @@ ErrorBoundary--report-error-to-developers-description =
 
 # This is used in a call to action button, displayed inside the error box.
 ErrorBoundary--report-error-on-github = Report the error on GitHub
+# A button in the error box that closes the part of the app that failed, for
+# example the chat drawer.
+ErrorBoundary--close-button = Close
 
 ## Settings Menu
 ## The settings popup opened from the cog icon in the top bar.
@@ -592,9 +595,62 @@ MenuButtons--index--share-error-uploading =
     .label = Error uploading
 
 MenuButtons--index--revert = Revert to Original Profile
+MenuButtons--index--ask-about-profile = Ask about this profile
 
 MenuButtons--permalink--button =
     .label = Permalink
+
+## ChatDrawer
+## The experimental chat drawer that answers questions about the profile, using
+## an AI model from Anthropic that inspects the profile with profiler-cli
+## commands. "Anthropic" is a company name and "profiler-cli" a program name,
+## they should not be translated.
+
+ChatDrawer--title = Ask about this profile
+ChatDrawer--new-chat-button = New chat
+ChatDrawer--forget-key-button = Forget key
+ChatDrawer--close-button =
+    .title = Close
+ChatDrawer--error-boundary-message =
+    .message = Uh oh, some unknown error happened in the chat.
+
+ChatApiKeyForm--description = Enter an <a>Anthropic API key</a> to ask questions about this profile.
+ChatApiKeyForm--privacy-warning = The key is stored in this browser only. Your questions and the parts of the profile needed to answer them, such as function names, URLs and marker data, are sent to Anthropic.
+ChatApiKeyForm--input =
+    .placeholder = Anthropic API key
+ChatApiKeyForm--save-button = Save key
+
+ChatComposer--input =
+    .placeholder = Ask about this profile
+# Enter and Shift are keys of the keyboard. Use the names that these keys have
+# on keyboards in your language.
+ChatComposer--hint = Enter to send, Shift+Enter for a new line
+ChatComposer--send-button = Send
+ChatComposer--stop-button = Stop
+
+ChatTranscript--empty = Ask a question about this profile, for example “Which functions take the most time on the main thread?”
+ChatTranscript--thinking = Thinking…
+ChatTranscript--notice-cancelled = Stopped.
+ChatTranscript--notice-max-tokens = The response was cut off because it got too long.
+ChatTranscript--notice-tool-limit = Stopped after too many profiler commands. Ask a narrower question, or send “continue”.
+ChatTranscript--notice-refusal = The response was declined.
+# Variables:
+#   $explanation (String) - The reason given by the AI model. It's often in English, but can be in any language.
+ChatTranscript--notice-refusal-with-explanation = The response was declined: { $explanation }
+
+# Variables:
+#   $message (String) - The error message from the Anthropic API, in English.
+ChatError--auth-with-reason = Anthropic rejected the API key: { $message } Use “Forget key” to enter a different one.
+ChatError--rate-limit = The Anthropic API is rate limiting requests. Wait a bit and try again.
+# Variables:
+#   $message (String) - The error message from the Anthropic API, in English.
+ChatError--permission = This API key is not allowed to use the model: { $message }
+# Variables:
+#   $message (String) - The network error message, in English.
+ChatError--connection = Could not reach the Anthropic API: { $message }
+# Variables:
+#   $message (String) - The error message, in English.
+ChatError--other = Something went wrong: { $message }
 
 ## MetaInfo panel
 ## These strings are used in the panel containing the meta information about

@@ -51,6 +51,8 @@ import type {
   DecodedInstruction,
   ProfileEncodingResult,
   PublishProfileFormat,
+  ChatError,
+  ChatTurnOutcome,
 } from './state';
 import type { CssPixels, StartEndRange, Milliseconds } from './units';
 import type { BrowserConnectionStatus } from '../app-logic/browser-connection';
@@ -871,12 +873,12 @@ type ChatAction =
   | {
       readonly type: 'CHAT_TURN_FINISHED';
       readonly conversationId: number;
-      readonly notice: string | null;
+      readonly outcome: ChatTurnOutcome;
     }
   | {
       readonly type: 'CHAT_TURN_FAILED';
       readonly conversationId: number;
-      readonly error: string;
+      readonly error: ChatError;
     };
 
 export type Action =

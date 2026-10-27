@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 import * as React from 'react';
+import classNames from 'classnames';
 import { Localized } from '@fluent/react';
 import { reportError } from 'firefox-profiler/utils/analytics';
 import './ErrorBoundary.css';
@@ -14,10 +15,14 @@ type State = {
 type ExternalProps = {
   readonly children: React.ReactNode;
   readonly message: string;
+  readonly className?: string;
+  // When given, the error box has a button to close the failed part.
+  readonly onClose?: () => void;
 };
 
 type InternalProps = ExternalProps & {
   buttonContent: React.ReactNode;
+  closeButtonContent: React.ReactNode;
   reportExplanationMessage: React.ReactNode;
 };
 
@@ -69,7 +74,7 @@ class ErrorBoundaryInternal extends React.Component<InternalProps, State> {
     if (this.state.hasError) {
       const { errorString } = this.state;
       return (
-        <div className="appErrorBoundary">
+        <div className={classNames('appErrorBoundary', this.props.className)}>
           <div className="appErrorBoundaryContents">
             <div className="photon-message-bar photon-message-bar-error photon-message-bar-inner-content">
               <div className="photon-message-bar-inner-text appErrorBoundaryInnerText">
@@ -85,6 +90,15 @@ class ErrorBoundaryInternal extends React.Component<InternalProps, State> {
               >
                 {this.props.buttonContent}
               </a>
+              {this.props.onClose ? (
+                <button
+                  type="button"
+                  className="photon-button photon-button-micro photon-message-bar-action-button"
+                  onClick={this.props.onClose}
+                >
+                  {this.props.closeButtonContent}
+                </button>
+              ) : null}
             </div>
           </div>
         </div>
@@ -103,6 +117,7 @@ export function NonLocalizedErrorBoundary(props: ExternalProps) {
     <ErrorBoundaryInternal
       {...props}
       buttonContent="Report the error on GitHub"
+      closeButtonContent="Close"
       reportExplanationMessage="Please report this error to the developers, including the full error as displayed in the Developer Tools’ Web Console."
     />
   );
@@ -119,6 +134,9 @@ export function LocalizedErrorBoundary(props: ExternalProps) {
         <Localized id="ErrorBoundary--report-error-on-github">
           Report the error on GitHub
         </Localized>
+      }
+      closeButtonContent={
+        <Localized id="ErrorBoundary--close-button">Close</Localized>
       }
       reportExplanationMessage={
         <Localized id="ErrorBoundary--report-error-to-developers-description">
