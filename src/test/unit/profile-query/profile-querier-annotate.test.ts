@@ -14,10 +14,15 @@
  */
 
 import { ProfileQuerier } from 'firefox-profiler/profile-query';
+import { ProfileQuerierNode } from 'firefox-profiler/profile-query/node';
 import { getProfileFromTextSamples } from '../../fixtures/profiles/processed-profile';
 import { getProfileRootRange } from 'firefox-profiler/selectors/profile';
 import { storeWithProfile } from '../../fixtures/stores';
-import { updateUrlState } from 'firefox-profiler/actions/app';
+import {
+  updateBrowserConnectionStatus,
+  updateUrlState,
+} from 'firefox-profiler/actions/app';
+import type { BrowserConnection } from 'firefox-profiler/app-logic/browser-connection';
 import { getUrlState } from 'firefox-profiler/selectors/url-state';
 
 jest.mock('firefox-profiler/utils/fetch-source');
@@ -102,6 +107,60 @@ describe('ProfileQuerier.functionAnnotate', function () {
 
       expect(fetchSource).toHaveBeenCalledTimes(1);
       expect(fetchSource.mock.calls[0][2]).toBe(explicitUrl);
+    });
+  });
+
+  describe('the browser connection', function () {
+    async function getSourceDelegate(querier: ProfileQuerier, handle: string) {
+      await querier.functionAnnotate(handle, 'src', undefined);
+      return fetchSource.mock.calls[0][5];
+    }
+
+    it('fetches JS sources through the browser connection in the web app', async function () {
+      const { profile, funcNamesDictPerThread } = getProfileFromTextSamples(`
+        A[file:f.js][line:10]
+      `);
+      const store = storeWithProfile(profile);
+      const getJSSource = jest.fn(async () => 'function A() {}');
+      const browserConnection = { getJSSource } as Partial<BrowserConnection>;
+      store.dispatch(
+        updateBrowserConnectionStatus({
+          status: 'ESTABLISHED',
+          browserConnection: browserConnection as BrowserConnection,
+        })
+      );
+      const querier = new ProfileQuerier(
+        store,
+        getProfileRootRange(store.getState())
+      );
+
+      const delegate = await getSourceDelegate(
+        querier,
+        funcHandle(funcNamesDictPerThread, 'A')
+      );
+      expect(await delegate.fetchJSSourceFromBrowser('uuid-1')).toBe(
+        'function A() {}'
+      );
+      expect(getJSSource).toHaveBeenCalledWith('uuid-1');
+    });
+
+    it("doesn't have one in profiler-cli", async function () {
+      const { profile, funcNamesDictPerThread } = getProfileFromTextSamples(`
+        A[file:f.js][line:10]
+      `);
+      const store = storeWithProfile(profile);
+      const querier = new ProfileQuerierNode(
+        store,
+        getProfileRootRange(store.getState())
+      );
+
+      const delegate = await getSourceDelegate(
+        querier,
+        funcHandle(funcNamesDictPerThread, 'A')
+      );
+      await expect(delegate.fetchJSSourceFromBrowser('uuid-1')).rejects.toThrow(
+        'No browser connection available in profiler-cli'
+      );
     });
   });
 

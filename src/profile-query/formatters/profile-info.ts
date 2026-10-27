@@ -22,11 +22,10 @@ import {
   selectScreenshotFrames,
   summarizeScreenshotTrack,
 } from '../screenshots';
-import type { Store } from '../../types/store';
 import type { ThreadInfo, ProcessListItem } from '../process-thread-list';
 import type { TimestampManager } from '../timestamps';
 import type { ThreadMap } from '../thread-map';
-import type { ProfileInfoResult, CounterSummary } from '../types';
+import type { QuerierStore, ProfileInfoResult, CounterSummary } from '../types';
 
 /**
  * Filter a list of processes by a search string.
@@ -68,7 +67,7 @@ function applySearchFilter(
  * Collect profile information in structured format.
  */
 export function collectProfileInfo(
-  store: Store,
+  store: QuerierStore,
   timestampManager: TimestampManager,
   threadMap: ThreadMap,
   processIndexMap: Map<string, number>,

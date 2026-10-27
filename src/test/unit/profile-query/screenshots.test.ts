@@ -5,7 +5,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { ProfileQuerier } from 'firefox-profiler/profile-query';
+import { ProfileQuerierNode } from 'firefox-profiler/profile-query/node';
 import { INTERVAL } from 'firefox-profiler/app-logic/constants';
 import { getProfileRootRange } from 'firefox-profiler/selectors/profile';
 import {
@@ -76,7 +76,7 @@ function setup(
     }
   }
   const store = storeWithProfile(profile);
-  const querier = new ProfileQuerier(
+  const querier = new ProfileQuerierNode(
     store,
     getProfileRootRange(store.getState())
   );

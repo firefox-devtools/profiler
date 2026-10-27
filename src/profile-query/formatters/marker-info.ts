@@ -33,7 +33,6 @@ import {
   isStringIndexMarkerField,
 } from 'firefox-profiler/profile-logic/marker-schema';
 import { changeMarkersSearchString } from '../../actions/profile-view';
-import type { Store } from '../../types/store';
 import type { ThreadMap } from '../thread-map';
 import {
   getMarkerHandle,
@@ -55,6 +54,7 @@ import type {
 } from 'firefox-profiler/types';
 import type { StringTable } from 'firefox-profiler/utils/string-table';
 import type {
+  QuerierStore,
   MarkerStackResult,
   MarkerInfoResult,
   StackTraceData,
@@ -705,7 +705,7 @@ function aggregateMarkersByCategory(
  * Collect thread markers data in structured format for JSON output.
  */
 export function collectThreadMarkers(
-  store: Store,
+  store: QuerierStore,
   threadMap: ThreadMap,
   threadHandle?: string,
   filterOptions: MarkerFilterOptions = {}
@@ -957,7 +957,7 @@ export const MAX_PROFILE_MARKERS_ROWS = 100000;
  * set.
  */
 export function collectProfileMarkers(
-  store: Store,
+  store: QuerierStore,
   threadMap: ThreadMap,
   filterOptions: MarkerFilterOptions & { thread?: string } = {}
 ): ProfileMarkersResult {
@@ -1235,7 +1235,7 @@ export function resolveMarkerHandle(
  * Collect marker stack trace data in structured format.
  */
 export function collectMarkerStack(
-  store: Store,
+  store: QuerierStore,
   threadMap: ThreadMap,
   markerHandle: string
 ): MarkerStackResult {
@@ -1419,7 +1419,7 @@ function collectMarkerData(
  * Collect detailed marker information in structured format.
  */
 export function collectMarkerInfo(
-  store: Store,
+  store: QuerierStore,
   threadMap: ThreadMap,
   markerHandle: string
 ): MarkerInfoResult {
@@ -1542,7 +1542,7 @@ function buildNetworkPhases(data: NetworkPayload): NetworkPhaseTimings {
 }
 
 export function collectThreadNetwork(
-  store: Store,
+  store: QuerierStore,
   threadMap: ThreadMap,
   threadHandle?: string,
   filterOptions: {
@@ -1740,7 +1740,7 @@ export function collectThreadNetwork(
 }
 
 export function collectProfileLogs(
-  store: Store,
+  store: QuerierStore,
   threadMap: ThreadMap,
   filterOptions: {
     thread?: string;

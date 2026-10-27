@@ -8,23 +8,16 @@
  * location, and images from fields with a `screenshot-data-url` format.
  */
 
-import * as fs from 'fs';
-import * as path from 'path';
-
 import {
   getCommittedRange,
   getGlobalTracks,
   getMarkerSchemaByName,
-  getProfileRootRange,
-  getStringTable,
   getZeroAt,
 } from 'firefox-profiler/selectors/profile';
 import { getThreadSelectors } from 'firefox-profiler/selectors/per-thread';
 import { findScreenshotAtTime } from 'firefox-profiler/profile-logic/marker-data';
 import { getThreadsKey } from 'firefox-profiler/profile-logic/profile-data';
 import { getScreenshotImageData } from 'firefox-profiler/profile-logic/marker-schema';
-import { decodeDataUrl } from 'firefox-profiler/utils/base64';
-import type { Store } from '../types/store';
 import type {
   Marker,
   MarkerIndex,
@@ -37,10 +30,9 @@ import type { ThreadMap } from './thread-map';
 import { getMarkerHandle } from './marker-map';
 import { resolveMarkerHandle } from './formatters/marker-info';
 import type {
-  SavedScreenshot,
+  QuerierStore,
   ScreenshotFrame,
   ScreenshotListResult,
-  ScreenshotSaveResult,
   ScreenshotWindow,
   ScreenshotWindowSummary,
 } from './types';
@@ -89,7 +81,7 @@ function makeScreenshotWindow(
  * selectScreenshotFrames drops.
  */
 export function getScreenshotTracks(
-  store: Store,
+  store: QuerierStore,
   threadMap: ThreadMap
 ): ScreenshotTrackFrames[] {
   const state = store.getState();
@@ -134,7 +126,7 @@ function isFrameOnScreenDuring(frame: Marker, range: StartEndRange): boolean {
  * clamp the --range to it, so that it is the range the frames are searched in.
  */
 export function fitScreenshotSelectionToView(
-  store: Store,
+  store: QuerierStore,
   selection: ScreenshotSelection
 ): ScreenshotSelection {
   const { range, at } = selection;
@@ -168,7 +160,7 @@ export function fitScreenshotSelectionToView(
  * have no frame left. The selection must come from fitScreenshotSelectionToView.
  */
 export function selectScreenshotFrames(
-  store: Store,
+  store: QuerierStore,
   tracks: ScreenshotTrackFrames[],
   selection: ScreenshotSelection
 ): ScreenshotTrackFrames[] {
@@ -215,7 +207,7 @@ export function selectScreenshotFrames(
  * the handles were given. Throws for a handle that isn't a screenshot.
  */
 export function getScreenshotFramesForHandles(
-  store: Store,
+  store: QuerierStore,
   threadMap: ThreadMap,
   markerHandles: string[]
 ): ScreenshotTrackFrames[] {
@@ -266,7 +258,7 @@ export function getScreenshotFramesForHandles(
  * List the frames of each track, cut at `limit` per track.
  */
 export function collectScreenshotWindows(
-  store: Store,
+  store: QuerierStore,
   tracks: ScreenshotTrackFrames[],
   limit: number | undefined
 ): ScreenshotListResult['windows'] {
@@ -299,7 +291,7 @@ export function collectScreenshotWindows(
  * Summarize a track with at least one frame.
  */
 export function summarizeScreenshotTrack(
-  store: Store,
+  store: QuerierStore,
   track: ScreenshotTrackFrames
 ): ScreenshotWindowSummary {
   const state = store.getState();
@@ -319,115 +311,5 @@ export function summarizeScreenshotTrack(
     end: end - zeroAt,
     size: getScreenshotImageData(markers[0].data, getMarkerSchemaByName(state))
       ?.size,
-  };
-}
-
-function extensionForMediaType(mediaType: string): string {
-  // "image/svg+xml" -> "svg", "image/jpeg" -> "jpg"
-  const subtype = mediaType.split('/')[1]?.split('+')[0] ?? '';
-  if (subtype === 'jpeg') {
-    return 'jpg';
-  }
-  return /^[a-z0-9]+$/.test(subtype) ? subtype : 'bin';
-}
-
-type ScreenshotFile = {
-  file: SavedScreenshot;
-  bytes: Uint8Array;
-};
-
-/**
- * Decode the image of every frame, and pick the file it goes to in the
- * `dirPath` directory: "<time>-<m-T-N>.<ext>", so that they sort by time and
- * never collide.
- */
-function prepareScreenshotFiles(
-  store: Store,
-  tracks: ScreenshotTrackFrames[],
-  dirPath: string
-): Array<{ window: ScreenshotWindow; files: ScreenshotFile[] }> {
-  const state = store.getState();
-  const zeroAt = getZeroAt(state);
-  const markerSchemaByName = getMarkerSchemaByName(state);
-  const stringTable = getStringTable(state);
-
-  // Zero-pad the seconds to the profile's width, so that "9.5s" doesn't sort
-  // after "10.2s". Microseconds keep frames of the same millisecond in order,
-  // since their handles don't sort numerically.
-  const rootRange = getProfileRootRange(state);
-  const secondsWidth = String(
-    Math.floor((rootRange.end - rootRange.start) / 1000)
-  ).length;
-  const formatFileTime = (relativeMs: number) =>
-    `${(relativeMs / 1000).toFixed(6).padStart(secondsWidth + 7, '0')}s`;
-
-  return tracks.map((track) => {
-    const getMarker = getThreadSelectors(track.threadIndexes).getMarkerGetter(
-      state
-    );
-    const files = track.markerIndexes.map((markerIndex): ScreenshotFile => {
-      const marker = getMarker(markerIndex);
-      const markerHandle = getMarkerHandle(track.threadIndexes, markerIndex);
-      const imageData = getScreenshotImageData(marker.data, markerSchemaByName);
-      const decoded =
-        imageData === null
-          ? null
-          : decodeDataUrl(stringTable.getString(imageData.url));
-      if (imageData === null || decoded === null) {
-        throw new Error(`${markerHandle} has no readable screenshot image.`);
-      }
-      const start = marker.start - zeroAt;
-      return {
-        file: {
-          path: path.join(
-            dirPath,
-            `${formatFileTime(start)}-${markerHandle}.${extensionForMediaType(decoded.mediaType)}`
-          ),
-          markerHandle,
-          start,
-          mimeType: decoded.mediaType,
-          bytes: decoded.bytes.byteLength,
-          size: imageData.size,
-        },
-        bytes: decoded.bytes,
-      };
-    });
-    return { window: track.window, files };
-  });
-}
-
-/**
- * Write the frames as image files into the `dirPath` directory, which is
- * created when missing. Files that already exist are overwritten: their names
- * come from the frame's time and handle, so in practice they hold the same
- * image.
- */
-export function saveScreenshotFrames(
-  store: Store,
-  tracks: ScreenshotTrackFrames[],
-  dirPath: string
-): ScreenshotSaveResult {
-  if (tracks.every((track) => track.markerIndexes.length === 0)) {
-    throw new Error('No screenshots matched, nothing was saved.');
-  }
-  const stat = fs.statSync(dirPath, { throwIfNoEntry: false });
-  if (stat !== undefined && !stat.isDirectory()) {
-    throw new Error(`${dirPath} is a file, not a directory.`);
-  }
-
-  const windows = prepareScreenshotFiles(store, tracks, dirPath);
-  fs.mkdirSync(dirPath, { recursive: true });
-  for (const { files } of windows) {
-    for (const { file, bytes } of files) {
-      fs.writeFileSync(file.path, bytes);
-    }
-  }
-
-  return {
-    type: 'screenshot-save',
-    windows: windows.map(({ window, files }) => ({
-      window,
-      files: files.map(({ file }) => file),
-    })),
   };
 }

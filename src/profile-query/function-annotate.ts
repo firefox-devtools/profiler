@@ -28,7 +28,6 @@ import {
 import { fetchAssembly } from 'firefox-profiler/utils/fetch-assembly';
 import { fetchSource } from 'firefox-profiler/utils/fetch-source';
 import type { ExternalCommunicationDelegate } from 'firefox-profiler/utils/query-api';
-import type { SourceMap } from 'firefox-profiler/profile-logic/source-maps/store';
 import type {
   Profile,
   IndexIntoFuncTable,
@@ -44,34 +43,9 @@ import type {
   FunctionAsmAnnotation,
   SourceAnnotationResult,
   AsmAnnotationsResult,
+  QuerierStore,
 } from './types';
 import { withCallTreeSummaryStrategy } from './call-tree-strategy';
-import type { Store } from '../types/store';
-
-class NodeExternalCommunicationDelegate implements ExternalCommunicationDelegate {
-  async fetchUrlResponse(url: string, postData?: string): Promise<Response> {
-    const init: RequestInit =
-      postData !== undefined ? { method: 'POST', body: postData } : {};
-    return fetch(url, init);
-  }
-
-  async queryBrowserSymbolicationApi(
-    _path: string,
-    _requestJson: string
-  ): Promise<string> {
-    throw new Error('No browser connection available in profiler-cli');
-  }
-
-  async fetchJSSourceFromBrowser(_source: string): Promise<string> {
-    throw new Error('No browser connection available in profiler-cli');
-  }
-
-  async fetchSourceMapFromBrowser(_sourceId: string): Promise<SourceMap> {
-    throw new Error('No browser connection available in profiler-cli');
-  }
-}
-
-const nodeDelegate = new NodeExternalCommunicationDelegate();
 
 async function fetchSourceAnnotation(
   funcIndex: IndexIntoFuncTable,
@@ -82,6 +56,7 @@ async function fetchSourceAnnotation(
   profile: Profile,
   symbolServerUrl: string,
   archiveCache: Map<string, Promise<Uint8Array>>,
+  delegate: ExternalCommunicationDelegate,
   contextOption: string
 ): Promise<SourceAnnotationResult> {
   const warnings: string[] = [];
@@ -169,7 +144,7 @@ async function fetchSourceAnnotation(
       symbolServerUrl,
       addressProof,
       archiveCache,
-      nodeDelegate
+      delegate
     );
     if (fetchResult.type === 'SUCCESS') {
       fileLines = fetchResult.source.split('\n');
@@ -267,7 +242,8 @@ async function fetchAsmAnnotations(
   thread: Thread,
   samples: SamplesLikeTable,
   profile: Profile,
-  symbolServerUrl: string
+  symbolServerUrl: string,
+  delegate: ExternalCommunicationDelegate
 ): Promise<AsmAnnotationsResult> {
   const warnings: string[] = [];
 
@@ -323,7 +299,7 @@ async function fetchAsmAnnotations(
           nativeSymbolInfo,
           lib,
           symbolServerUrl,
-          nodeDelegate
+          delegate
         );
         if (fetchResult.type === 'SUCCESS') {
           instructions = fetchResult.instructions.map((instr) => ({
@@ -378,9 +354,10 @@ async function fetchAsmAnnotations(
 }
 
 export async function functionAnnotate(
-  store: Store,
+  store: QuerierStore,
   threadMap: ThreadMap,
   archiveCache: Map<string, Promise<Uint8Array>>,
+  delegate: ExternalCommunicationDelegate,
   functionHandle: string,
   mode: AnnotateMode,
   symbolServerUrl: string,
@@ -449,6 +426,7 @@ export async function functionAnnotate(
           profile,
           symbolServerUrl,
           archiveCache,
+          delegate,
           contextOption
         )
       : Promise.resolve({ annotation: null, warnings: [] });
@@ -462,7 +440,8 @@ export async function functionAnnotate(
           thread,
           ctssSamples,
           profile,
-          symbolServerUrl
+          symbolServerUrl,
+          delegate
         )
       : Promise.resolve({ annotations: [], warnings: [] });
 
