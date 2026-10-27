@@ -13,7 +13,7 @@
 
 `ProfileQuerier` lives in `src/profile-query/` in the main profiler repo. The CLI daemon is just an IPC wrapper around it — query logic belongs in `src/profile-query/`, not in `daemon.ts`.
 
-**Shared command layer:** The command definitions are shared with the web app's profile chat, which runs pq commands in the page. They live in `src/profile-query/cli/`:
+**Shared command layer:** The command definitions are shared with the web app's profile chat (see `docs-developer/profile-chat.md`), which runs pq commands in the page. They live in `src/profile-query/cli/`:
 
 - `protocol.ts`: `ClientCommand` and `CommandResult`
 - `commands/`: the commander definitions. Actions call `ctx.run(command, opts)` on a `CommandContext` that the entry point injects. Here it sends the command to the daemon and prints the result. In the web app it runs the command on the page's own store.
