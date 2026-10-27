@@ -1199,8 +1199,15 @@ describe('ProfileQuerier', function () {
     }
 
     it('rejects profiles that are not reachable by URL', async function () {
-      const { querier } = querierWithSamples();
+      const { store, querier } = querierWithSamples();
       await expect(querier.permalink()).rejects.toThrow(
+        'Upload it with the "Share" button'
+      );
+      const nodeQuerier = new ProfileQuerierNode(
+        store,
+        getProfileRootRange(store.getState())
+      );
+      await expect(nodeQuerier.permalink()).rejects.toThrow(
         'Publishing from profiler-cli is not supported yet'
       );
     });

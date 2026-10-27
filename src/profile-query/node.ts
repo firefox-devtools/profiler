@@ -80,6 +80,14 @@ export class ProfileQuerierNode extends ProfileQuerier {
     return new ProfileQuerierNode(store, rootRange);
   }
 
+  protected override _getUploadHint(): string {
+    return (
+      'Publishing from profiler-cli is not supported yet: upload the profile ' +
+      'from profiler.firefox.com, then load the resulting URL with ' +
+      '"profiler-cli load <url>".'
+    );
+  }
+
   protected override _createExternalCommunicationDelegate(): ExternalCommunicationDelegate {
     return new NodeExternalCommunicationDelegate();
   }

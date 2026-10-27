@@ -1393,6 +1393,13 @@ export class ProfileQuerier {
   }
 
   /**
+   * How to make the profile reachable by URL, for the permalink error.
+   */
+  protected _getUploadHint(): string {
+    return 'Upload it with the "Share" button of the profiler first.';
+  }
+
+  /**
    * Build a profiler.firefox.com URL for the current session view (selected
    * threads, committed zoom ranges, transforms, strategy), with `view` layered
    * on top for the ephemeral settings of a single query. Only profiles that are
@@ -1407,9 +1414,7 @@ export class ProfileQuerier {
     if (dataSource !== 'public' && dataSource !== 'from-url') {
       throw new Error(
         'This profile is not reachable by URL, so there is no link to share. ' +
-          'Publishing from profiler-cli is not supported yet: upload the profile ' +
-          'from profiler.firefox.com, then load the resulting URL with ' +
-          '"profiler-cli load <url>".'
+          this._getUploadHint()
       );
     }
 

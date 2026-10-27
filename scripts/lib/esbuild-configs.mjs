@@ -11,6 +11,7 @@ import copy from 'esbuild-plugin-copy';
 import {
   externalChromeUrlsPlugin,
   circularDependencyPlugin,
+  commanderNodeShimsPlugin,
   generateHtmlPlugin,
 } from './esbuild-plugins.mjs';
 
@@ -72,6 +73,7 @@ export function getMainBundlePlugins({ localeFilePaths }) {
   return [
     externalChromeUrlsPlugin(),
     circularDependencyPlugin(),
+    commanderNodeShimsPlugin({ projectRoot }),
     wasmLoader(),
     copy({
       resolveFrom: projectRoot,
