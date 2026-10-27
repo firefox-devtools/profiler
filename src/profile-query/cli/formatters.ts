@@ -63,13 +63,12 @@ import type {
   ScreenshotWindow,
   ScreenshotWindowSummary,
 } from './protocol';
-import { dirname } from 'path';
 import type { StartEndRange } from 'firefox-profiler/types';
 import { assertExhaustiveCheck } from 'firefox-profiler/utils/types';
-import { truncateFunctionName } from '../../src/profile-query/function-list';
-import { describeSpec } from '../../src/profile-query/filter-stack';
-import { createViewTimestampFormatter } from '../../src/profile-query/timestamps';
-import { NO_SCREENSHOTS_IN_PROFILE_MESSAGE } from '../../src/profile-query/screenshots';
+import { truncateFunctionName } from 'firefox-profiler/profile-query/function-list';
+import { describeSpec } from 'firefox-profiler/profile-query/filter-stack';
+import { createViewTimestampFormatter } from 'firefox-profiler/profile-query/timestamps';
+import { NO_SCREENSHOTS_IN_PROFILE_MESSAGE } from 'firefox-profiler/profile-query/screenshots';
 import {
   formatTimestamp as formatDuration,
   formatBytes,
@@ -2780,6 +2779,11 @@ export function formatScreenshotListResult(
 // Saving a range can write hundreds of files, all in the same directory.
 const MAX_LISTED_SAVED_SCREENSHOTS = 10;
 
+// Like path.dirname, which isn't available in the browser.
+function _getDirectory(filePath: string): string {
+  return filePath.replace(/[\\/][^\\/]*$/, '');
+}
+
 export function formatScreenshotSaveResult(
   result: WithContext<ScreenshotSaveResult>
 ): string {
@@ -2804,7 +2808,7 @@ export function formatScreenshotSaveResult(
     const omitted = files.length - MAX_LISTED_SAVED_SCREENSHOTS;
     if (omitted > 0) {
       lines.push(
-        `  ... and ${omitted} more in ${dirname(files[files.length - 1].path)} (--json lists them all)`
+        `  ... and ${omitted} more in ${_getDirectory(files[files.length - 1].path)} (--json lists them all)`
       );
     }
   }

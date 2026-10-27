@@ -10,7 +10,27 @@
 
 import { assertExhaustiveCheck } from 'firefox-profiler/utils/types';
 import { expandMarkerHandleSpecs } from 'firefox-profiler/profile-query/marker-map';
-import type { ClientCommand, PermalinkView } from './protocol';
+import type { ProfileQuerier } from 'firefox-profiler/profile-query';
+import type {
+  ClientCommand,
+  PermalinkOutcome,
+  PermalinkView,
+} from './protocol';
+
+/**
+ * The permalink for the view that `command` showed, or why there's none.
+ */
+export async function getPermalinkForCommand(
+  querier: ProfileQuerier,
+  command: ClientCommand,
+  short: boolean
+): Promise<PermalinkOutcome> {
+  try {
+    return await querier.permalink(permalinkViewForCommand(command), short);
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : String(error) };
+  }
+}
 
 export function permalinkViewForCommand(command: ClientCommand): PermalinkView {
   switch (command.command) {

@@ -7,7 +7,7 @@ import type {
   SessionContext,
   WithContext,
 } from 'firefox-profiler/profile-query/types';
-import { formatFunctionInfoResult } from '../../formatters';
+import { formatFunctionInfoResult } from 'firefox-profiler/profile-query/cli/formatters';
 
 function createMockContext(): SessionContext {
   return {
