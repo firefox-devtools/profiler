@@ -6,15 +6,14 @@
  * `profiler-cli profile` command.
  */
 
-import * as path from 'path';
 import type { Command } from 'commander';
-import type { MarkerFilterOptions } from '../protocol';
-import { parseLimitArg } from '../utils/parse';
-import { addGlobalOptions, parseFloatArg, runCommand } from './shared';
+import type { MarkerFilterOptions } from 'firefox-profiler/profile-query/cli/protocol';
+import { parseLimitArg } from 'firefox-profiler/profile-query/cli/parse';
+import { addGlobalOptions, parseFloatArg, type CommandContext } from './shared';
 
 export function registerProfileCommand(
   program: Command,
-  sessionDir: string
+  ctx: CommandContext
 ): void {
   const profile = program
     .command('profile')
@@ -30,8 +29,7 @@ export function registerProfileCommand(
       )
       .option('--search <term>', 'Filter by substring')
   ).action(async (opts) => {
-    await runCommand(
-      sessionDir,
+    await ctx.run(
       {
         command: 'profile',
         subcommand: 'info',
@@ -49,8 +47,7 @@ export function registerProfileCommand(
         'Print profile metadata (application, platform, recording settings)'
       )
   ).action(async (opts) => {
-    await runCommand(
-      sessionDir,
+    await ctx.run(
       {
         command: 'profile',
         subcommand: 'meta',
@@ -140,8 +137,7 @@ export function registerProfileCommand(
       markerFilters.limit = parseLimitArg('--limit', opts.limit);
     }
 
-    await runCommand(
-      sessionDir,
+    await ctx.run(
       {
         command: 'profile',
         subcommand: 'markers',
@@ -152,31 +148,33 @@ export function registerProfileCommand(
     );
   });
 
-  addGlobalOptions(
-    profile
-      .command('save <path>')
-      .description(
-        "Save the loaded profile like the web app's Download button. Format follows the extension (.json, .json.gz, .jslb, .jslb.gz). A directory target gets a .json.gz named after the profile."
-      )
-      .option('--force', 'Overwrite the file if it already exists')
-  ).action(async (outPath: string, opts) => {
-    // Resolved here: the daemon runs with a different cwd. A trailing slash is
-    // kept so the daemon knows a directory was meant.
-    let absPath = path.resolve(outPath);
-    if (outPath.endsWith('/') || outPath.endsWith(path.sep)) {
-      absPath += path.sep;
-    }
-    await runCommand(
-      sessionDir,
-      {
-        command: 'profile',
-        subcommand: 'save',
-        path: absPath,
-        force: opts.force ?? false,
-      },
-      opts
-    );
-  });
+  const { fileSystem } = ctx;
+  if (fileSystem !== null) {
+    addGlobalOptions(
+      profile
+        .command('save <path>')
+        .description(
+          "Save the loaded profile like the web app's Download button. Format follows the extension (.json, .json.gz, .jslb, .jslb.gz). A directory target gets a .json.gz named after the profile."
+        )
+        .option('--force', 'Overwrite the file if it already exists')
+    ).action(async (outPath: string, opts) => {
+      // Resolved here: the daemon runs with a different cwd. A trailing slash is
+      // kept so the daemon knows a directory was meant.
+      let absPath = fileSystem.resolvePath(outPath);
+      if (outPath.endsWith('/') || outPath.endsWith(fileSystem.sep)) {
+        absPath += fileSystem.sep;
+      }
+      await ctx.run(
+        {
+          command: 'profile',
+          subcommand: 'save',
+          path: absPath,
+          force: opts.force ?? false,
+        },
+        opts
+      );
+    });
+  }
 
   const VALID_LOG_LEVELS = ['error', 'warn', 'info', 'debug', 'verbose'];
 
@@ -206,8 +204,7 @@ export function registerProfileCommand(
       opts.search !== undefined ||
       limit !== undefined;
 
-    await runCommand(
-      sessionDir,
+    await ctx.run(
       {
         command: 'profile',
         subcommand: 'logs',
