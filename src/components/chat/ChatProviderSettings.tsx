@@ -11,8 +11,18 @@ import {
   getBaseURL,
   getStoredProviderSettings,
   hasCompleteSettings,
+  storeProviderSettings,
   type ChatProviderSettings as Settings,
 } from 'firefox-profiler/app-logic/profile-chat/provider-settings';
+import {
+  createPkceParams,
+  exchangeOpenRouterCode,
+  getOpenRouterAuthURL,
+  OpenRouterSignInCancelledError,
+  OpenRouterSignInFailedError,
+  waitForOpenRouterCode,
+  type PkceParams,
+} from 'firefox-profiler/app-logic/profile-chat/providers/openrouter-auth';
 import { assertExhaustiveCheck } from 'firefox-profiler/utils/types';
 import { ChatErrorMessage } from './ChatTranscript';
 import type { ChatError, ChatProviderPreset } from 'firefox-profiler/types';
@@ -22,7 +32,7 @@ type Props = {
   readonly preset: ChatProviderPreset;
   readonly error: ChatError | null;
   readonly onSave: (preset: ChatProviderPreset, settings: Settings) => void;
-  readonly onForgetApiKey: () => void;
+  readonly onForgetApiKey: (preset: ChatProviderPreset) => void;
   // Null when there's nothing to go back to.
   readonly onCancel: (() => void) | null;
 };
@@ -35,6 +45,11 @@ type ModelList =
 
 // Wait for the user to stop typing a key before fetching models.
 const MODEL_LIST_DELAY_MS = 500;
+
+// How often to check whether the OpenRouter window was closed, and how long
+// to wait for the code after that.
+const POPUP_CLOSED_POLL_MS = 500;
+const POPUP_CLOSED_DELAY_MS = 1000;
 
 const LOCAL_MODELS_DOCS_URL =
   'https://github.com/firefox-devtools/profiler/blob/main/docs-developer/profile-chat.md#local-models';
@@ -70,6 +85,19 @@ function PresetDescription({
           <p>
             Enter an <a>OpenAI API key</a> and pick a model to ask questions
             about this profile.
+          </p>
+        </Localized>
+      );
+    case 'openrouter':
+      return (
+        <Localized
+          id="ChatProviderSettings--description-openrouter"
+          elems={{ a: _link('https://openrouter.ai/settings/keys') }}
+        >
+          <p>
+            Connect your OpenRouter account to create an API key for this site,
+            or paste an existing <a>OpenRouter key</a>. OpenRouter gives access
+            to models from many providers.
           </p>
         </Localized>
       );
@@ -112,6 +140,10 @@ const PRESET_LABELS: {
     l10nId: 'ChatProviderSettings--provider-openai',
     fallback: 'OpenAI',
   },
+  openrouter: {
+    l10nId: 'ChatProviderSettings--provider-openrouter',
+    fallback: 'OpenRouter',
+  },
   local: {
     l10nId: 'ChatProviderSettings--provider-local',
     fallback: 'Local model (Ollama, LM Studio)',
@@ -144,6 +176,21 @@ function PresetPrivacy({ preset }: { readonly preset: ChatProviderPreset }) {
           </p>
         </Localized>
       );
+    case 'openrouter':
+      return (
+        <Localized
+          id="ChatProviderSettings--privacy-openrouter"
+          elems={{ a: _link('https://openrouter.ai/settings/keys') }}
+        >
+          <p className="chatProviderSettingsPrivacy">
+            Settings are stored in this browser only. Your questions and the
+            parts of the profile needed to answer them, such as function names,
+            URLs and marker data, are sent to OpenRouter and to the provider of
+            the model you pick. You can revoke the key in your{' '}
+            <a>OpenRouter settings</a>.
+          </p>
+        </Localized>
+      );
     case 'local':
       return (
         <Localized id="ChatProviderSettings--privacy-local">
@@ -169,6 +216,75 @@ function PresetPrivacy({ preset }: { readonly preset: ChatProviderPreset }) {
   }
 }
 
+function SignInStatusMessage({ signIn }: { readonly signIn: SignInStatus }) {
+  switch (signIn.status) {
+    case 'idle':
+      return null;
+    case 'waiting':
+      return (
+        <Localized id="ChatProviderSettings--connect-waiting">
+          <span className="chatProviderSettingsHint">
+            Finish signing in to OpenRouter in the window that opened.
+          </span>
+        </Localized>
+      );
+    case 'popup-blocked':
+      return (
+        <Localized id="ChatProviderSettings--connect-popup-blocked">
+          <span className="chatError">
+            The OpenRouter window was blocked. Allow pop-ups for this site, or
+            paste a key instead.
+          </span>
+        </Localized>
+      );
+    case 'cancelled':
+      return (
+        <Localized id="ChatProviderSettings--connect-cancelled">
+          <span className="chatProviderSettingsHint">
+            The OpenRouter sign-in was cancelled.
+          </span>
+        </Localized>
+      );
+    case 'window-closed':
+      return (
+        <Localized id="ChatProviderSettings--connect-window-closed">
+          <span className="chatProviderSettingsHint">
+            The OpenRouter window was closed before the sign-in finished.
+          </span>
+        </Localized>
+      );
+    case 'timed-out':
+      return (
+        <Localized id="ChatProviderSettings--connect-timed-out">
+          <span className="chatError">
+            The OpenRouter sign-in took too long. Connect again to retry.
+          </span>
+        </Localized>
+      );
+    case 'no-code':
+      return (
+        <Localized id="ChatProviderSettings--connect-no-code">
+          <span className="chatError">
+            OpenRouter didn’t send back a sign-in code. Connect again to retry.
+          </span>
+        </Localized>
+      );
+    case 'error':
+      return (
+        <Localized
+          id="ChatProviderSettings--connect-error"
+          vars={{ message: signIn.message }}
+        >
+          <span className="chatError">
+            Could not connect OpenRouter: {signIn.message}
+          </span>
+        </Localized>
+      );
+    default:
+      throw assertExhaustiveCheck(signIn);
+  }
+}
+
 /**
  * Fetch the model list of an OpenAI-compatible endpoint while the form is
  * shown, so that the model field can suggest them.
@@ -185,7 +301,8 @@ function useModelList(
   const canFetch =
     info.hasModelChoice &&
     baseURL !== '' &&
-    (!info.requiresApiKey || apiKey !== '');
+    (info.isModelListPublic || !info.requiresApiKey || apiKey !== '');
+  const { canFilterToolModels } = info;
 
   React.useEffect(() => {
     if (!canFetch) {
@@ -195,7 +312,12 @@ function useModelList(
     setModelList({ status: 'loading' });
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      fetchModelList(baseURL, apiKey || null, controller.signal).then(
+      fetchModelList(
+        baseURL,
+        apiKey || null,
+        canFilterToolModels,
+        controller.signal
+      ).then(
         (models) => setModelList({ status: 'loaded', models }),
         (error) => {
           if (!controller.signal.aborted) {
@@ -208,9 +330,131 @@ function useModelList(
       clearTimeout(timer);
       controller.abort();
     };
-  }, [canFetch, baseURL, apiKey]);
+  }, [canFetch, baseURL, apiKey, canFilterToolModels]);
 
   return modelList;
+}
+
+type SignInStatus =
+  | { readonly status: 'idle' }
+  | { readonly status: 'waiting' }
+  | { readonly status: 'popup-blocked' }
+  | { readonly status: 'cancelled' }
+  | { readonly status: 'window-closed' }
+  | { readonly status: 'timed-out' }
+  | { readonly status: 'no-code' }
+  | { readonly status: 'error'; readonly message: string };
+
+/**
+ * The "Connect OpenRouter" flow, see openrouter-auth.ts. The PKCE parameters
+ * are prepared ahead of the click, so that the popup opens synchronously.
+ */
+function useOpenRouterSignIn(
+  isEnabled: boolean,
+  onApiKey: (apiKey: string) => void
+) {
+  const [pkce, setPkce] = React.useState<PkceParams | null>(null);
+  const [signIn, setSignIn] = React.useState<SignInStatus>({ status: 'idle' });
+  const controllerRef = React.useRef<AbortController | null>(null);
+
+  React.useEffect(() => {
+    if (!isEnabled || pkce !== null) {
+      return undefined;
+    }
+    let isCancelled = false;
+    createPkceParams().then((params) => {
+      if (!isCancelled) {
+        setPkce(params);
+      }
+    });
+    return () => {
+      isCancelled = true;
+    };
+  }, [isEnabled, pkce]);
+
+  React.useEffect(() => {
+    if (!isEnabled) {
+      controllerRef.current?.abort();
+      setSignIn({ status: 'idle' });
+    }
+  }, [isEnabled]);
+
+  React.useEffect(() => () => controllerRef.current?.abort(), []);
+
+  const connect = React.useCallback(() => {
+    if (pkce === null) {
+      return;
+    }
+    const popup = window.open(
+      getOpenRouterAuthURL(pkce, window.location.origin),
+      'profiler-openrouter-auth',
+      'popup,width=600,height=760'
+    );
+    if (popup === null) {
+      setSignIn({ status: 'popup-blocked' });
+      return;
+    }
+    // Like noopener, so that the OpenRouter pages can't navigate this one.
+    // noopener itself would hide whether the popup was blocked.
+    popup.opener = null;
+    controllerRef.current?.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
+    setSignIn({ status: 'waiting' });
+
+    // The callback page closes the window after sending the code, so a
+    // closed window only means something after a while. It doesn't stop the
+    // sign-in, in case the code comes anyway.
+    let closedTimeout: ReturnType<typeof setTimeout> | undefined;
+    const closedInterval = setInterval(() => {
+      if (popup.closed) {
+        clearInterval(closedInterval);
+        closedTimeout = setTimeout(
+          () =>
+            setSignIn((current) =>
+              current.status === 'waiting'
+                ? { status: 'window-closed' }
+                : current
+            ),
+          POPUP_CLOSED_DELAY_MS
+        );
+      }
+    }, POPUP_CLOSED_POLL_MS);
+    const stopWatchingPopup = () => {
+      clearInterval(closedInterval);
+      clearTimeout(closedTimeout);
+    };
+    controller.signal.addEventListener('abort', stopWatchingPopup);
+    // Codes are single-use, so prepare the next sign-in.
+    setPkce(null);
+
+    waitForOpenRouterCode(pkce.state, controller.signal)
+      .then((code) =>
+        exchangeOpenRouterCode(code, pkce.codeVerifier, controller.signal)
+      )
+      .then(
+        (apiKey) => {
+          stopWatchingPopup();
+          setSignIn({ status: 'idle' });
+          onApiKey(apiKey);
+        },
+        (error) => {
+          stopWatchingPopup();
+          if (controller.signal.aborted) {
+            return;
+          }
+          if (error instanceof OpenRouterSignInCancelledError) {
+            setSignIn({ status: 'cancelled' });
+          } else if (error instanceof OpenRouterSignInFailedError) {
+            setSignIn({ status: error.reason });
+          } else {
+            setSignIn({ status: 'error', message: error.message });
+          }
+        }
+      );
+  }, [pkce, onApiKey]);
+
+  return { canConnect: pkce !== null, signIn, connect };
 }
 
 export function ChatProviderSettings({
@@ -298,8 +542,24 @@ export function ChatProviderSettings({
     [canSave, onSave, preset, settings]
   );
 
+  // The key is stored right away, so that it isn't lost when the form is
+  // left without saving: it was created in the user's OpenRouter account.
+  const onSignInApiKey = React.useCallback((newApiKey: string) => {
+    const newStored = {
+      ...getStoredProviderSettings('openrouter'),
+      apiKey: newApiKey,
+    };
+    storeProviderSettings('openrouter', newStored);
+    setStored(newStored);
+    setApiKey(newApiKey);
+  }, []);
+  const { canConnect, signIn, connect } = useOpenRouterSignIn(
+    info.hasSignIn,
+    onSignInApiKey
+  );
+
   const onForgetApiKeyClick = React.useCallback(() => {
-    onForgetApiKey();
+    onForgetApiKey(preset);
     setApiKey('');
     setStored(getStoredProviderSettings(preset));
   }, [onForgetApiKey, preset]);
@@ -330,6 +590,21 @@ export function ChatProviderSettings({
           preset={selectedPreset}
           isInSettings={true}
         />
+      ) : null}
+      {info.hasSignIn && apiKey === '' ? (
+        <div className="chatProviderSettingsField">
+          <Localized id="ChatProviderSettings--connect-openrouter-button">
+            <button
+              className="photon-button photon-button-primary chatProviderSettingsConnectButton"
+              type="button"
+              disabled={!canConnect}
+              onClick={connect}
+            >
+              Connect OpenRouter
+            </button>
+          </Localized>
+          <SignInStatusMessage signIn={signIn} />
+        </div>
       ) : null}
       {info.canChangeBaseURL ? (
         <label className="chatProviderSettingsField">
@@ -427,7 +702,7 @@ export function ChatProviderSettings({
             </button>
           </Localized>
         ) : null}
-        {preset === selectedPreset && stored.apiKey ? (
+        {stored.apiKey ? (
           <Localized id="ChatProviderSettings--forget-key-button">
             <button
               className="photon-button"
