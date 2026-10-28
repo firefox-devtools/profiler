@@ -2,11 +2,9 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-import type { BetaTextBlockParam } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import guideText from '../../../profiler-cli/guide.txt';
 import schemasText from '../../../profiler-cli/schemas.txt';
-
-export const PROFILER_CLI_TOOL_NAME = 'run_profiler_cli';
+import { PROFILER_CLI_TOOL_NAME } from './profiler-cli-tool';
 
 const INTRO = `You are an assistant built into the Firefox Profiler (profiler.firefox.com). The user has a performance profile open, and you help them understand it.
 
@@ -20,20 +18,14 @@ You can inspect the profile with the ${PROFILER_CLI_TOOL_NAME} tool, which runs 
 Answer in short markdown. Refer to functions, markers and threads by name, and include their handles (f-N, m-N, t-N) when the user may want to dig further. Base your answers on what the tool returns, and say so when the profile doesn't contain the data to answer.`;
 
 /**
- * The static system prompt. It's identical for every request so that it can be
- * cached, which is why the per-turn view context goes into the user message.
+ * The static system prompt, in parts. It's identical for every request so that
+ * it can be cached, which is why the per-turn view context goes into the user
+ * message.
  */
-export function getSystemPrompt(): BetaTextBlockParam[] {
+export function getSystemPromptParts(): string[] {
   return [
-    { type: 'text', text: INTRO },
-    {
-      type: 'text',
-      text: `<profiler_cli_guide>\n${guideText}\n</profiler_cli_guide>`,
-    },
-    {
-      type: 'text',
-      text: `<profiler_cli_schemas>\n${schemasText}\n</profiler_cli_schemas>`,
-      cache_control: { type: 'ephemeral' },
-    },
+    INTRO,
+    `<profiler_cli_guide>\n${guideText}\n</profiler_cli_guide>`,
+    `<profiler_cli_schemas>\n${schemasText}\n</profiler_cli_schemas>`,
   ];
 }

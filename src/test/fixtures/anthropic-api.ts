@@ -11,7 +11,8 @@ export const MESSAGES_API_URL = 'https://api.anthropic.com/v1/messages';
 export type FakeContentBlock =
   | { type: 'text'; text: string }
   | { type: 'thinking'; signature: string }
-  | { type: 'tool_use'; id: string; args: string };
+  | { type: 'tool_use'; id: string; args: string }
+  | { type: 'fallback'; from: string; to: string };
 
 export type FakeResponse = {
   content: FakeContentBlock[];
@@ -86,6 +87,16 @@ export function makeSseBody({
           delta: {
             type: 'input_json_delta',
             partial_json: JSON.stringify({ args: block.args }),
+          },
+        });
+        break;
+      case 'fallback':
+        body += _event('content_block_start', {
+          index,
+          content_block: {
+            type: 'fallback',
+            from: { model: block.from },
+            to: { model: block.to },
           },
         });
         break;

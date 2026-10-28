@@ -93,6 +93,15 @@ function ChatNotice({ notice }: { readonly notice: ChatTurnOutcome }) {
           </p>
         </Localized>
       );
+    case 'context-full':
+      return (
+        <Localized id="ChatTranscript--notice-context-full">
+          <p className="chatNotice">
+            The conversation is too long for the model. Start a new chat to
+            continue.
+          </p>
+        </Localized>
+      );
     case 'tool-limit':
       return (
         <Localized id="ChatTranscript--notice-tool-limit">

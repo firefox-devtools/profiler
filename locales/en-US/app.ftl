@@ -632,6 +632,7 @@ ChatTranscript--empty = Ask a question about this profile, for example “Which 
 ChatTranscript--thinking = Thinking…
 ChatTranscript--notice-cancelled = Stopped.
 ChatTranscript--notice-max-tokens = The response was cut off because it got too long.
+ChatTranscript--notice-context-full = The conversation is too long for the model. Start a new chat to continue.
 ChatTranscript--notice-tool-limit = Stopped after too many profiler commands. Ask a narrower question, or send “continue”.
 ChatTranscript--notice-refusal = The response was declined.
 # Variables:

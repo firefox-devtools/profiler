@@ -4,12 +4,11 @@
 
 import type { BetaMessageParam } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import {
-  createChatClient,
-  describeChatError,
   runChatTurn,
-  MAX_TOOL_ITERATIONS,
+  MAX_TOOL_ROUNDS,
   type ToolRunResult,
 } from 'firefox-profiler/app-logic/profile-chat/chat-engine';
+import { createAnthropicProvider } from 'firefox-profiler/app-logic/profile-chat/providers/anthropic';
 import { MESSAGES_API_URL, mockMessagesApi } from '../fixtures/anthropic-api';
 
 describe('runChatTurn', function () {
@@ -21,9 +20,10 @@ describe('runChatTurn', function () {
     const textDeltas: string[] = [];
     const controller = new AbortController();
     const toolCalls: string[] = [];
+    const provider = createAnthropicProvider('sk-test');
     const run = (signal = controller.signal) =>
       runChatTurn({
-        client: createChatClient('sk-test'),
+        provider,
         history,
         runTool: async (args) => {
           toolCalls.push(args);
@@ -33,9 +33,17 @@ describe('runChatTurn', function () {
         },
         signal,
         onTextDelta: (text) => textDeltas.push(text),
-        onMessage: (message) => appended.push(message),
+        onMessages: (messages) => appended.push(...messages),
       });
-    return { history, appended, textDeltas, controller, toolCalls, run };
+    return {
+      history,
+      appended,
+      textDeltas,
+      controller,
+      toolCalls,
+      provider,
+      run,
+    };
   }
 
   it('streams a text-only answer', async function () {
@@ -67,6 +75,7 @@ describe('runChatTurn', function () {
       expect.objectContaining({ name: 'run_profiler_cli', strict: true }),
     ]);
     expect(request.system.at(-1).cache_control).toEqual({ type: 'ephemeral' });
+    expect(request.cache_control).toEqual({ type: 'ephemeral' });
     expect(request.system.at(-2).text).toContain('profiler-cli');
 
     const call = window.fetchMock.callHistory.lastCall(MESSAGES_API_URL);
@@ -149,7 +158,30 @@ describe('runChatTurn', function () {
     ]);
   });
 
-  it('stops after too many tool iterations, answering the last tool calls', async function () {
+  it('asks for an answer without tools after too many tool rounds', async function () {
+    const toolResponse = {
+      content: [
+        { type: 'tool_use' as const, id: 'toolu_x', args: 'profile info' },
+      ],
+      stopReason: 'tool_use',
+    };
+    const requests = mockMessagesApi([
+      ...Array.from({ length: MAX_TOOL_ROUNDS }, () => toolResponse),
+      {
+        content: [{ type: 'text', text: 'Here is what I found.' }],
+        stopReason: 'end_turn',
+      },
+    ]);
+    const { toolCalls, run } = setup();
+
+    expect(await run()).toEqual({ type: 'tool-limit' });
+    expect(toolCalls).toHaveLength(MAX_TOOL_ROUNDS);
+    expect(requests).toHaveLength(MAX_TOOL_ROUNDS + 1);
+    expect(requests[MAX_TOOL_ROUNDS - 1].tool_choice).toBeUndefined();
+    expect(requests[MAX_TOOL_ROUNDS].tool_choice).toEqual({ type: 'none' });
+  });
+
+  it('answers the tool calls made despite the tool limit', async function () {
     const toolResponse = {
       content: [
         { type: 'tool_use' as const, id: 'toolu_x', args: 'profile info' },
@@ -157,12 +189,12 @@ describe('runChatTurn', function () {
       stopReason: 'tool_use',
     };
     mockMessagesApi(
-      Array.from({ length: MAX_TOOL_ITERATIONS }, () => toolResponse)
+      Array.from({ length: MAX_TOOL_ROUNDS + 1 }, () => toolResponse)
     );
     const { appended, toolCalls, run } = setup();
 
     expect(await run()).toEqual({ type: 'tool-limit' });
-    expect(toolCalls).toHaveLength(MAX_TOOL_ITERATIONS - 1);
+    expect(toolCalls).toHaveLength(MAX_TOOL_ROUNDS);
     expect(appended.at(-1)).toEqual({
       role: 'user',
       content: [
@@ -209,6 +241,81 @@ describe('runChatTurn', function () {
     expect(await run()).toEqual({ type: 'refusal', explanation: null });
     expect(appended).toEqual([]);
     expect(toolCalls).toEqual([]);
+  });
+
+  it('drops the declined part of a response that fell back to another model', async function () {
+    const requests = mockMessagesApi([
+      {
+        content: [
+          { type: 'thinking', signature: 'declined-sig' },
+          { type: 'text', text: 'Let me look.' },
+          { type: 'tool_use', id: 'toolu_declined', args: 'thread list' },
+          { type: 'fallback', from: 'claude-opus-5-5', to: 'claude-opus-5' },
+          { type: 'thinking', signature: 'fallback-sig' },
+          { type: 'tool_use', id: 'toolu_1', args: 'thread samples' },
+        ],
+        stopReason: 'tool_use',
+      },
+      { content: [{ type: 'text', text: 'ok' }], stopReason: 'end_turn' },
+    ]);
+    const { toolCalls, run } = setup();
+
+    expect(await run()).toEqual({ type: 'done' });
+    expect(toolCalls).toEqual(['thread samples']);
+    const [, assistant, toolResults] = requests[1].messages;
+    expect(assistant.content.map((block: any) => block.type)).toEqual([
+      'text',
+      'fallback',
+      'thinking',
+      'tool_use',
+    ]);
+    expect(assistant.content[2].signature).toBe('fallback-sig');
+    expect(toolResults.content.map((block: any) => block.tool_use_id)).toEqual([
+      'toolu_1',
+    ]);
+  });
+
+  it('reports a conversation that no longer fits in the context window', async function () {
+    mockMessagesApi([
+      {
+        content: [
+          { type: 'text', text: 'Let me' },
+          { type: 'tool_use', id: 'toolu_1', args: 'thread list' },
+        ],
+        stopReason: 'model_context_window_exceeded',
+      },
+    ]);
+    const { appended, toolCalls, run } = setup();
+
+    expect(await run()).toEqual({ type: 'context-full' });
+    expect(toolCalls).toEqual([]);
+    expect(appended[1].content).toEqual([
+      {
+        type: 'tool_result',
+        tool_use_id: 'toolu_1',
+        content: 'The response was cut off before this tool call was complete.',
+        is_error: true,
+      },
+    ]);
+  });
+
+  it('reports a tool that throws something other than an Error', async function () {
+    mockMessagesApi([
+      {
+        content: [{ type: 'tool_use', id: 'toolu_1', args: 'thread list' }],
+        stopReason: 'tool_use',
+      },
+      { content: [{ type: 'text', text: 'ok' }], stopReason: 'end_turn' },
+    ]);
+    const { appended, run } = setup(() =>
+      // eslint-disable-next-line prefer-promise-reject-errors
+      Promise.reject('boom')
+    );
+
+    await run();
+    expect(appended[1].content).toEqual([
+      expect.objectContaining({ content: 'Error: boom', is_error: true }),
+    ]);
   });
 
   it("doesn't keep an empty response", async function () {
@@ -266,9 +373,9 @@ describe('runChatTurn', function () {
         error: { type: 'authentication_error', message: 'invalid x-api-key' },
       },
     });
-    const { run } = setup();
+    const { provider, run } = setup();
     const error = await run().catch((e) => e);
-    expect(describeChatError(error)).toEqual({
+    expect(provider.describeError(error)).toEqual({
       type: 'auth',
       message: 'invalid x-api-key',
     });
