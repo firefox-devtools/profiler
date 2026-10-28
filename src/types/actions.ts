@@ -52,6 +52,7 @@ import type {
   PublishProfileFormat,
   ChatConversation,
   ChatError,
+  ChatProviderPreset,
   ChatTurnOutcome,
 } from './state';
 import type { CssPixels, StartEndRange, Milliseconds } from './units';
@@ -853,7 +854,15 @@ type AppAction = {
 type ChatAction =
   | { readonly type: 'OPEN_CHAT' }
   | { readonly type: 'CLOSE_CHAT' }
-  | { readonly type: 'CHAT_API_KEY_CHANGED'; readonly hasApiKey: boolean }
+  | {
+      readonly type: 'CHAT_PROVIDER_CHANGED';
+      readonly preset: ChatProviderPreset;
+      readonly model: string | null;
+      readonly baseURL: string;
+      readonly hasCredentials: boolean;
+      // Whether the current conversation can't continue with the new settings.
+      readonly startsNewConversation: boolean;
+    }
   | { readonly type: 'RESET_CHAT' }
   | {
       readonly type: 'CHAT_TURN_STARTED';

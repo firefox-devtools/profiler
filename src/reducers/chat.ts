@@ -5,19 +5,36 @@
 import type {
   Reducer,
   ChatConversation,
+  ChatProviderPreset,
   ChatState,
 } from 'firefox-profiler/types';
-import { getApiKey } from 'firefox-profiler/app-logic/profile-chat/api-key-storage';
+import {
+  CHAT_PROVIDER_PRESETS,
+  getBaseURL,
+  getStoredProviderPreset,
+  getStoredProviderSettings,
+  hasCompleteSettings,
+} from 'firefox-profiler/app-logic/profile-chat/provider-settings';
+import { assertExhaustiveCheck } from 'firefox-profiler/utils/types';
+
+function _emptyConversation(preset: ChatProviderPreset): ChatConversation {
+  return { format: CHAT_PROVIDER_PRESETS[preset].format, messages: [] };
+}
 
 function _getInitialState(): ChatState {
+  const preset = getStoredProviderPreset();
+  const settings = getStoredProviderSettings(preset);
   return {
     isOpen: false,
     status: 'idle',
     error: null,
     notice: null,
-    conversation: { format: 'anthropic', messages: [] },
+    conversation: _emptyConversation(preset),
     streamingText: '',
-    hasApiKey: getApiKey() !== null,
+    providerPreset: preset,
+    providerModel: settings.model ?? null,
+    providerBaseURL: getBaseURL(preset, settings),
+    hasCredentials: hasCompleteSettings(preset, settings),
     conversationId: 0,
   };
 }
@@ -28,7 +45,7 @@ function _startNewConversation(state: ChatState): ChatState {
     status: 'idle',
     error: null,
     notice: null,
-    conversation: { format: state.conversation.format, messages: [] },
+    conversation: _emptyConversation(state.providerPreset),
     streamingText: '',
     conversationId: state.conversationId + 1,
   };
@@ -40,15 +57,29 @@ function _appendMessages(
 ): ChatConversation {
   // The format only changes with a new conversation, and turns of an older
   // conversation are dropped before this, so a mismatch is a bug.
-  if (conversation.format !== appended.format) {
-    throw new Error(
-      `Can't append ${appended.format} messages to a ${conversation.format} conversation.`
-    );
+  switch (conversation.format) {
+    case 'anthropic':
+      if (appended.format === 'anthropic') {
+        return {
+          format: 'anthropic',
+          messages: [...conversation.messages, ...appended.messages],
+        };
+      }
+      break;
+    case 'openai-chat':
+      if (appended.format === 'openai-chat') {
+        return {
+          format: 'openai-chat',
+          messages: [...conversation.messages, ...appended.messages],
+        };
+      }
+      break;
+    default:
+      throw assertExhaustiveCheck(conversation);
   }
-  return {
-    format: conversation.format,
-    messages: [...conversation.messages, ...appended.messages],
-  };
+  throw new Error(
+    `Can't append ${appended.format} messages to a ${conversation.format} conversation.`
+  );
 }
 
 const chat: Reducer<ChatState> = (state = _getInitialState(), action) => {
@@ -57,8 +88,18 @@ const chat: Reducer<ChatState> = (state = _getInitialState(), action) => {
       return { ...state, isOpen: true };
     case 'CLOSE_CHAT':
       return { ...state, isOpen: false };
-    case 'CHAT_API_KEY_CHANGED':
-      return { ...state, hasApiKey: action.hasApiKey };
+    case 'CHAT_PROVIDER_CHANGED': {
+      const newState = {
+        ...state,
+        providerPreset: action.preset,
+        providerModel: action.model,
+        providerBaseURL: action.baseURL,
+        hasCredentials: action.hasCredentials,
+      };
+      return action.startsNewConversation
+        ? _startNewConversation(newState)
+        : newState;
+    }
     case 'RESET_CHAT':
     case 'PROFILE_LOADED':
       // A conversation is about one profile, so a new one starts a new chat.

@@ -173,6 +173,7 @@
     "lockfile-lint": "^5.1.1",
     "npm-run-all2": "^8.0.4",
     "open": "^11.0.4",
+    "openai": "^7.45.1",
     "oxfmt": "^0.81.0",
     "oxlint": "1.96.0",
     "oxlint-tsgolint": "^7.0.2009",
