@@ -9,6 +9,7 @@
 
 import type { BetaMessageParam } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import type { ChatCompletionMessageParam } from 'openai/resources/chat/completions';
+import type { ResponseInputItem } from 'openai/resources/responses/responses';
 import type {
   ChatConversation,
   ChatTranscriptItem,
@@ -19,9 +20,19 @@ import { getProfilerCliArgsFromInput } from 'firefox-profiler/app-logic/profile-
 
 type ToolCallResult = { text: string; isError: boolean };
 
-// Chat Completions tool results don't have an error flag, so the results of
-// failed commands start with this prefix.
-export const OPENAI_TOOL_ERROR_PREFIX = 'Error: ';
+// OpenAI tool results don't have an error flag, so the results of failed
+// commands start with this prefix.
+const OPENAI_TOOL_ERROR_PREFIX = 'Error: ';
+
+/**
+ * The output of an OpenAI tool result, which marks errors with the prefix
+ * that the transcript looks for.
+ */
+export function getOpenAIToolOutput(text: string, isError: boolean): string {
+  return isError && !text.startsWith(OPENAI_TOOL_ERROR_PREFIX)
+    ? OPENAI_TOOL_ERROR_PREFIX + text
+    : text;
+}
 
 // In Chat Completions user messages, the view context follows the user's text
 // after this separator.
@@ -162,6 +173,66 @@ function _getCommand(args: string): string {
   }
 }
 
+function _getOpenAIResponsesTranscript(
+  items: ResponseInputItem[]
+): ChatTranscriptItem[] {
+  const toolResults = new Map<string, ToolCallResult>();
+  for (const item of items) {
+    if (
+      item.type === 'function_call_output' &&
+      typeof item.call_id === 'string' &&
+      typeof item.output === 'string'
+    ) {
+      toolResults.set(item.call_id, {
+        text: item.output,
+        isError: item.output.startsWith(OPENAI_TOOL_ERROR_PREFIX),
+      });
+    }
+  }
+
+  const transcript: ChatTranscriptItem[] = [];
+  for (const item of items) {
+    if (item.type === 'function_call') {
+      transcript.push({
+        type: 'tool-call',
+        id: item.call_id,
+        command: _getCommand(item.arguments),
+        result: toolResults.get(item.call_id) ?? null,
+      });
+      continue;
+    }
+    if (
+      !('role' in item) ||
+      !('content' in item) ||
+      (item.type ?? 'message') !== 'message'
+    ) {
+      // Reasoning and tool results aren't shown.
+      continue;
+    }
+    const { role, content } = item;
+    if (role !== 'user' && role !== 'assistant') {
+      continue;
+    }
+    if (typeof content === 'string') {
+      transcript.push({ type: role, text: content });
+      continue;
+    }
+    const text = content
+      .map((part) => {
+        if (part.type === 'input_text' || part.type === 'output_text') {
+          return part.text.startsWith(VIEW_CONTEXT_START) ? '' : part.text;
+        }
+        return '';
+      })
+      .filter((partText) => partText !== '')
+      .join('\n\n');
+    if (text !== '') {
+      transcript.push({ type: role, text });
+    }
+  }
+  return transcript;
+}
+
 /**
  * The user's text (without the view context block), the assistant's text, and
  * each tool call paired with its result.
@@ -174,6 +245,8 @@ export function getChatTranscriptItems(
       return _getAnthropicTranscript(conversation.messages);
     case 'openai-chat':
       return _getOpenAIChatTranscript(conversation.messages);
+    case 'openai-responses':
+      return _getOpenAIResponsesTranscript(conversation.messages);
     default:
       throw assertExhaustiveCheck(conversation);
   }

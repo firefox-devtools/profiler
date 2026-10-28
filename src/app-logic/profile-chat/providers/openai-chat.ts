@@ -21,7 +21,7 @@ import {
   PROFILER_CLI_TOOL_PARAMETERS,
 } from 'firefox-profiler/app-logic/profile-chat/profiler-cli-tool';
 import { describeOpenAIError, streamOpenAIEvents } from './openai-client';
-import { OPENAI_TOOL_ERROR_PREFIX } from './transcript';
+import { getOpenAIToolOutput } from './transcript';
 import type {
   ChatProvider,
   ProviderResponse,
@@ -36,8 +36,6 @@ export type OpenAIChatProviderOptions = {
   // Local servers usually don't need one.
   apiKey: string | null;
   model: string;
-  // Only OpenAI is known to support strict function schemas.
-  strictTools: boolean;
 };
 
 type StreamedToolCall = { id: string; name: string; arguments: string };
@@ -46,28 +44,31 @@ type StreamedToolCall = { id: string; name: string; arguments: string };
 // unique for the whole conversation.
 let _generatedToolCallIdCount = 0;
 
-function _getTool(strict: boolean): ChatCompletionFunctionTool {
-  return {
-    type: 'function',
-    function: {
-      name: PROFILER_CLI_TOOL_NAME,
-      description: PROFILER_CLI_TOOL_DESCRIPTION,
-      parameters: PROFILER_CLI_TOOL_PARAMETERS,
-      ...(strict ? { strict: true } : {}),
-    },
-  };
-}
+// Not strict: other servers than OpenAI may reject or ignore the field, and
+// the arguments are checked anyway.
+const PROFILER_CLI_TOOL: ChatCompletionFunctionTool = {
+  type: 'function',
+  function: {
+    name: PROFILER_CLI_TOOL_NAME,
+    description: PROFILER_CLI_TOOL_DESCRIPTION,
+    parameters: PROFILER_CLI_TOOL_PARAMETERS,
+  },
+};
 
-function _parseToolCall({
-  id,
-  name,
-  arguments: args,
-}: StreamedToolCall): ToolCall {
+/**
+ * A function tool call, with its JSON arguments checked. Unparseable arguments
+ * are reported to the model as invalid input.
+ */
+export function parseFunctionToolCall(
+  id: string,
+  name: string,
+  args: string
+): ToolCall {
   let input: unknown = null;
   try {
     input = JSON.parse(args);
   } catch {
-    // Reported to the model as invalid input.
+    // Left as null.
   }
   return { id, name, args: getProfilerCliArgs(name, input) };
 }
@@ -130,10 +131,8 @@ export function createOpenAIChatProvider({
   baseURL,
   apiKey,
   model,
-  strictTools,
 }: OpenAIChatProviderOptions): ChatProvider<ChatCompletionMessageParam> {
   const url = baseURL.replace(/\/+$/, '') + '/chat/completions';
-  const tool = _getTool(strictTools);
   const systemPrompt = getSystemPromptParts().join('\n\n');
 
   return {
@@ -160,7 +159,7 @@ export function createOpenAIChatProvider({
             { role: 'system', content: systemPrompt },
             ..._mergeConsecutiveUserMessages(history),
           ],
-          tools: [tool],
+          tools: [PROFILER_CLI_TOOL],
           // Only sent when needed, as some servers don't support it.
           ...(canUseTools ? {} : { tool_choice: 'none' as const }),
           stream: true,
@@ -257,7 +256,9 @@ export function createOpenAIChatProvider({
 
       return {
         messages,
-        toolCalls: streamedToolCalls.map(_parseToolCall),
+        toolCalls: streamedToolCalls.map(({ id, name, arguments: args }) =>
+          parseFunctionToolCall(id, name, args)
+        ),
         stop: _getStopReason(
           finishReason,
           streamedToolCalls.length > 0,
@@ -271,10 +272,7 @@ export function createOpenAIChatProvider({
       return results.map(({ id, text, isError }) => ({
         role: 'tool',
         tool_call_id: id,
-        content:
-          isError && !text.startsWith(OPENAI_TOOL_ERROR_PREFIX)
-            ? OPENAI_TOOL_ERROR_PREFIX + text
-            : text,
+        content: getOpenAIToolOutput(text, isError),
       }));
     },
 

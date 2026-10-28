@@ -74,6 +74,14 @@ function _appendMessages(
         };
       }
       break;
+    case 'openai-responses':
+      if (appended.format === 'openai-responses') {
+        return {
+          format: 'openai-responses',
+          messages: [...conversation.messages, ...appended.messages],
+        };
+      }
+      break;
     default:
       throw assertExhaustiveCheck(conversation);
   }
