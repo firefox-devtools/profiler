@@ -12,10 +12,10 @@
 // every type annotation or JSX element unless the matching dialect is used.
 export type JsDialect = '' | 'ts' | 'jsx' | 'ts jsx';
 
-// The dialect for finding the functions in a source. Svelte components
-// aren't JS, but the JS in them can be parsed after masking the markup, see
-// svelte.ts.
-export type SourceDialect = JsDialect | 'svelte';
+// The dialect for finding the functions in a source. Svelte and Vue
+// components aren't JS, but the JS in them can be parsed after masking the
+// markup, see component-markup.ts.
+export type SourceDialect = JsDialect | 'svelte' | 'vue';
 
 /**
  * Map a source filename to the Lezer dialect needed to parse it. Looks at the
@@ -30,6 +30,9 @@ export function dialectForFilename(filename: string): SourceDialect {
   const lower = filename.toLowerCase();
   if (lower.endsWith('.svelte')) {
     return 'svelte';
+  }
+  if (lower.endsWith('.vue')) {
+    return 'vue';
   }
   if (lower.endsWith('.tsx')) {
     return 'ts jsx';
@@ -88,8 +91,6 @@ const NON_JS_EXTENSIONS = [
   '.m',
   '.mm',
   '.json',
-  // Vue components contain JS, but their markup can't be parsed as JS.
-  '.vue',
 ];
 
 /**
