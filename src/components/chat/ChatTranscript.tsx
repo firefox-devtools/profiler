@@ -22,13 +22,39 @@ type Props = {
   readonly error: ChatError | null;
 };
 
-const MARKDOWN_COMPONENTS = {
-  a: (props: React.AnchorHTMLAttributes<HTMLAnchorElement>) => (
-    <a href={props.href} target="_blank" rel="noopener noreferrer">
-      {props.children}
-    </a>
-  ),
-};
+/**
+ * A link in an answer. A prompt injection in the profile could make the model
+ * write a link that sends profile data to another site in its URL, so the
+ * site is shown next to the text, unless the text is the URL itself. Only
+ * absolute http and https links are kept: react-markdown turns unsafe ones,
+ * like javascript: links, into an empty href.
+ */
+function ChatLink({
+  href,
+  children,
+}: React.AnchorHTMLAttributes<HTMLAnchorElement>) {
+  if (href === undefined || !/^https?:\/\//i.test(href)) {
+    return <>{children}</>;
+  }
+  let host;
+  try {
+    host = new URL(href).host;
+  } catch {
+    return <>{children}</>;
+  }
+  return (
+    <>
+      <a href={href} title={href} target="_blank" rel="noopener noreferrer">
+        {children}
+      </a>
+      {children === href ? null : (
+        <span className="chatLinkHost"> ({host})</span>
+      )}
+    </>
+  );
+}
+
+const MARKDOWN_COMPONENTS = { a: ChatLink };
 
 // Memoized, because the transcript renders again for each streamed update and
 // parsing all the finished answers again each time is slow.
@@ -37,10 +63,14 @@ const ChatMarkdown = React.memo(function ChatMarkdown({
 }: {
   readonly text: string;
 }) {
-  // react-markdown doesn't render raw HTML unless a plugin enables it.
+  // react-markdown doesn't render raw HTML unless a plugin enables it. Images
+  // are dropped because loading one sends a request without a click, so a
+  // prompt injection in the profile could leak profile data in its URL.
   return (
     <div className="chatMarkdown">
-      <Markdown components={MARKDOWN_COMPONENTS}>{text}</Markdown>
+      <Markdown components={MARKDOWN_COMPONENTS} disallowedElements={['img']}>
+        {text}
+      </Markdown>
     </div>
   );
 });

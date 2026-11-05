@@ -181,6 +181,62 @@ describe('ChatDrawer', function () {
     expect(getInput()).toHaveValue('にほんご');
   });
 
+  it("doesn't load images from the answer", async function () {
+    const { openChat, send } = setup({ apiKey: 'sk-ant-test' });
+    mockMessagesApi([
+      {
+        content: [
+          {
+            type: 'text',
+            text: 'See ![chart](https://example.com/leak?data=secret) here.',
+          },
+        ],
+        stopReason: 'end_turn',
+      },
+    ]);
+    openChat();
+    await send('Show me a chart');
+
+    const drawer = ensureExists(
+      document.querySelector<HTMLElement>('.chatDrawer')
+    );
+    expect(await within(drawer).findByText(/here\./)).toBeInTheDocument();
+    expect(drawer.querySelector('img')).toBeNull();
+  });
+
+  it('shows where the links of the answer go', async function () {
+    const { openChat, send } = setup({ apiKey: 'sk-ant-test' });
+    mockMessagesApi([
+      {
+        content: [
+          {
+            type: 'text',
+            text: [
+              'See [the docs](https://example.com/docs?d=secret),',
+              '[a script](javascript:alert(1)) and',
+              '[no scheme](//example.net/x).',
+            ].join(' '),
+          },
+        ],
+        stopReason: 'end_turn',
+      },
+    ]);
+    openChat();
+    await send('Where can I read more?');
+
+    const drawer = within(
+      ensureExists(document.querySelector<HTMLElement>('.chatDrawer'))
+    );
+    const docsLink = (await drawer.findByText('the docs')).closest('a');
+    expect(docsLink).toHaveAttribute(
+      'href',
+      'https://example.com/docs?d=secret'
+    );
+    expect(drawer.getByText('(example.com)')).toBeInTheDocument();
+    expect(drawer.getAllByRole('link')).toHaveLength(1);
+    expect(drawer.getByText(/a script/)).toBeInTheDocument();
+  });
+
   it('shows an error that can be closed when the drawer fails', async function () {
     const { openChat, store } = setup({ apiKey: 'sk-ant-test' });
     jest.spyOn(console, 'error').mockImplementation(() => {});

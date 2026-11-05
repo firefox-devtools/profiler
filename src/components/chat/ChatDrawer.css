@@ -117,6 +117,10 @@
   padding-inline-start: 20px;
 }
 
+.chatLinkHost {
+  color: var(--internal-dimmed-foreground-color);
+}
+
 .chatToolCall {
   border-radius: 4px;
   background: var(--internal-tool-background-color);
