@@ -24,7 +24,12 @@ import {
 import { getSelectedThreadIndexes } from 'firefox-profiler/selectors/url-state';
 import { getProfileFromTextSamples } from '../fixtures/profiles/processed-profile';
 import { storeWithProfile } from '../fixtures/stores';
-import { MESSAGES_API_URL, mockMessagesApi } from '../fixtures/anthropic-api';
+import {
+  MESSAGES_API_URL,
+  makeSseResponse,
+  mockMessagesApi,
+} from '../fixtures/anthropic-api';
+import { viewProfile } from 'firefox-profiler/actions/receive-profile';
 import { mockResponsesApi } from '../fixtures/openai-responses-api';
 import {
   mockChatCompletionsApi,
@@ -137,6 +142,24 @@ describe('profile chat', function () {
     );
   });
 
+  it("doesn't stop the turn of another store", async function () {
+    const store = setup();
+    const otherStore = setup();
+    mockMessagesApi([
+      () => {
+        otherStore.dispatch(cancelChatTurn());
+        return makeSseResponse({
+          content: [{ type: 'text', text: 'Hello' }],
+          stopReason: 'end_turn',
+        });
+      },
+    ]);
+
+    await store.dispatch(sendChatMessage('Hi'));
+    expect(getChatNotice(store.getState())).toBeNull();
+    expect(getChatTranscript(store.getState())).toHaveLength(2);
+  });
+
   it('shows a notice when stopped', async function () {
     const store = setup();
     mockMessagesApi([
@@ -164,6 +187,76 @@ describe('profile chat', function () {
     expect(getChatConversation(store.getState()).messages).toEqual([]);
     expect(getChatNotice(store.getState())).toBeNull();
     expect(getChatStatus(store.getState())).toBe('idle');
+  });
+
+  it('stops a running turn when another profile is loaded', async function () {
+    const store = setup();
+    const { profile: otherProfile } = getProfileFromTextSamples('D', 'E');
+    const requests = mockMessagesApi([
+      async () => {
+        await store.dispatch(
+          viewProfile(otherProfile, { skipSymbolication: true })
+        );
+        return makeSseResponse({
+          content: [
+            { type: 'tool_use', id: 'toolu_1', args: 'thread select t-1' },
+          ],
+          stopReason: 'tool_use',
+        });
+      },
+      { content: [{ type: 'text', text: 'Hi' }], stopReason: 'end_turn' },
+    ]);
+
+    await store.dispatch(sendChatMessage('What is the worker doing?'));
+
+    // The old turn's command didn't run on the new profile.
+    expect(requests).toHaveLength(1);
+    expect(getSelectedThreadIndexes(store.getState())).toEqual(new Set([0]));
+    expect(getChatConversation(store.getState()).messages).toEqual([]);
+    expect(getChatStatus(store.getState())).toBe('idle');
+  });
+
+  it('stops a waiting request when another profile is loaded', async function () {
+    const store = setup();
+    const { profile: otherProfile } = getProfileFromTextSamples('D', 'E');
+    let profileLoad: Promise<void> | null = null;
+    mockMessagesApi([
+      () => {
+        profileLoad = store.dispatch(
+          viewProfile(otherProfile, { skipSymbolication: true })
+        );
+        // Only an abort ends this request.
+        return new Promise(() => {});
+      },
+    ]);
+
+    await store.dispatch(sendChatMessage('What is the worker doing?'));
+    await profileLoad;
+
+    expect(getChatConversation(store.getState()).messages).toEqual([]);
+    expect(getChatStatus(store.getState())).toBe('idle');
+  });
+
+  it('starts a new chat when going back to the profile from before publishing', async function () {
+    const store = setup();
+    mockMessagesApi([
+      () => {
+        // Saved while the turn runs, and brought back while it still does.
+        const prePublishedState = store.getState();
+        store.dispatch({
+          type: 'REVERT_TO_PRE_PUBLISHED_STATE',
+          prePublishedState,
+        });
+        return new Promise(() => {});
+      },
+    ]);
+    store.dispatch(openChat());
+
+    await store.dispatch(sendChatMessage('Hi'));
+
+    expect(getChatConversation(store.getState()).messages).toEqual([]);
+    expect(getChatStatus(store.getState())).toBe('idle');
+    expect(getIsChatOpen(store.getState())).toBe(true);
   });
 
   it('keeps the settings in memory when localStorage is unusable', async function () {

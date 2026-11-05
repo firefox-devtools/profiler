@@ -110,6 +110,7 @@ const chat: Reducer<ChatState> = (state = _getInitialState(), action) => {
     }
     case 'RESET_CHAT':
     case 'PROFILE_LOADED':
+    case 'REVERT_TO_PRE_PUBLISHED_STATE':
       // A conversation is about one profile, so a new one starts a new chat.
       return _startNewConversation(state);
     default:

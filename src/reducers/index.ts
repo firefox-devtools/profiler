@@ -23,7 +23,12 @@ const wrapReducerInResetter = (
   return (state, action) => {
     switch (action.type) {
       case 'REVERT_TO_PRE_PUBLISHED_STATE':
-        return action.prePublishedState;
+        // The chat state isn't brought back: its turn may be gone, and a
+        // running one would write into the old conversation.
+        return {
+          ...action.prePublishedState,
+          chat: chat(state?.chat, action),
+        };
       default:
         return regularRootReducer(state, action);
     }

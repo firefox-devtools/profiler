@@ -109,7 +109,7 @@ The formats differ in a few places:
 - Anthropic answers all tool calls in one user message with `tool_result` blocks, which have an `is_error` flag. Chat Completions has one `role: 'tool'` message per call, and Responses one `function_call_output` item per call. Neither has an error flag, so failed commands start with `Error: `, which the transcript uses to show them as errors.
 - Some OpenAI-compatible servers end a response that has tool calls with `finish_reason: 'stop'`, so the tool calls are run whatever the finish reason, except `length` and `content_filter`.
 
-"New chat" and loading another profile start a new conversation. A turn that is still running for the old one is aborted, and its results are dropped by comparing `conversationId`.
+"New chat", loading another profile and going back to the profile from before publishing start a new conversation. A turn that is still running for the old one is aborted right away by the `stopChatTurnWithoutConversation` middleware, and its results are dropped by comparing `conversationId`.
 
 ### Commander in the browser
 

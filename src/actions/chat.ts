@@ -26,12 +26,14 @@ import {
   getIsChatTurnRunning,
 } from 'firefox-profiler/selectors/chat';
 import { assertExhaustiveCheck } from 'firefox-profiler/utils/types';
+import type { Middleware } from 'redux';
 import type {
   Action,
   ChatConversation,
   ChatError,
   ChatProviderPreset,
   ChatTurnOutcome,
+  GetState,
   State,
   ThunkAction,
 } from 'firefox-profiler/types';
@@ -39,7 +41,32 @@ import type {
 // Limits how often streamed text is dispatched, to avoid a render per token.
 const STREAMING_TEXT_THROTTLE_MS = 50;
 
-let _currentTurnController: AbortController | null = null;
+type ChatTurn = {
+  readonly controller: AbortController;
+  readonly conversationId: number;
+};
+
+// The running turn of each store, keyed by its getState function, which the
+// thunks and the middleware receive.
+const _currentTurns: WeakMap<GetState, ChatTurn> = new WeakMap();
+
+/**
+ * Stop the running turn as soon as its conversation is gone, e.g. after "New
+ * chat" or when another profile is loaded, so that its request doesn't keep
+ * running and its commands don't run against the new state.
+ */
+export const stopChatTurnWithoutConversation: Middleware<{}, State> =
+  (store) => (next) => (action) => {
+    const result = next(action);
+    const turn = _currentTurns.get(store.getState);
+    if (
+      turn !== undefined &&
+      turn.conversationId !== getChatConversationId(store.getState())
+    ) {
+      turn.controller.abort();
+    }
+    return result;
+  };
 
 export function openChat(): Action {
   return { type: 'OPEN_CHAT' };
@@ -50,8 +77,8 @@ export function closeChat(): Action {
 }
 
 export function cancelChatTurn(): ThunkAction<void> {
-  return () => {
-    _currentTurnController?.abort();
+  return (_dispatch, getState) => {
+    _currentTurns.get(getState)?.controller.abort();
   };
 }
 
@@ -152,17 +179,25 @@ export function sendChatMessage(text: string): ThunkAction<Promise<void>> {
       dispatch(_chatProviderChanged(preset, settings, startsNewConversation));
       return;
     }
-    // The controller is set before anything async, so a second send while the
-    // first one is still loading is ignored too.
-    if (_currentTurnController !== null || getIsChatTurnRunning(getState())) {
+    const conversationId = getChatConversationId(getState());
+    if (getIsChatTurnRunning(getState())) {
       return;
     }
+    // The turn is set before anything async, so a second send while the first
+    // one is still loading is ignored too. A turn whose conversation is gone,
+    // after "New chat" or a profile load, is stopped instead.
+    const previousTurn = _currentTurns.get(getState);
+    if (previousTurn !== undefined) {
+      if (previousTurn.conversationId === conversationId) {
+        return;
+      }
+      previousTurn.controller.abort();
+    }
 
-    const conversationId = getChatConversationId(getState());
     const store = { getState, dispatch };
     const controller = new AbortController();
-    _currentTurnController = controller;
-
+    const turn = { controller, conversationId };
+    _currentTurns.set(getState, turn);
     let flushTimer: ReturnType<typeof setTimeout> | null = null;
     const cancelStreamingText = () => {
       if (flushTimer !== null) {
@@ -203,7 +238,15 @@ export function sendChatMessage(text: string): ThunkAction<Promise<void>> {
       return engine.runChatTurn({
         provider,
         history: [...history, userMessage],
-        runTool: (args) => executor.runProfilerCliCommand(store, args),
+        runTool: (args) => {
+          if (controller.signal.aborted) {
+            return Promise.resolve({
+              text: 'Cancelled: the conversation was closed.',
+              isError: true,
+            });
+          }
+          return executor.runProfilerCliCommand(store, args);
+        },
         signal: controller.signal,
         onTextDelta: (streamedText) => {
           pendingText = streamedText;
@@ -291,8 +334,8 @@ export function sendChatMessage(text: string): ThunkAction<Promise<void>> {
         error: describeError(error),
       });
     } finally {
-      if (_currentTurnController === controller) {
-        _currentTurnController = null;
+      if (_currentTurns.get(getState) === turn) {
+        _currentTurns.delete(getState);
       }
     }
   };
