@@ -35,8 +35,10 @@ jest.mock('firefox-profiler/profile-query/cli/output', () => ({
   formatOutput: (command: unknown) => JSON.stringify(command),
 }));
 jest.mock('firefox-profiler/selectors/profile', () => ({
-  getProfile: () => ({}),
   getProfileRootRange: () => ({ start: 0, end: 1 }),
+}));
+jest.mock('firefox-profiler/selectors/chat', () => ({
+  getChatConversationId: () => 0,
 }));
 
 import { runProfilerCliCommand } from 'firefox-profiler/app-logic/profile-chat/pq-browser-executor';
