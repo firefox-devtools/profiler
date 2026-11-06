@@ -343,6 +343,34 @@ describe('bucket matching', function () {
     expect(results[0].bucketName).toBe('IDBDatabase.transaction');
   });
 
+  it('names a location-keyed row after the side that has a name', function () {
+    // V8 leaves some callbacks anonymous that SpiderMonkey names, such as
+    // "CLASS/d<". The source location still matches them up.
+    const weights = new Array<number>(8).fill(3);
+    const location = 'https://example.com/app.js:10:5';
+    const baseStats = {
+      ...makeStats([''], [{ suiteName: 'Suite', buckets: [[0, weights]] }]),
+      bucketKeys: [location],
+    };
+    const newStats = {
+      ...makeStats(
+        ['CLASS/d<'],
+        [{ suiteName: 'Suite', buckets: [[0, weights]] }]
+      ),
+      bucketKeys: [location],
+    };
+    const results = compare(
+      baseStats,
+      newStats,
+      baseStats.suites[0].buckets,
+      newStats.suites[0].buckets,
+      weights.length
+    );
+    expect(results).toHaveLength(1);
+    expect(results[0].key).toBe(location);
+    expect(results[0].bucketName).toBe('CLASS/d<');
+  });
+
   it('still separates buckets whose names differ by more than case', function () {
     const results = comparePairNamed(
       'IDBDatabase.transaction',

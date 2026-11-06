@@ -219,7 +219,17 @@ export function combineBucketTables(
       comparand: table.comparand,
       row: perTable[tableIndex] ?? bothSpentNothing(template),
     }));
-    combined.push(combineAgainstFastest(candidates, comparisonCount, alpha));
+    const row = combineAgainstFastest(candidates, comparisonCount, alpha);
+    if (row.bucketName === '') {
+      // The chosen table may pair two engines that both leave this function
+      // anonymous, while another table names it. The name doesn't take part
+      // in matching here, since an anonymous function's key is its location.
+      const named = perTable.find((other) => other && other.bucketName !== '');
+      if (named !== undefined) {
+        row.bucketName = named.bucketName;
+      }
+    }
+    combined.push(row);
   }
   return combined;
 }

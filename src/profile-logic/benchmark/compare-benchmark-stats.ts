@@ -972,9 +972,19 @@ function resolveBucketTableRows(
     // Only reachable from a stats file whose metadata is shorter than its bucket
     // indices, which `bucketTableSideOf` rules out for every real caller.
     const fallback = `bucket#${named.bucket}`;
+    const key = named.side.bucketKeys[named.bucket] ?? fallback;
+    let bucketName = named.side.bucketNames[named.bucket] ?? fallback;
+    // Engines don't agree on which functions are anonymous: V8 leaves a
+    // callback unnamed where SpiderMonkey infers a name like "CLASS/d<". Two
+    // buckets only share a key and differ in name like that when the key is a
+    // source location, so borrowing the other side's name leaves
+    // `bucketMatchKey(key, bucketName)` unchanged.
+    if (bucketName === '' && baseBucket !== -1 && newBucket !== -1) {
+      bucketName = meta.new.bucketNames[newBucket] ?? '';
+    }
     return {
-      key: named.side.bucketKeys[named.bucket] ?? fallback,
-      bucketName: named.side.bucketNames[named.bucket] ?? fallback,
+      key,
+      bucketName,
       baseFunc: funcOf(meta.base, baseBucket),
       newFunc: funcOf(meta.new, newBucket),
       isJS: named.side.bucketIsJS[named.bucket] ?? false,
