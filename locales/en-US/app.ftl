@@ -660,8 +660,10 @@ ChatProviderSettings--save-button = Save
 ChatProviderSettings--cancel-button = Cancel
 ChatProviderSettings--forget-key-button = Forget key
 
+# The box where the user types a question for the AI model.
 ChatComposer--input =
     .placeholder = Ask about this profile
+    .aria-label = Your question
 # Enter and Shift are keys of the keyboard. Use the names that these keys have
 # on keyboards in your language.
 ChatComposer--hint = Enter to send, Shift+Enter for a new line
@@ -670,6 +672,8 @@ ChatComposer--stop-button = Stop
 
 ChatTranscript--empty = Ask a question about this profile, for example “Which functions take the most time on the main thread?”
 ChatTranscript--thinking = Thinking…
+# Shown before a profiler command that the AI model ran and that failed.
+ChatTranscript--tool-call-failed = Failed:
 # A heading before the footnotes of an answer, only read by screen readers.
 ChatTranscript--footnotes-label = Footnotes
 ChatTranscript--notice-cancelled = Stopped.

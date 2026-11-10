@@ -20,6 +20,11 @@ export function ChatComposer({
   onSend,
   onStop,
 }: Props) {
+  const inputRef = React.useRef<HTMLTextAreaElement>(null);
+  React.useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
+
   const send = React.useCallback(() => {
     const trimmed = text.trim();
     if (trimmed === '' || isTurnRunning) {
@@ -27,7 +32,14 @@ export function ChatComposer({
     }
     // The draft is cleared once the message is accepted.
     onSend(trimmed);
+    // The Send button is replaced by the Stop button.
+    inputRef.current?.focus();
   }, [text, isTurnRunning, onSend]);
+
+  const stop = React.useCallback(() => {
+    onStop();
+    inputRef.current?.focus();
+  }, [onStop]);
 
   const onChange = React.useCallback(
     (event: React.ChangeEvent<HTMLTextAreaElement>) =>
@@ -55,11 +67,16 @@ export function ChatComposer({
   return (
     <div className="chatComposer">
       <div className="chatComposerBox">
-        <Localized id="ChatComposer--input" attrs={{ placeholder: true }}>
+        <Localized
+          id="ChatComposer--input"
+          attrs={{ placeholder: true, 'aria-label': true }}
+        >
           <textarea
+            ref={inputRef}
             className="chatComposerInput"
             rows={3}
             placeholder="Ask about this profile"
+            aria-label="Your question"
             value={text}
             onChange={onChange}
             onKeyDown={onKeyDown}
@@ -72,17 +89,19 @@ export function ChatComposer({
             </span>
           </Localized>
           {isTurnRunning ? (
-            <Localized id="ChatComposer--stop-button">
+            // The keys keep React from reusing the Send button, which a second
+            // key press would then activate as Stop.
+            <Localized key="stop" id="ChatComposer--stop-button">
               <button
                 className="chatComposerButton photon-button photon-button-micro"
                 type="button"
-                onClick={onStop}
+                onClick={stop}
               >
                 Stop
               </button>
             </Localized>
           ) : (
-            <Localized id="ChatComposer--send-button">
+            <Localized key="send" id="ChatComposer--send-button">
               <button
                 className="chatComposerButton chatComposerSendButton photon-button photon-button-micro"
                 type="button"

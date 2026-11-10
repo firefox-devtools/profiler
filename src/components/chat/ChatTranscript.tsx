@@ -263,7 +263,15 @@ export function ChatToolCallChip({ command, result }: ToolCallProps) {
         chatToolCallError: result?.isError,
       })}
     >
-      <summary className="chatToolCallSummary">
+      {/* The summary is cut off when it's too long. */}
+      <summary className="chatToolCallSummary" title={`pq ${command}`}>
+        {result?.isError ? (
+          <>
+            <Localized id="ChatTranscript--tool-call-failed">
+              <span className="chatToolCallFailed">Failed:</span>
+            </Localized>{' '}
+          </>
+        ) : null}
         <code>pq {command}</code>
       </summary>
       {result !== null ? (
@@ -301,7 +309,15 @@ export function ChatTranscript({
   }, [items, streamingText, status, notice, error]);
 
   return (
-    <div className="chatTranscript" ref={scrollerRef} onScroll={onScroll}>
+    <div
+      className="chatTranscript"
+      ref={scrollerRef}
+      onScroll={onScroll}
+      role="log"
+      // Screen readers announce the answer once it's complete instead of each
+      // streamed update.
+      aria-busy={status === 'streaming' || status === 'running-tool'}
+    >
       {items.length === 0 ? (
         <Localized id="ChatTranscript--empty">
           <p className="chatTranscriptEmpty">

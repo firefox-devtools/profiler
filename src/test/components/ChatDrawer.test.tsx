@@ -150,6 +150,25 @@ describe('ChatDrawer', function () {
     ).not.toBeInTheDocument();
   });
 
+  it('keeps the focus in the drawer when its content changes', async function () {
+    const { openChat, store } = setup();
+    openChat();
+    expect(await screen.findByLabelText('Provider')).toHaveFocus();
+    fireEvent.change(screen.getByLabelText('API key'), {
+      target: { value: 'sk-ant-test' },
+    });
+    fireFullClick(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByPlaceholderText('Ask about this profile')).toHaveFocus();
+
+    fireFullClick(getDrawer().getByRole('button', { name: 'Settings' }));
+    expect(screen.getByLabelText('Provider')).toHaveFocus();
+    fireFullClick(screen.getByRole('button', { name: 'Forget key' }));
+    expect(screen.getByLabelText('API key')).toHaveFocus();
+
+    fireEvent.keyDown(screen.getByLabelText('API key'), { key: 'Escape' });
+    expect(getIsChatOpen(store.getState())).toBe(false);
+  });
+
   it('can go back from the settings without changing them', async function () {
     const { openChat } = setup({ apiKey: 'sk-ant-test' });
     openChat();
@@ -275,6 +294,8 @@ describe('ChatDrawer', function () {
     expect(getStoredSettings('openrouter')).toEqual({
       apiKey: 'sk-or-v1-test',
     });
+    // The Connect button is gone, so the focus moves on to the model.
+    expect(screen.getByLabelText('Model')).toHaveFocus();
     expect(
       screen.getByRole('button', { name: 'Forget key' })
     ).toBeInTheDocument();
@@ -533,8 +554,42 @@ describe('ChatDrawer', function () {
       .getByText('pq thread select t-99')
       .closest('details');
     expect(failedChip).toHaveClass('chatToolCallError');
+    // Not only shown with colors.
+    expect(failedChip).toHaveTextContent('Failed: pq thread select t-99');
+    // A long command is cut off, so the full one is in the tooltip.
+    expect(chip.querySelector('summary')).toHaveAttribute(
+      'title',
+      'pq thread select t-1'
+    );
 
     expect(document.querySelector('.chatDrawer')).toMatchSnapshot();
+  });
+
+  it('names the message box for screen readers', async function () {
+    const { openChat } = setup({ apiKey: 'sk-ant-test' });
+    openChat();
+    expect(
+      await screen.findByRole('textbox', { name: 'Your question' })
+    ).toHaveAttribute('placeholder', 'Ask about this profile');
+  });
+
+  it('moves the focus to the message box when Send turns into Stop', async function () {
+    const { openChat, getInput } = setup({ apiKey: 'sk-ant-test' });
+    mockMessagesApi([() => new Promise(() => {})]);
+    openChat();
+    fireEvent.change(
+      await screen.findByPlaceholderText('Ask about this profile'),
+      { target: { value: 'Hi' } }
+    );
+    const sendButton = screen.getByRole('button', { name: 'Send' });
+    sendButton.focus();
+    fireFullClick(sendButton);
+
+    const stopButton = screen.getByRole('button', { name: 'Stop' });
+    expect(stopButton).not.toBe(sendButton);
+    expect(getInput()).toHaveFocus();
+    fireFullClick(stopButton);
+    expect(getInput()).toHaveFocus();
   });
 
   it("doesn't send with the Enter that ends an IME composition", async function () {
@@ -753,6 +808,22 @@ describe('ChatDrawer', function () {
     expect(
       await screen.findByPlaceholderText('Ask about this profile')
     ).toHaveValue('Why is the GC');
+  });
+
+  it('moves the focus in on open, and back to the menu button on close', async function () {
+    const { openChat } = setup({ apiKey: 'sk-ant-test' });
+    openChat();
+    const input = await screen.findByPlaceholderText('Ask about this profile');
+    expect(input).toHaveFocus();
+    expect(
+      screen.getByRole('complementary', { name: 'Ask about this profile' })
+    ).toBeInTheDocument();
+
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(input).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Ask about this profile' })
+    ).toHaveFocus();
   });
 
   it('can be stopped', async function () {

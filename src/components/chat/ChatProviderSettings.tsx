@@ -485,6 +485,15 @@ export function ChatProviderSettings({
     apiKey.trim()
   );
   const datalistId = React.useId();
+  const providerSelectRef = React.useRef<HTMLSelectElement>(null);
+  const apiKeyInputRef = React.useRef<HTMLInputElement>(null);
+  const modelInputRef = React.useRef<HTMLInputElement>(null);
+
+  // The form replaces the drawer's content, including the button that opened
+  // it, so the focus would be lost otherwise.
+  React.useEffect(() => {
+    providerSelectRef.current?.focus();
+  }, []);
 
   const onPresetChange = React.useCallback(
     (event: React.ChangeEvent<HTMLSelectElement>) => {
@@ -552,6 +561,8 @@ export function ChatProviderSettings({
     storeProviderSettings('openrouter', newStored);
     setStored(newStored);
     setApiKey(newApiKey);
+    // The Connect button goes away, and the model is what's left to choose.
+    modelInputRef.current?.focus();
   }, []);
   const { canConnect, signIn, connect } = useOpenRouterSignIn(
     info.hasSignIn,
@@ -562,6 +573,8 @@ export function ChatProviderSettings({
     onForgetApiKey(preset);
     setApiKey('');
     setStored(getStoredProviderSettings(preset));
+    // The Forget key button goes away.
+    apiKeyInputRef.current?.focus();
   }, [onForgetApiKey, preset]);
 
   return (
@@ -571,6 +584,7 @@ export function ChatProviderSettings({
           <span>Provider</span>
         </Localized>
         <select
+          ref={providerSelectRef}
           className="chatProviderSettingsInput"
           value={preset}
           onChange={onPresetChange}
@@ -632,6 +646,7 @@ export function ChatProviderSettings({
           </Localized>
         )}
         <input
+          ref={apiKeyInputRef}
           className="chatProviderSettingsInput photon-input"
           type="password"
           autoComplete="off"
@@ -650,6 +665,7 @@ export function ChatProviderSettings({
               attrs={{ placeholder: true }}
             >
               <input
+                ref={modelInputRef}
                 className="chatProviderSettingsInput photon-input"
                 type="text"
                 autoComplete="off"
