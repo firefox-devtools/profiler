@@ -76,6 +76,10 @@ export function closeChat(): Action {
   return { type: 'CLOSE_CHAT' };
 }
 
+export function updateChatDraft(text: string): Action {
+  return { type: 'UPDATE_CHAT_DRAFT', text };
+}
+
 export function cancelChatTurn(): ThunkAction<void> {
   return (_dispatch, getState) => {
     _currentTurns.get(getState)?.controller.abort();
@@ -183,9 +187,8 @@ export function sendChatMessage(text: string): ThunkAction<Promise<void>> {
     if (getIsChatTurnRunning(getState())) {
       return;
     }
-    // The turn is set before anything async, so a second send while the first
-    // one is still loading is ignored too. A turn whose conversation is gone,
-    // after "New chat" or a profile load, is stopped instead.
+    // A turn whose conversation is gone, after "New chat" or a profile load,
+    // is stopped.
     const previousTurn = _currentTurns.get(getState);
     if (previousTurn !== undefined) {
       if (previousTurn.conversationId === conversationId) {
@@ -198,6 +201,10 @@ export function sendChatMessage(text: string): ThunkAction<Promise<void>> {
     const controller = new AbortController();
     const turn = { controller, conversationId };
     _currentTurns.set(getState, turn);
+    // Before anything async, so that the turn shows as running and a second
+    // send is ignored while the turn is prepared.
+    dispatch({ type: 'CHAT_MESSAGE_SENT', conversationId });
+    let isMessageAdded = false;
     let flushTimer: ReturnType<typeof setTimeout> | null = null;
     const cancelStreamingText = () => {
       if (flushTimer !== null) {
@@ -233,6 +240,7 @@ export function sendChatMessage(text: string): ThunkAction<Promise<void>> {
         conversationId,
         messages: wrap([userMessage]),
       });
+      isMessageAdded = true;
 
       let pendingText = '';
       return engine.runChatTurn({
@@ -332,6 +340,7 @@ export function sendChatMessage(text: string): ThunkAction<Promise<void>> {
         type: 'CHAT_TURN_FAILED',
         conversationId,
         error: describeError(error),
+        unsentText: isMessageAdded ? null : text,
       });
     } finally {
       if (_currentTurns.get(getState) === turn) {

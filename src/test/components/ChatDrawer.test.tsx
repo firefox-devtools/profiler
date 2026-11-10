@@ -550,6 +550,21 @@ describe('ChatDrawer', function () {
     expect(getInput()).toHaveValue('にほんご');
   });
 
+  it('keeps the typed message when the settings changed in another tab', async function () {
+    const { openChat, send, getInput } = setup({ apiKey: 'sk-ant-test' });
+    openChat();
+    window.localStorage.setItem('profiler.chat.provider', 'openai');
+    window.localStorage.setItem(
+      'profiler.chat.settings.openai',
+      JSON.stringify({ apiKey: 'sk-test', model: 'gpt-test' })
+    );
+    await send('What is the worker doing?');
+
+    // The message isn't sent to a provider the user didn't see.
+    expect(window.fetchMock.callHistory.called()).toBe(false);
+    expect(getInput()).toHaveValue('What is the worker doing?');
+  });
+
   it('only says to open the settings for a rejected key outside of them', async function () {
     const { openChat, send } = setup({ apiKey: 'sk-ant-test' });
     window.fetchMock.post('https://api.anthropic.com/v1/messages', {
@@ -720,6 +735,24 @@ describe('ChatDrawer', function () {
     await waitFor(() => expect(menuButton).not.toHaveAttribute('title'));
     openChat();
     expect(await screen.findByText('All done.')).toBeInTheDocument();
+  });
+
+  it('keeps the draft when closed', async function () {
+    const { openChat } = setup({ apiKey: 'sk-ant-test' });
+    openChat();
+    fireEvent.change(
+      await screen.findByPlaceholderText('Ask about this profile'),
+      { target: { value: 'Why is the GC' } }
+    );
+    fireFullClick(screen.getByRole('button', { name: 'Close' }));
+    expect(
+      screen.queryByPlaceholderText('Ask about this profile')
+    ).not.toBeInTheDocument();
+
+    openChat();
+    expect(
+      await screen.findByPlaceholderText('Ask about this profile')
+    ).toHaveValue('Why is the GC');
   });
 
   it('can be stopped', async function () {

@@ -864,6 +864,12 @@ type ChatAction =
       readonly startsNewConversation: boolean;
     }
   | { readonly type: 'RESET_CHAT' }
+  | { readonly type: 'UPDATE_CHAT_DRAFT'; readonly text: string }
+  | {
+      // Sent as soon as a message is accepted, before the turn is prepared.
+      readonly type: 'CHAT_MESSAGE_SENT';
+      readonly conversationId: number;
+    }
   | {
       readonly type: 'CHAT_TURN_STARTED';
       readonly conversationId: number;
@@ -890,6 +896,9 @@ type ChatAction =
       readonly type: 'CHAT_TURN_FAILED';
       readonly conversationId: number;
       readonly error: ChatError;
+      // The text of the message when it failed before it was added to the
+      // conversation, so that it can be put back in the composer.
+      readonly unsentText: string | null;
     };
 
 export type Action =

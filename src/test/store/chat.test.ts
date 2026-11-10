@@ -10,9 +10,12 @@ import {
   resetChat,
   saveChatProviderSettings,
   sendChatMessage,
+  updateChatDraft,
 } from 'firefox-profiler/actions/chat';
+import * as pqBrowserExecutor from 'firefox-profiler/app-logic/profile-chat/pq-browser-executor';
 import {
   getChatConversation,
+  getChatDraft,
   getChatError,
   getChatHasCredentials,
   getChatNotice,
@@ -59,6 +62,7 @@ describe('profile chat', function () {
 
   afterEach(function () {
     window.localStorage.clear();
+    jest.restoreAllMocks();
   });
 
   it('opens, closes and stores the settings', function () {
@@ -140,6 +144,40 @@ describe('profile chat', function () {
         )
       )
     );
+  });
+
+  it('accepts a message right away, ignoring a second send while the turn is prepared', async function () {
+    const store = setup();
+    const requests = mockMessagesApi([
+      { content: [{ type: 'text', text: 'Hello' }], stopReason: 'end_turn' },
+    ]);
+    store.dispatch(updateChatDraft('Hi'));
+
+    const firstSend = store.dispatch(sendChatMessage('Hi'));
+    expect(getChatStatus(store.getState())).toBe('streaming');
+    expect(getChatDraft(store.getState())).toBe('');
+    await store.dispatch(sendChatMessage('Hi again'));
+    await firstSend;
+
+    expect(requests).toHaveLength(1);
+    expect(getChatTranscript(store.getState())).toEqual([
+      { type: 'user', text: 'Hi' },
+      { type: 'assistant', text: 'Hello' },
+    ]);
+  });
+
+  it('puts the message back when the turn fails before it starts', async function () {
+    const store = setup();
+    jest
+      .spyOn(pqBrowserExecutor, 'getCurrentViewStatus')
+      .mockRejectedValue(new Error('Loading failed'));
+    store.dispatch(updateChatDraft('Hi'));
+
+    await store.dispatch(sendChatMessage('Hi'));
+
+    expect(getChatStatus(store.getState())).toBe('error');
+    expect(getChatConversation(store.getState()).messages).toEqual([]);
+    expect(getChatDraft(store.getState())).toBe('Hi');
   });
 
   it("doesn't stop the turn of another store", async function () {

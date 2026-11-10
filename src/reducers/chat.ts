@@ -36,6 +36,7 @@ function _getInitialState(): ChatState {
     providerBaseURL: getBaseURL(preset, settings),
     hasCredentials: hasCompleteSettings(preset, settings),
     conversationId: 0,
+    draft: '',
   };
 }
 
@@ -108,6 +109,8 @@ const chat: Reducer<ChatState> = (state = _getInitialState(), action) => {
         ? _startNewConversation(newState)
         : newState;
     }
+    case 'UPDATE_CHAT_DRAFT':
+      return { ...state, draft: action.text };
     case 'RESET_CHAT':
     case 'PROFILE_LOADED':
     case 'REVERT_TO_PRE_PUBLISHED_STATE':
@@ -125,13 +128,18 @@ const chat: Reducer<ChatState> = (state = _getInitialState(), action) => {
   }
 
   switch (action.type) {
-    case 'CHAT_TURN_STARTED':
+    case 'CHAT_MESSAGE_SENT':
       return {
         ...state,
         status: 'streaming',
         error: null,
         notice: null,
         streamingText: '',
+        draft: '',
+      };
+    case 'CHAT_TURN_STARTED':
+      return {
+        ...state,
         conversation: _appendMessages(state.conversation, action.messages),
       };
     case 'CHAT_STREAMING_TEXT':
@@ -156,6 +164,11 @@ const chat: Reducer<ChatState> = (state = _getInitialState(), action) => {
         status: 'error',
         streamingText: '',
         error: action.error,
+        // Unless the user started writing another message meanwhile.
+        draft:
+          action.unsentText !== null && state.draft === ''
+            ? action.unsentText
+            : state.draft,
       };
     default:
       return state;
