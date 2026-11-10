@@ -667,6 +667,8 @@ ChatComposer--stop-button = Stop
 
 ChatTranscript--empty = Ask a question about this profile, for example “Which functions take the most time on the main thread?”
 ChatTranscript--thinking = Thinking…
+# A heading before the footnotes of an answer, only read by screen readers.
+ChatTranscript--footnotes-label = Footnotes
 ChatTranscript--notice-cancelled = Stopped.
 ChatTranscript--notice-max-tokens = The response was cut off because it got too long.
 ChatTranscript--notice-context-full = The conversation is too long for the model. Start a new chat to continue.

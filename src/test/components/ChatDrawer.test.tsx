@@ -566,6 +566,45 @@ describe('ChatDrawer', function () {
     expect(screen.queryByText(/Open “Settings”/)).not.toBeInTheDocument();
   });
 
+  it('renders tables in the answer', async function () {
+    const { openChat, send } = setup({ apiKey: 'sk-ant-test' });
+    mockMessagesApi([
+      {
+        content: [
+          {
+            type: 'text',
+            text: '| Function | Samples |\n| --- | --- |\n| A | 3 |',
+          },
+        ],
+        stopReason: 'end_turn',
+      },
+    ]);
+    openChat();
+    await send('Which function is hot?');
+
+    const table = await screen.findByRole('table');
+    expect(
+      within(table).getByRole('columnheader', { name: 'Samples' })
+    ).toBeInTheDocument();
+    expect(within(table).getByRole('cell', { name: '3' })).toBeInTheDocument();
+  });
+
+  it('keeps the footnotes heading for screen readers', async function () {
+    const { openChat, send } = setup({ apiKey: 'sk-ant-test' });
+    mockMessagesApi([
+      {
+        content: [{ type: 'text', text: 'GC is slow[^1].\n\n[^1]: Mostly.' }],
+        stopReason: 'end_turn',
+      },
+    ]);
+    openChat();
+    await send('Why?');
+
+    const heading = await screen.findByRole('heading', { name: 'Footnotes' });
+    expect(heading).toHaveClass('sr-only');
+    expect(screen.getByText('Mostly.')).toBeInTheDocument();
+  });
+
   it("doesn't load images from the answer", async function () {
     const { openChat, send } = setup({ apiKey: 'sk-ant-test' });
     mockMessagesApi([
@@ -598,6 +637,7 @@ describe('ChatDrawer', function () {
             type: 'text',
             text: [
               'See [the docs](https://example.com/docs?d=secret),',
+              'https://example.org/page,',
               '[a script](javascript:alert(1)) and',
               '[no scheme](//example.net/x).',
             ].join(' '),
@@ -618,7 +658,11 @@ describe('ChatDrawer', function () {
       'https://example.com/docs?d=secret'
     );
     expect(drawer.getByText('(example.com)')).toBeInTheDocument();
-    expect(drawer.getAllByRole('link')).toHaveLength(1);
+    expect(
+      drawer.getByText('https://example.org/page').closest('a')
+    ).toHaveAttribute('href', 'https://example.org/page');
+    expect(drawer.queryByText('(example.org)')).not.toBeInTheDocument();
+    expect(drawer.getAllByRole('link')).toHaveLength(2);
     expect(drawer.getByText(/a script/)).toBeInTheDocument();
   });
 
