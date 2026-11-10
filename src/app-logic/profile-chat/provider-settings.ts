@@ -149,11 +149,15 @@ function _isPreset(value: string | null): value is ChatProviderPreset {
 }
 
 /**
- * The chat is hidden unless enabled from the console with:
- *   localStorage.setItem('profiler.chat.enabled', 'true')
+ * The chat is hidden unless enabled from the console with
+ * window.experimental.enableProfileChat(), which is remembered in this browser.
  */
 export function isChatFeatureEnabled(): boolean {
   return _getItem(ENABLED_STORAGE_KEY) === 'true';
+}
+
+export function storeChatFeatureEnabled(isEnabled: boolean): void {
+  _setItem(ENABLED_STORAGE_KEY, isEnabled ? 'true' : null);
 }
 
 export function getStoredProviderPreset(): ChatProviderPreset {

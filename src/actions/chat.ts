@@ -8,6 +8,8 @@ import {
   getStoredProviderPreset,
   getStoredProviderSettings,
   hasCompleteSettings,
+  isChatFeatureEnabled,
+  storeChatFeatureEnabled,
   storeProviderPreset,
   storeProviderSettings,
   type ChatProviderSettings,
@@ -67,6 +69,36 @@ export const stopChatTurnWithoutConversation: Middleware<{}, State> =
     }
     return result;
   };
+
+/**
+ * Apply the chat settings stored in this browser, when the store is created.
+ */
+export function loadChatSettings(): ThunkAction<void> {
+  return (dispatch) => {
+    dispatch({
+      type: 'CHANGE_CHAT_FEATURE_ENABLED',
+      isEnabled: isChatFeatureEnabled(),
+    });
+    const preset = getStoredProviderPreset();
+    // A new conversation, so that the empty one is in the preset's format.
+    dispatch(
+      _chatProviderChanged(preset, getStoredProviderSettings(preset), true)
+    );
+  };
+}
+
+/**
+ * Show or hide the experimental chat, and remember the choice in this browser.
+ */
+export function setChatFeatureEnabled(isEnabled: boolean): ThunkAction<void> {
+  return (dispatch) => {
+    if (!isEnabled) {
+      dispatch(cancelChatTurn());
+    }
+    storeChatFeatureEnabled(isEnabled);
+    dispatch({ type: 'CHANGE_CHAT_FEATURE_ENABLED', isEnabled });
+  };
+}
 
 export function openChat(): Action {
   return { type: 'OPEN_CHAT' };

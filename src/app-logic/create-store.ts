@@ -6,7 +6,10 @@ import { createStore, applyMiddleware, type Middleware } from 'redux';
 import { thunk, type ThunkMiddleware } from 'redux-thunk';
 import type * as ReduxLogger from 'redux-logger';
 import reducers from 'firefox-profiler/reducers';
-import { stopChatTurnWithoutConversation } from 'firefox-profiler/actions/chat';
+import {
+  loadChatSettings,
+  stopChatTurnWithoutConversation,
+} from 'firefox-profiler/actions/chat';
 import type { Action, State, Store } from 'firefox-profiler/types';
 
 /**
@@ -38,5 +41,7 @@ export default function initializeStore(): Store {
         loggerMiddleware
       )
     : applyMiddleware(thunkMiddleware, stopChatTurnWithoutConversation);
-  return createStore<State, Action>(reducers, enhancer);
+  const store: Store = createStore<State, Action>(reducers, enhancer);
+  store.dispatch(loadChatSettings());
+  return store;
 }

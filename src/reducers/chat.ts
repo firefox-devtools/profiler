@@ -8,37 +8,30 @@ import type {
   ChatProviderPreset,
   ChatState,
 } from 'firefox-profiler/types';
-import {
-  CHAT_PROVIDER_PRESETS,
-  getBaseURL,
-  getStoredProviderPreset,
-  getStoredProviderSettings,
-  hasCompleteSettings,
-} from 'firefox-profiler/app-logic/profile-chat/provider-settings';
+import { CHAT_PROVIDER_PRESETS } from 'firefox-profiler/app-logic/profile-chat/provider-settings';
 import { assertExhaustiveCheck } from 'firefox-profiler/utils/types';
 
 function _emptyConversation(preset: ChatProviderPreset): ChatConversation {
   return { format: CHAT_PROVIDER_PRESETS[preset].format, messages: [] };
 }
 
-function _getInitialState(): ChatState {
-  const preset = getStoredProviderPreset();
-  const settings = getStoredProviderSettings(preset);
-  return {
-    isOpen: false,
-    status: 'idle',
-    error: null,
-    notice: null,
-    conversation: _emptyConversation(preset),
-    streamingText: '',
-    providerPreset: preset,
-    providerModel: settings.model ?? null,
-    providerBaseURL: getBaseURL(preset, settings),
-    hasCredentials: hasCompleteSettings(preset, settings),
-    conversationId: 0,
-    draft: '',
-  };
-}
+// The settings stored in this browser are applied when the store is created,
+// see loadChatSettings.
+const INITIAL_STATE: ChatState = {
+  isFeatureEnabled: false,
+  isOpen: false,
+  status: 'idle',
+  error: null,
+  notice: null,
+  conversation: _emptyConversation('anthropic'),
+  streamingText: '',
+  providerPreset: 'anthropic',
+  providerModel: null,
+  providerBaseURL: '',
+  hasCredentials: false,
+  conversationId: 0,
+  draft: '',
+};
 
 function _startNewConversation(state: ChatState): ChatState {
   return {
@@ -91,8 +84,14 @@ function _appendMessages(
   );
 }
 
-const chat: Reducer<ChatState> = (state = _getInitialState(), action) => {
+const chat: Reducer<ChatState> = (state = INITIAL_STATE, action) => {
   switch (action.type) {
+    case 'CHANGE_CHAT_FEATURE_ENABLED':
+      return {
+        ...state,
+        isFeatureEnabled: action.isEnabled,
+        isOpen: action.isEnabled && state.isOpen,
+      };
     case 'OPEN_CHAT':
       return { ...state, isOpen: true };
     case 'CLOSE_CHAT':
