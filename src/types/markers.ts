@@ -78,6 +78,7 @@ export type MarkerFormatType =
   // Use these only where one marker really is the reason for the other.
   // Markers that merely belong together, such as the steps in the lifetime of
   // a network channel, should keep using 'flow-id'.
+  // The pairing rules are in src/profile-logic/causal-links.ts.
   | 'causal-flow-id'
   | 'causal-flow-terminating-id'
   | 'causal-flow-nonterminating-id'
