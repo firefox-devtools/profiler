@@ -45,6 +45,11 @@ const schemas: MarkerSchema[] = [
     display: [],
     fields: [{ key: 'flow', format: 'flow-id' }],
   },
+  {
+    name: 'Terminator',
+    display: [],
+    fields: [{ key: 'flow', format: 'terminating-flow-id' }],
+  },
 ];
 
 type Kind = 'Trigger' | 'Effect' | 'SharedEffect';
@@ -227,6 +232,37 @@ describe('computeCausalGraph', () => {
     expect(getCauses(graph, e2Occ)).toEqual(
       expect.objectContaining({ kind: 'known', alternates: [] })
     );
+  });
+
+  it('lets a plain terminating flow close the open triggers of its id', () => {
+    const b = new Builder();
+    // A runnable that never ran, then another one at the same address.
+    b.add(0, 'Trigger', 'ptr', 10);
+    b.addRaw(0, 15, null, {
+      type: 'Terminator',
+      flow: b.stringTable.indexForString('ptr'),
+    });
+    const t2 = b.add(0, 'Trigger', 'ptr', 20);
+    const e = b.add(1, 'Effect', 'ptr', 22, 23);
+    const graph = b.graph();
+    expect(primaryOf(graph, 1, e)?.markerIndex).toBe(t2);
+    const [eOcc] = getMarkerOccurrences(graph, 1, e);
+    expect(getCauses(graph, eOcc)).toEqual(
+      expect.objectContaining({ kind: 'known', alternates: [] })
+    );
+    // The terminator itself is not a causal occurrence.
+    expect(graph.occurrences).toHaveLength(3);
+  });
+
+  it('keeps the triggers for an effect at the time of a terminating flow', () => {
+    const b = new Builder();
+    const t = b.add(0, 'Trigger', 'ptr', 10);
+    b.addRaw(1, 20, null, {
+      type: 'Terminator',
+      flow: b.stringTable.indexForString('ptr'),
+    });
+    const e = b.add(1, 'Effect', 'ptr', 20, 21);
+    expect(primaryOf(b.graph(), 1, e)?.markerIndex).toBe(t);
   });
 
   it('does not mix different ids', () => {

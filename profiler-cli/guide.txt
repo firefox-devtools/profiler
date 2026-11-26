@@ -329,8 +329,9 @@ CAUSAL MARKERS AND THE CRITICAL PATH
   Profiles recorded with causal markers carry explicit cause/effect links between
   markers, across threads and processes: a trigger marker (a task was dispatched, a
   timer armed, a message sent) and an effect marker (the work that ran because of
-  it). Their schema fields have the formats causal-flow-id, causal-flow-terminating-id
-  and causal-flow-nonterminating-id; "marker info" shows them as hex ids.
+  it). Their schema fields are flow ids with the formats causal-flow-id (trigger),
+  causal-flow-terminating-id (effect) and causal-flow-nonterminating-id (an effect
+  that leaves the flow open); "marker info" shows them as hex ids.
 
     profiler-cli marker cause m-1234                One hop: the trigger(s) that caused this
                                                     marker, the effects it caused, and the

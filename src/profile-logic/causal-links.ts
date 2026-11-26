@@ -5,10 +5,13 @@
 /**
  * Causal links between markers.
  *
- * Marker schema fields with the formats `causal-flow-id`, `causal-flow-terminating-id`
- * and `causal-flow-nonterminating-id` express explicit cause/effect links between
- * markers, on any thread of any process. The value of such a field is a 64-bit
- * id, stored as a hex string in the string table (like `flow-id`).
+ * Causal flows are flows that also say why work happened. Marker schema fields
+ * with the formats `causal-flow-id` (the trigger), `causal-flow-terminating-id`
+ * (the effect, which ends the flow) and `causal-flow-nonterminating-id` (an
+ * effect that leaves the flow open, called a shared effect here) express
+ * explicit cause/effect links between markers, on any thread of any process.
+ * The value of such a field is a 64-bit id, stored as a hex string in the
+ * string table (like `flow-id`).
  *
  * This module is pure: it works on plain data (per-thread derived marker
  * arrays, the marker schema list, and a string table) and has no dependency on
@@ -23,6 +26,8 @@
  *  - shared effect: its causes are all of open(X). Do not clear.
  *  - an effect with an empty open(X) has an unknown cause. It is never paired
  *    with an older, already consumed trigger.
+ *  - a plain `terminating-flow-id` field with id X is not an effect, but it
+ *    ends the flow: it removes the triggers before it from open(X).
  * The primary cause is the earliest trigger of the list, the others are the
  * alternate causes.
  *
@@ -187,9 +192,20 @@ export function computeCausalGraph(
     string,
     Array<{ key: string; role: CausalRole }>
   >();
+  // Schema name -> the keys of its plain terminating flow fields.
+  const terminatorKeysBySchema = new Map<string, string[]>();
   for (const schema of markerSchema) {
     let fields: Array<{ key: string; role: CausalRole }> | undefined;
     for (const field of schema.fields) {
+      if (field.format === 'terminating-flow-id') {
+        const keys = terminatorKeysBySchema.get(schema.name);
+        if (keys === undefined) {
+          terminatorKeysBySchema.set(schema.name, [field.key]);
+        } else {
+          keys.push(field.key);
+        }
+        continue;
+      }
       const role = roleFromFormat(field.format);
       if (role !== null) {
         if (fields === undefined) {
@@ -207,6 +223,8 @@ export function computeCausalGraph(
   const occurrencesByThread: CausalOccurrence[][] = [];
   const occurrencesByMarker: Array<Map<number, CausalOccurrence[]>> = [];
   const byId = new Map<string, CausalOccurrence[]>();
+  // Id -> the times of the plain terminating flow markers with that id.
+  const terminatorTimesById = new Map<string, number[]>();
 
   for (
     let threadIndex = 0;
@@ -222,6 +240,22 @@ export function computeCausalGraph(
         const data = marker.data;
         if (!data) {
           continue;
+        }
+        const terminatorKeys = terminatorKeysBySchema.get(data.type);
+        if (terminatorKeys !== undefined) {
+          for (const key of terminatorKeys) {
+            const value = (data as Record<string, unknown>)[key];
+            if (typeof value !== 'number') {
+              continue;
+            }
+            const id = resolveString(stringTable, value);
+            const times = terminatorTimesById.get(id);
+            if (times === undefined) {
+              terminatorTimesById.set(id, [marker.start]);
+            } else {
+              times.push(marker.start);
+            }
+          }
         }
         const fields = causalFieldsBySchema.get(data.type);
         if (fields === undefined) {
@@ -295,12 +329,31 @@ export function computeCausalGraph(
     }
   };
 
-  for (const list of byId.values()) {
+  for (const [id, list] of byId) {
     if (list.length > 1) {
       list.sort(compareForPairing);
     }
+    const terminatorTimes = terminatorTimesById.get(id);
+    if (terminatorTimes !== undefined) {
+      terminatorTimes.sort((a, b) => a - b);
+    }
+    let nextTerminator = 0;
     let open: CausalOccurrence[] = [];
     for (const occurrence of list) {
+      if (terminatorTimes !== undefined) {
+        // A terminator only takes effect on what comes after it, so that an
+        // effect at the same time still sees the triggers.
+        let terminatedBefore = -Infinity;
+        while (
+          nextTerminator < terminatorTimes.length &&
+          terminatorTimes[nextTerminator] < occurrence.time
+        ) {
+          terminatedBefore = terminatorTimes[nextTerminator++];
+        }
+        if (open.length !== 0 && open[0].time < terminatedBefore) {
+          open = open.filter((trigger) => trigger.time >= terminatedBefore);
+        }
+      }
       if (occurrence.role === 'trigger') {
         open.push(occurrence);
         continue;
