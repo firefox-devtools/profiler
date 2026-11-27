@@ -366,8 +366,8 @@ profiler-cli marker critical-path <handle> [--max-depth N] [--max-segments N] [-
       start, end, duration,          // ms
       startName, endName,            // timestamp names, usable with "zoom push"
       entryMarker?: CausalMarkerRef, // running, unknown-cause, wait: the entry effect
-      blocking?: true,               // running only: ran on the thread between the trigger and
-                                     // the start of a later effect on the path, delaying it
+      blocking?: true,               // running only: the thread was busy with this until a
+                                     // later effect on the path could start
       nestedUnknownCause?: true,     // running only: entry has no trigger but is nested in the
                                      // previous segment's causal interval (synchronous call)
       msAfterRecordingStart?,        // unknown-cause only: ms since the first sample of its process

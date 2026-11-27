@@ -367,7 +367,7 @@ describe('walkCriticalPath with the work that delayed each effect', () => {
       ...(s.blocking ? ['blocking'] : []),
     ]);
 
-  it('adds the work that ran between the trigger and the effect', () => {
+  it('follows the work that ran right up to the effect instead of its trigger', () => {
     const b = new Builder();
     // Thread 0 runs P, then Q, then E back to back. E is triggered early in P.
     // Q is unrelated work that was already queued.
@@ -378,24 +378,22 @@ describe('walkCriticalPath with the work that delayed each effect', () => {
     b.effect(0, 'E', 80, 90);
     const walk = walkCriticalPath(b.graph(), 0, 90, opts);
 
+    // E started when Q ended and Q when P ended: the triggers of E and Q had
+    // slack, so the path does not go through them.
     expect(summary(walk)).toEqual([
       ['unknown-cause', 0, 0, 0],
-      ['running', 0, 0, 10],
-      ['wait', 0, 10, 80],
-      // The rest of the task that emitted the trigger, then Q.
-      ['running', 0, 10, 50, 'blocking'],
+      ['running', 0, 0, 50, 'blocking'],
       ['running', 0, 50, 80, 'blocking'],
       ['running', 0, 80, 90],
     ]);
-    expect(walk.segments[3].entryMarker).toEqual({
+    expect(walk.segments[1].entryMarker).toEqual({
       threadIndex: 0,
       markerIndex: p,
     });
-    expect(walk.segments[4].entryMarker).toEqual({
+    expect(walk.segments[2].entryMarker).toEqual({
       threadIndex: 0,
       markerIndex: q,
     });
-    expect(walk.segments[2]).toMatchObject({ busyMs: 0, idleMs: 0 });
     expect(walk.totalsByKind).toEqual({
       running: 90,
       waitBusy: 0,
@@ -421,8 +419,10 @@ describe('walkCriticalPath with the work that delayed each effect', () => {
     });
   });
 
-  it('counts the time the thread was idle as waiting', () => {
+  it('leaves out work that ended before the thread went idle', () => {
     const b = new Builder();
+    // E is triggered in P, but only runs after the thread has been idle: it
+    // was not ready before, so the rest of P did not delay it.
     b.effect(0, 'P', 0, 50);
     b.trigger(0, 'E', 10);
     b.effect(0, 'E', 70, 80);
@@ -432,14 +432,13 @@ describe('walkCriticalPath with the work that delayed each effect', () => {
       ['unknown-cause', 0, 0, 0],
       ['running', 0, 0, 10],
       ['wait', 0, 10, 70],
-      ['running', 0, 10, 50, 'blocking'],
       ['running', 0, 70, 80],
     ]);
-    expect(walk.segments[2]).toMatchObject({ busyMs: 0, idleMs: 20 });
+    expect(walk.segments[2]).toMatchObject({ busyMs: 0, idleMs: 60 });
     expect(walk.totalsByKind).toEqual({
-      running: 60,
+      running: 20,
       waitBusy: 0,
-      waitIdle: 20,
+      waitIdle: 60,
     });
   });
 
@@ -457,7 +456,7 @@ describe('walkCriticalPath with the work that delayed each effect', () => {
     ]);
   });
 
-  it('adds the work on the destination thread of a cross-thread hop', () => {
+  it('follows the work that kept the destination thread of a hop busy', () => {
     const b = new Builder();
     b.trigger(1, 'E', 10);
     const q = b.effect(0, 'Q', 5, 40);
@@ -465,12 +464,11 @@ describe('walkCriticalPath with the work that delayed each effect', () => {
     const walk = walkCriticalPath(b.graph(), 0, 50, opts);
 
     expect(summary(walk)).toEqual([
-      ['root', 1, 10, 10],
-      ['wait', 0, 10, 40],
-      ['running', 0, 10, 40, 'blocking'],
+      ['unknown-cause', 0, 5, 5],
+      ['running', 0, 5, 40, 'blocking'],
       ['running', 0, 40, 50],
     ]);
-    expect(walk.segments[2].entryMarker).toEqual({
+    expect(walk.segments[1].entryMarker).toEqual({
       threadIndex: 0,
       markerIndex: q,
     });
@@ -491,55 +489,65 @@ describe('walkCriticalPath with the work that delayed each effect', () => {
       ['unknown-cause', 0, 0, 0],
       ['running', 0, 0, 10],
       ['wait', 0, 10, 101],
-      ['running', 0, 10, 50, 'blocking'],
-      ['running', 0, 60, 90, 'blocking'],
       ['running', 0, 100, 101, 'blocking'],
       ['running', 0, 101, 110],
     ]);
-    expect(walk.segments[5].entryMarker).toEqual({
+    expect(walk.segments[3].entryMarker).toEqual({
       threadIndex: 0,
       markerIndex: task,
     });
-    expect(walk.segments[2]).toMatchObject({ busyMs: 0, idleMs: 20 });
+    expect(walk.segments[2]).toMatchObject({ busyMs: 0, idleMs: 90 });
   });
 
-  it('only counts work after the previous step of the flow as delaying', () => {
+  it('walks through the previous step of a flow when the thread was idle', () => {
     const b = new Builder();
     // Thread 0 arms a timer at 10. The timer thread (1) posts it in
-    // [100, 101], and thread 0 runs the callback in [105, 115].
+    // [100, 101], and thread 0 runs the callback in [105, 115]. The work
+    // thread 0 did in the meantime was over long before.
     b.trigger(0, 'timer', 10);
     const post = b.step(1, 'timer', 100, 101);
-    const fire = b.effect(0, 'timer', 105, 115);
-    // Work on thread 0 that is over before the timer is posted, and work that
-    // is still running when it is.
     b.effect(0, 'early', 20, 60);
-    const late = b.effect(0, 'late', 95, 105);
+    b.effect(0, 'timer', 105, 115);
 
     const walk = walkCriticalPath(b.graph(), 0, 115, opts);
-    expect(
-      walk.segments.map((s) => [
-        s.kind,
-        s.threadIndex,
-        s.start,
-        s.end,
-        ...(s.blocking ? ['blocking'] : []),
-      ])
-    ).toEqual([
+    expect(summary(walk)).toEqual([
       ['root', 0, 10, 10],
       ['wait', 1, 10, 100],
       ['running', 1, 100, 101],
       ['wait', 0, 101, 105],
-      ['running', 0, 101, 105, 'blocking'],
       ['running', 0, 105, 115],
     ]);
-    const [, , runPost, waitFire, runLate, runFire] = walk.segments;
-    expect(runPost.entryMarker).toEqual({ threadIndex: 1, markerIndex: post });
-    expect(runLate.entryMarker).toEqual({ threadIndex: 0, markerIndex: late });
-    expect(runFire.entryMarker).toEqual({ threadIndex: 0, markerIndex: fire });
-    expect(waitFire).toMatchObject({
+    expect(walk.segments[2].entryMarker).toEqual({
+      threadIndex: 1,
+      markerIndex: post,
+    });
+    expect(walk.segments[3]).toMatchObject({
       sourceThreadIndex: 1,
       triggerMarker: { threadIndex: 1, markerIndex: post },
-      idleMs: 0,
+      idleMs: 4,
+    });
+  });
+
+  it('follows the work that was still running when a timer came due', () => {
+    const b = new Builder();
+    // As above, but thread 0 is busy from before the timer is posted until
+    // the callback starts. That work decides when the callback runs.
+    b.trigger(0, 'timer', 10);
+    b.step(1, 'timer', 100, 101);
+    b.trigger(1, 'late', 90);
+    const late = b.effect(0, 'late', 95, 105);
+    b.effect(0, 'timer', 105, 115);
+
+    const walk = walkCriticalPath(b.graph(), 0, 115, opts);
+    expect(summary(walk)).toEqual([
+      ['root', 1, 90, 90],
+      ['wait', 0, 90, 95],
+      ['running', 0, 95, 105, 'blocking'],
+      ['running', 0, 105, 115],
+    ]);
+    expect(walk.segments[2].entryMarker).toEqual({
+      threadIndex: 0,
+      markerIndex: late,
     });
   });
 });

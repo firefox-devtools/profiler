@@ -1031,8 +1031,8 @@ export type CriticalPathSegment = {
    */
   nestedUnknownCause?: boolean;
   /**
-   * running only: this work ran on the thread between the trigger of a later
-   * effect on the path and its start, and so delayed it.
+   * running only: the thread was busy with this work until a later effect on
+   * the path could start, and so delayed it.
    */
   blocking?: boolean;
   /**
@@ -1088,8 +1088,8 @@ export type MarkerCriticalPathResult = {
   walkStart: number;
   maxDepth: number;
   /**
-   * 'blocking': the work that ran on an effect's thread between its trigger
-   * and its start is on the path, as running segments flagged `blocking`.
+   * 'blocking': when an effect's thread was busy until the effect started,
+   * the path follows that work, as running segments flagged `blocking`.
    * 'causal': only the chain of causes; that time is the busy part of waits.
    */
   follow: 'blocking' | 'causal';

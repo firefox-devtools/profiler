@@ -697,7 +697,7 @@ function formatCriticalPathSegment(
       lines.push(
         `        in ${segment.entryMarker!.markerHandle} "${segment.entryMarker!.name}"` +
           (segment.blocking
-            ? ' (delayed the next effect: ran between its trigger and its start)'
+            ? ' (delayed the next effect: the thread was busy with it)'
             : '') +
           (segment.nestedUnknownCause
             ? ' (no known trigger; nested in the previous segment, treated as a synchronous call)'

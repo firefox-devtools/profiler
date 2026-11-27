@@ -8,9 +8,10 @@
  * times are in the same unit and origin as the marker times that went into the
  * graph (absolute milliseconds).
  *
- * An effect on a thread starts once two things are true: its trigger has
- * arrived, and the thread is free. So between the trigger and the start of the
- * effect, whatever ran on the effect's thread delayed it.
+ * An effect on a thread starts once two things are true: it is ready (its
+ * trigger has arrived), and the thread is free. Whichever happened last is
+ * what a marginal improvement would have to speed up, so that is where the
+ * path goes.
  *
  * Starting at (thread, time), the walk repeats:
  *   entry = findCausalEntry(thread, time)
@@ -22,23 +23,30 @@
  *                     interval on the thread, it ran synchronously inside it:
  *                     continue from that interval, with no wait. Otherwise
  *                     "unknown-cause" (zero length, at entry.time), stop
- *   wait segment      cause.time .. entry.time, from the cause's thread to the
- *                     entry's thread. By default, the work that ran on the
- *                     entry's thread in that span is added as running segments
- *                     flagged `blocking`, one per top-level effect-carrying
- *                     interval (clipped to the span), and only the rest of the
- *                     span counts as waiting. That work includes the remainder
- *                     of the task that emitted the trigger, when it is on the
- *                     same thread.
- *                     Then continue from (cause thread, cause time) with the
- *                     primary cause only.
+ *   thread was busy -> the top-level effect-carrying intervals that ran on the
+ *                     entry's thread right up to its start, with no idle gap,
+ *                     delayed it. They are added as running segments flagged
+ *                     `blocking`, and the walk continues from the oldest of
+ *                     them: the entry's own trigger had slack and is not on
+ *                     the path. Work before an idle gap did not delay the
+ *                     entry, which would have run in the gap had it been
+ *                     ready. When the entry was held back for no longer
+ *                     than MIN_DELAY_TO_FOLLOW_MS (0 for now), the work is
+ *                     added in the same way, but the walk follows the trigger,
+ *                     as below.
+ *                     The exception is an entry nested in an interval, which
+ *                     is delayed by the part of that interval since the
+ *                     trigger. That part is a `blocking` segment and the walk
+ *                     follows the trigger, as below.
+ *   thread was idle -> wait segment cause.time .. entry.time, from the cause's
+ *                     thread to the entry's thread. Then continue from (cause
+ *                     thread, cause time) with the primary cause only.
  *
  * When a nonterminating effect of the same id ran since the trigger, it is the
- * previous step of the flow, and the entry was not ready to run before it was
- * done. The wait then starts at the end of that step, and the walk continues
- * with that step as the next entry, whose own wait reaches back to the
- * trigger. A timer is an example: what its thread did before the timer thread
- * posted it did not delay the callback.
+ * previous step of the flow and takes the place of the trigger above: the
+ * entry was not ready before that step was done, and the walk continues with
+ * that step as the next entry. A timer is an example, with the timer thread
+ * posting it as the step.
  *
  * With `follow: 'causal'` the span is not broken down: the time the thread
  * spent in other work is the busy part of the wait.
@@ -75,8 +83,8 @@ export type CriticalPathRawSegment = {
   // running and unknown-cause: the entry effect marker. wait: the effect marker
   // the wait ends in (same as `effectMarker`). root: absent.
   entryMarker?: CriticalPathMarkerRef;
-  // running only: this work ran on the thread between the trigger of a later
-  // effect on the path and its start, and so delayed it.
+  // running only: the thread was busy with this work until a later effect on
+  // the path could start, and so delayed it.
   blocking?: boolean;
   // running only: the entry has no known trigger but is nested in another
   // effect-carrying interval, which the next older running segment is in.
@@ -140,9 +148,9 @@ export type CriticalPathOptions = {
   // Per thread, when the data recorded for the thread's process starts (a
   // profiler buffer that filled up drops its oldest data), or null if unknown.
   recordingStartByThread?: ReadonlyArray<number | null>;
-  // 'blocking' (the default) adds the work that ran on an effect's thread
-  // between its trigger and its start to the path. 'causal' only reports how
-  // long that was.
+  // 'blocking' (the default) follows the work that kept an effect's thread
+  // busy until the effect started. 'causal' always follows the trigger, and
+  // only reports how long the thread was busy.
   follow?: CriticalPathFollow;
 };
 
@@ -157,6 +165,48 @@ function ref(occurrence: CausalOccurrence): CriticalPathMarkerRef {
     threadIndex: occurrence.threadIndex,
     markerIndex: occurrence.markerIndex,
   };
+}
+
+// Consecutive tasks of a busy thread are this close together. A longer gap
+// means that the thread was idle.
+const MAX_GAP_IN_BUSY_RUN_MS = 0.05;
+
+// An entry that was held back for no longer than this is treated as having
+// started as soon as it was ready, and the path stays on the chain of causes.
+// At 0 every delay is followed, however short: when unrelated work happened to
+// be running on a thread as a message arrived, the path goes through that
+// work. Raise this if that turns out to be too noisy.
+const MIN_DELAY_TO_FOLLOW_MS = 0;
+
+/**
+ * The work on the entry's thread that ran right up to the start of the entry
+ * with no idle gap, newest first, going back no further than `waitStart`. This
+ * is what delayed the entry. Had the entry been ready before an idle gap, it
+ * would have run then, so nothing before the gap delayed it.
+ */
+function getDelayingRun(
+  graph: CausalGraph,
+  entry: CausalOccurrence,
+  waitStart: number
+): CausalOccurrence[] {
+  const candidates = getTopLevelIntervalsInRange(
+    graph,
+    entry.threadIndex,
+    waitStart,
+    entry.time
+  );
+  const run = [];
+  let runStart = entry.time;
+  for (let i = candidates.length - 1; i >= 0; i--) {
+    const candidate = candidates[i];
+    const end = Math.min(candidate.end as number, entry.time);
+    if (runStart - end > MAX_GAP_IN_BUSY_RUN_MS) {
+      break;
+    }
+    run.push(candidate);
+    runStart = candidate.time;
+  }
+  return run;
 }
 
 export function walkCriticalPath(
@@ -176,6 +226,7 @@ export function walkCriticalPath(
   let time = startTime;
   let stopReason: CriticalPathStopReason = 'max-depth';
   let nextEntry: CausalOccurrence | null = null;
+  let nextEntryIsBlocking = false;
   for (let depth = 0; ; depth++) {
     if (depth >= maxDepth) {
       stopReason = 'max-depth';
@@ -183,7 +234,9 @@ export function walkCriticalPath(
     }
 
     const entry = nextEntry ?? findCausalEntry(graph, threadIndex, time);
+    const entryIsBlocking = nextEntryIsBlocking;
     nextEntry = null;
+    nextEntryIsBlocking = false;
     if (entry === null) {
       reversed.push({
         kind: 'root',
@@ -208,6 +261,7 @@ export function walkCriticalPath(
       start: entry.time,
       end: time,
       entryMarker: ref(entry),
+      ...(entryIsBlocking ? { blocking: true } : {}),
     });
 
     const causes = getCauses(graph, entry);
@@ -256,18 +310,19 @@ export function walkCriticalPath(
     let busyMs;
     let accountedMs;
     if (follow === 'blocking') {
-      // The work that ran on the thread while the effect was waiting to start,
-      // newest first. This includes the part of the entry's own task that ran
-      // before the entry, when the entry is nested in one.
-      const blockers = getTopLevelIntervalsInRange(
-        graph,
-        entry.threadIndex,
-        waitStart,
-        entry.time
-      );
+      const run = getDelayingRun(graph, entry, waitStart);
+      const oldest = run[run.length - 1];
+      // An entry nested in an interval is not held back by other tasks: the
+      // interval it is in ran until it got to the entry.
+      const switchChain =
+        oldest !== undefined &&
+        (run[0].end as number) <= entry.time &&
+        entry.time - Math.max(oldest.time, waitStart) > MIN_DELAY_TO_FOLLOW_MS;
       accountedMs = 0;
-      for (let i = blockers.length - 1; i >= 0; i--) {
-        const blocker = blockers[i];
+      for (const blocker of run) {
+        if (switchChain && blocker === oldest) {
+          break;
+        }
         const start = Math.max(blocker.time, waitStart);
         const end = Math.min(blocker.end as number, entry.time);
         if (end > start) {
@@ -281,6 +336,15 @@ export function walkCriticalPath(
           });
           accountedMs += end - start;
         }
+      }
+      if (switchChain) {
+        // The thread was the binding constraint, not the trigger: the entry
+        // started when this run of work ended. Follow what made the run start
+        // when it did. The trigger had slack and is off the path.
+        nextEntry = oldest;
+        nextEntryIsBlocking = true;
+        time = Math.min(oldest.end as number, entry.time);
+        continue;
       }
       busyMs = 0;
     } else {
