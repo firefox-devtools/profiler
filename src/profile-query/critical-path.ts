@@ -33,6 +33,13 @@
  *                     Then continue from (cause thread, cause time) with the
  *                     primary cause only.
  *
+ * When a nonterminating effect of the same id ran since the trigger, it is the
+ * previous step of the flow, and the entry was not ready to run before it was
+ * done. The wait then starts at the end of that step, and the walk continues
+ * with that step as the next entry, whose own wait reaches back to the
+ * trigger. A timer is an example: what its thread did before the timer thread
+ * posted it did not delay the callback.
+ *
  * With `follow: 'causal'` the span is not broken down: the time the thread
  * spent in other work is the busy part of the wait.
  */
@@ -235,8 +242,17 @@ export function walkCriticalPath(
       break;
     }
 
-    const primary = causes.primary;
-    const waitStart = Math.min(primary.time, entry.time);
+    // Where the walk continues: the previous step of the flow if there is
+    // one, which is followed to its own causes next, else the trigger. The
+    // entry was not ready to run before `sourceTime`, so only what ran on its
+    // thread after that delayed it.
+    const previousStep = causes.previousStep;
+    const source = previousStep ?? causes.primary;
+    const sourceTime =
+      previousStep === undefined || previousStep.end === null
+        ? source.time
+        : Math.min(previousStep.end, entry.time);
+    const waitStart = Math.min(sourceTime, entry.time);
     let busyMs;
     let accountedMs;
     if (follow === 'blocking') {
@@ -283,20 +299,23 @@ export function walkCriticalPath(
       start: waitStart,
       end: entry.time,
       entryMarker: ref(entry),
-      triggerMarker: ref(primary),
+      triggerMarker: ref(source),
       effectMarker: ref(entry),
-      sourceThreadIndex: primary.threadIndex,
+      sourceThreadIndex: source.threadIndex,
       alternateCauseCount: causes.alternates.length,
       busyMs,
       idleMs: Math.max(0, entry.time - waitStart - accountedMs),
     });
 
-    if (!(primary.time < time)) {
+    if (!(source.time < time)) {
       stopReason = 'non-decreasing-time';
       break;
     }
-    threadIndex = primary.threadIndex;
-    time = primary.time;
+    threadIndex = source.threadIndex;
+    time = sourceTime;
+    if (previousStep !== undefined) {
+      nextEntry = previousStep;
+    }
     if (time <= profileStart) {
       stopReason = 'profile-start';
       break;

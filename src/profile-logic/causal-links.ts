@@ -81,6 +81,11 @@ export type CausalCauses =
       primary: CausalOccurrence;
       // The other open triggers (fan-in), in time order. Empty in the 1:1 case.
       alternates: CausalOccurrence[];
+      // The latest shared effect of the id since the primary trigger, if any:
+      // the previous step of the flow. The work of this occurrence could not
+      // start before that step was done (a timer is not ready to fire until
+      // the timer thread has posted it).
+      previousStep?: CausalOccurrence;
     }
   | { kind: 'unknown' };
 
@@ -339,6 +344,7 @@ export function computeCausalGraph(
     }
     let nextTerminator = 0;
     let open: CausalOccurrence[] = [];
+    let previousStep: CausalOccurrence | undefined;
     for (const occurrence of list) {
       if (terminatorTimes !== undefined) {
         // A terminator only takes effect on what comes after it, so that an
@@ -352,6 +358,12 @@ export function computeCausalGraph(
         }
         if (open.length !== 0 && open[0].time < terminatedBefore) {
           open = open.filter((trigger) => trigger.time >= terminatedBefore);
+        }
+        if (
+          previousStep !== undefined &&
+          previousStep.time < terminatedBefore
+        ) {
+          previousStep = undefined;
         }
       }
       if (occurrence.role === 'trigger') {
@@ -369,6 +381,7 @@ export function computeCausalGraph(
         kind: 'known',
         primary,
         alternates,
+        ...(previousStep === undefined ? {} : { previousStep }),
       };
       addLink(primary, occurrence, true);
       for (const alternate of alternates) {
@@ -376,6 +389,9 @@ export function computeCausalGraph(
       }
       if (occurrence.role === 'effect') {
         open = [];
+        previousStep = undefined;
+      } else {
+        previousStep = occurrence;
       }
     }
   }

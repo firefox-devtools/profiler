@@ -24,6 +24,12 @@ const schemas: MarkerSchema[] = [
     fields: [{ key: 'effect', format: 'causal-flow-terminating-id' }],
   },
   {
+    name: 'Step',
+    display: [],
+    isStackBased: true,
+    fields: [{ key: 'step', format: 'causal-flow-nonterminating-id' }],
+  },
+  {
     // Effect of one id and trigger of another (the trigger is read at the
     // marker's start).
     name: 'Relay',
@@ -64,6 +70,13 @@ class Builder {
     return this.add(thread, start, end, {
       type: 'Effect',
       effect: this.stringTable.indexForString(id),
+    });
+  }
+
+  step(thread: number, id: string, start: number, end: number) {
+    return this.add(thread, start, end, {
+      type: 'Step',
+      step: this.stringTable.indexForString(id),
     });
   }
 
@@ -488,6 +501,46 @@ describe('walkCriticalPath with the work that delayed each effect', () => {
       markerIndex: task,
     });
     expect(walk.segments[2]).toMatchObject({ busyMs: 0, idleMs: 20 });
+  });
+
+  it('only counts work after the previous step of the flow as delaying', () => {
+    const b = new Builder();
+    // Thread 0 arms a timer at 10. The timer thread (1) posts it in
+    // [100, 101], and thread 0 runs the callback in [105, 115].
+    b.trigger(0, 'timer', 10);
+    const post = b.step(1, 'timer', 100, 101);
+    const fire = b.effect(0, 'timer', 105, 115);
+    // Work on thread 0 that is over before the timer is posted, and work that
+    // is still running when it is.
+    b.effect(0, 'early', 20, 60);
+    const late = b.effect(0, 'late', 95, 105);
+
+    const walk = walkCriticalPath(b.graph(), 0, 115, opts);
+    expect(
+      walk.segments.map((s) => [
+        s.kind,
+        s.threadIndex,
+        s.start,
+        s.end,
+        ...(s.blocking ? ['blocking'] : []),
+      ])
+    ).toEqual([
+      ['root', 0, 10, 10],
+      ['wait', 1, 10, 100],
+      ['running', 1, 100, 101],
+      ['wait', 0, 101, 105],
+      ['running', 0, 101, 105, 'blocking'],
+      ['running', 0, 105, 115],
+    ]);
+    const [, , runPost, waitFire, runLate, runFire] = walk.segments;
+    expect(runPost.entryMarker).toEqual({ threadIndex: 1, markerIndex: post });
+    expect(runLate.entryMarker).toEqual({ threadIndex: 0, markerIndex: late });
+    expect(runFire.entryMarker).toEqual({ threadIndex: 0, markerIndex: fire });
+    expect(waitFire).toMatchObject({
+      sourceThreadIndex: 1,
+      triggerMarker: { threadIndex: 1, markerIndex: post },
+      idleMs: 0,
+    });
   });
 });
 

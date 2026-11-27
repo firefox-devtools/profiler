@@ -350,6 +350,10 @@ CAUSAL MARKERS AND THE CRITICAL PATH
   a paint and keeps working for 50ms delays that paint by 50ms). Only the time
   the thread was idle in that span is counted as waiting.
 
+  A flow can have a step between trigger and effect (a nonterminating effect:
+  the timer thread posting a timer). The effect was not ready before that step,
+  so only work after it counts as delay, and the walk goes through the step.
+
   With --causal the path is only the chain of causes: the same span is reported
   as the "busy" part of the wait, without the work that ran.
 
