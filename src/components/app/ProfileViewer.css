@@ -126,6 +126,42 @@
   flex: 1;
 }
 
+@media (max-width: 599px) {
+  .profileViewerTopBar {
+    overflow: auto hidden;
+    scrollbar-width: none;
+  }
+
+  .profileViewerTopBar > * {
+    flex-shrink: 0;
+  }
+
+  /* The panels are positioned relative to .profileViewer instead of their
+   * button, so that they span the width of the screen and aren't clipped by
+   * the scrollable top bar. */
+  .profileViewerTopBar .buttonWithPanel {
+    position: static;
+  }
+
+  .profileViewerTopBar .arrowPanelAnchor {
+    top: 25px;
+    right: 0;
+    left: 0;
+  }
+
+  .profileViewerTopBar .arrowPanel {
+    top: 4px;
+    right: 4px;
+    left: 4px;
+    width: auto;
+    min-width: 0;
+  }
+
+  .profileViewerTopBar .arrowPanelArrow {
+    display: none;
+  }
+}
+
 /* Do no animate the whole profile viewer during loading and publishing if user
  * prefers reduced motion. */
 @media (prefers-reduced-motion) {
