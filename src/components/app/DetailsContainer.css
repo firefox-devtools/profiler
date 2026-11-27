@@ -10,6 +10,12 @@
   max-width: 600px;
 }
 
+@media (max-width: 599px) {
+  .DetailsContainerResizableSidebarWrapper {
+    max-width: 50%;
+  }
+}
+
 /* overriding defaults from ResizableWithSplitter.css */
 .DetailsContainerResizableSidebarWrapper > .resizableWithSplitterSplitter {
   border-top: 1px solid var(--panel-border-color);
