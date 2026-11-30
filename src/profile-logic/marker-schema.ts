@@ -27,6 +27,7 @@ import type {
   MarkerPayload,
   Tid,
   Pid,
+  Milliseconds,
 } from 'firefox-profiler/types';
 import type { StringTable } from '../utils/string-table';
 
@@ -611,7 +612,9 @@ export function formatFromMarkerSchema(
   value: any,
   stringTable: StringTable,
   threadIdToNameMap?: Map<Tid, string>,
-  processIdToNameMap?: Map<Pid, string>
+  processIdToNameMap?: Map<Pid, string>,
+  // Formats the values of 'time' fields.
+  formatTime: (time: Milliseconds) => string = formatTimestamp
 ): string {
   if (value === undefined || value === null) {
     console.warn(
@@ -650,7 +653,8 @@ export function formatFromMarkerSchema(
               cell,
               stringTable,
               threadIdToNameMap,
-              processIdToNameMap
+              processIdToNameMap,
+              formatTime
             );
           });
         });
@@ -681,8 +685,9 @@ export function formatFromMarkerSchema(
     case 'causal-flow-nonterminating-id':
       return stringTable.getString(value, '(empty)');
     case 'duration':
-    case 'time':
       return formatTimestamp(value);
+    case 'time':
+      return formatTime(value);
     case 'seconds':
       return formatSeconds(value);
     case 'milliseconds':

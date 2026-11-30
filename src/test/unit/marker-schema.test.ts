@@ -620,6 +620,53 @@ describe('marker schema formatting', function () {
   });
 });
 
+describe('marker schema time formatting', function () {
+  const stringTable = StringTable.withBackingArray([]);
+  const formatTime = (time: number) => `t=${time}`;
+
+  it('formats time values with the given formatter', function () {
+    expect(
+      formatFromMarkerSchema(
+        'none',
+        'time',
+        12.5,
+        stringTable,
+        undefined,
+        undefined,
+        formatTime
+      )
+    ).toBe('t=12.5');
+  });
+
+  it('formats time cells of a table with the given formatter', function () {
+    expect(
+      formatFromMarkerSchema(
+        'none',
+        { type: 'table', columns: [{ type: 'time' }, { type: 'duration' }] },
+        [[12.5, 3]],
+        stringTable,
+        undefined,
+        undefined,
+        formatTime
+      )
+    ).toBe('(t=12.5, 3ms)');
+  });
+
+  it('keeps formatting durations as durations', function () {
+    expect(
+      formatFromMarkerSchema(
+        'none',
+        'duration',
+        12.5,
+        stringTable,
+        undefined,
+        undefined,
+        formatTime
+      )
+    ).toBe('12.500ms');
+  });
+});
+
 describe('computeStringIndexMarkerFieldsByDataType', function () {
   it('treats the screenshot data URL as a string index', function () {
     expect(
