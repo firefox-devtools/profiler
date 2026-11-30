@@ -19,7 +19,10 @@
 
 import type { StartEndRange } from 'firefox-profiler/types';
 import { bisectionRightByKey } from 'firefox-profiler/utils/bisect';
-import { formatTimestamp } from 'firefox-profiler/utils/format-numbers';
+import {
+  formatSeconds,
+  formatTimestamp,
+} from 'firefox-profiler/utils/format-numbers';
 
 /**
  * Build the character alphabet used for timestamp names.
@@ -38,6 +41,22 @@ function _makeChars(): string[] {
   }
 
   return chars;
+}
+
+/**
+ * Create a formatter for timestamps relative to the profile start, as
+ * fractional seconds whose precision follows the width of the view.
+ */
+export function createViewTimestampFormatter(
+  viewRange: StartEndRange
+): (time: number) => string {
+  // Resolve a thousandth of the view, with at least millisecond precision
+  // and a nanosecond floor to avoid exposing floating-point noise.
+  const precision = Math.max(
+    0.000001,
+    Math.min(1, (viewRange.end - viewRange.start) / 1000)
+  );
+  return (time: number) => formatSeconds(time, 5, 3, precision);
 }
 
 function assert(condition: boolean) {

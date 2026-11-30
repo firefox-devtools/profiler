@@ -60,9 +60,9 @@ import type { StartEndRange } from 'firefox-profiler/types';
 import { assertExhaustiveCheck } from 'firefox-profiler/utils/types';
 import { truncateFunctionName } from '../../src/profile-query/function-list';
 import { describeSpec } from '../../src/profile-query/filter-stack';
+import { createViewTimestampFormatter } from '../../src/profile-query/timestamps';
 import {
   formatTimestamp as formatDuration,
-  formatSeconds,
   formatBytes,
 } from 'firefox-profiler/utils/format-numbers';
 
@@ -93,14 +93,9 @@ function createTimestampFormatter(context: {
   currentViewRange: StartEndRange | null;
   rootRange: StartEndRange;
 }) {
-  const range = context.currentViewRange ?? context.rootRange;
-  // Resolve a thousandth of the view, with at least millisecond precision
-  // and a nanosecond floor to avoid exposing floating-point noise.
-  const precision = Math.max(
-    0.000001,
-    Math.min(1, (range.end - range.start) / 1000)
+  return createViewTimestampFormatter(
+    context.currentViewRange ?? context.rootRange
   );
-  return (time: number) => formatSeconds(time, 5, 3, precision);
 }
 
 /**
