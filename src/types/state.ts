@@ -96,8 +96,9 @@ export type MarkerReference = {
 };
 
 /**
- * The marker whose critical path is shown in the timeline. markerIndex indexes
- * the full marker list of that single thread.
+ * A marker that the critical path shown in the timeline ends at (the target),
+ * or starts at. markerIndex indexes the full marker list of that single
+ * thread.
  */
 export type CriticalPathTarget = {
   readonly threadIndex: ThreadIndex;
@@ -420,6 +421,7 @@ export type ProfileSpecificUrlState = {
   legacyHiddenThreads: ThreadIndex[] | null;
   selectedMarkers: SelectedMarkersPerThread;
   criticalPathTarget: CriticalPathTarget | null;
+  criticalPathStart: CriticalPathTarget | null;
   criticalPathFocus: boolean;
   selectedFunctions: SelectedFunctionsPerThread;
   markerTableSort: SingleColumnSortState[] | null;

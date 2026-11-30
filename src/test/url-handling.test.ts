@@ -25,6 +25,7 @@ import {
   changeSelectedMarker,
   changeMarkerTableSort,
   changeFunctionListSort,
+  changeCriticalPathStart,
   changeCriticalPathTarget,
   changeCriticalPathFocus,
 } from '../actions/profile-view';
@@ -662,6 +663,27 @@ describe('critical path target', function () {
     expect(urlStateSelectors.getCriticalPathFocus(newStore.getState())).toBe(
       true
     );
+  });
+
+  it('keeps the start marker of the path in the URL', function () {
+    const { getState, dispatch } = _getStoreWithURL();
+    dispatch(changeCriticalPathTarget({ threadIndex: 2, markerIndex: 37 }));
+    dispatch(changeCriticalPathStart({ threadIndex: 1, markerIndex: 4 }));
+    expect(getQueryStringFromState(getState())).toContain(
+      'criticalPathStart=1-4'
+    );
+
+    const newStore = _getStoreFromStateAfterUrlRoundtrip(getState());
+    expect(urlStateSelectors.getCriticalPathStart(newStore.getState())).toEqual(
+      { threadIndex: 1, markerIndex: 4 }
+    );
+  });
+
+  it('ignores a start marker without a target', function () {
+    const { getState } = _getStoreWithURL({
+      search: '?criticalPathStart=1-4',
+    });
+    expect(urlStateSelectors.getCriticalPathStart(getState())).toBeNull();
   });
 
   it('ignores a malformed value', function () {

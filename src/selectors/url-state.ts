@@ -129,6 +129,9 @@ export const getCurrentSearchString: Selector<string> = (state) =>
 export const getCriticalPathTarget: Selector<CriticalPathTarget | null> = (
   state
 ) => getProfileSpecificState(state).criticalPathTarget;
+export const getCriticalPathStart: Selector<CriticalPathTarget | null> = (
+  state
+) => getProfileSpecificState(state).criticalPathStart;
 export const getCriticalPathFocus: Selector<boolean> = (state) =>
   getProfileSpecificState(state).criticalPathFocus;
 export const getMarkersSearchString: Selector<string> = (state) =>

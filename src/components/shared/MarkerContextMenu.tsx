@@ -12,6 +12,7 @@ import { assertExhaustiveCheck } from 'firefox-profiler/utils/types';
 import {
   setContextMenuVisibility,
   updatePreviewSelection,
+  changeCriticalPathStart,
   changeCriticalPathTarget,
   selectTrackFromTid,
 } from 'firefox-profiler/actions/profile-view';
@@ -25,8 +26,10 @@ import { getRightClickedMarkerInfo } from 'firefox-profiler/selectors/right-clic
 import copy from 'copy-to-clipboard';
 
 import type {
+  CriticalPathTarget,
   Marker,
   MarkerIndex,
+  Milliseconds,
   StartEndRange,
   PreviewSelection,
   ImplementationFilter,
@@ -39,7 +42,11 @@ import type {
 } from 'firefox-profiler/types';
 
 import type { ConnectedProps } from 'firefox-profiler/utils/connect';
-import { getImplementationFilter } from 'firefox-profiler/selectors/url-state';
+import {
+  getCriticalPathStart,
+  getImplementationFilter,
+} from 'firefox-profiler/selectors/url-state';
+import { getTimelineCriticalPath } from 'firefox-profiler/selectors/critical-path';
 
 import { getBacktraceItemsForStack } from 'firefox-profiler/profile-logic/transforms';
 import { getThreadSelectorsFromThreadsKey } from 'firefox-profiler/selectors/per-thread';
@@ -51,6 +58,10 @@ type OwnProps = {
 };
 
 type StateProps = {
+  // The marker that the critical path in the timeline starts at, if any, and
+  // the time that path ends at, or null when no path is shown.
+  readonly criticalPathStart: CriticalPathTarget | null;
+  readonly criticalPathWalkTime: Milliseconds | null;
   readonly marker: Marker;
   readonly markerIndex: MarkerIndex;
   readonly previewSelection: PreviewSelection | null;
@@ -64,6 +75,7 @@ type StateProps = {
 
 type DispatchProps = {
   readonly changeCriticalPathTarget: typeof changeCriticalPathTarget;
+  readonly changeCriticalPathStart: typeof changeCriticalPathStart;
   readonly updatePreviewSelection: typeof updatePreviewSelection;
   readonly setContextMenuVisibility: typeof setContextMenuVisibility;
   readonly selectTrackFromTid: typeof selectTrackFromTid;
@@ -179,6 +191,27 @@ class MarkerContextMenuImpl extends PureComponent<Props> {
         threadIndex,
         markerIndex: this.props.markerIndex,
       });
+    }
+  };
+
+  // Whether this marker is the one the critical path starts at.
+  _isCriticalPathStart(): boolean {
+    const { criticalPathStart, markerIndex } = this.props;
+    return (
+      criticalPathStart !== null &&
+      criticalPathStart.threadIndex === this._criticalPathThreadIndex() &&
+      criticalPathStart.markerIndex === markerIndex
+    );
+  }
+
+  toggleCriticalPathStart = () => {
+    const threadIndex = this._criticalPathThreadIndex();
+    if (threadIndex !== null) {
+      this.props.changeCriticalPathStart(
+        this._isCriticalPathStart()
+          ? null
+          : { threadIndex, markerIndex: this.props.markerIndex }
+      );
     }
   };
 
@@ -398,7 +431,8 @@ class MarkerContextMenuImpl extends PureComponent<Props> {
   };
 
   override render() {
-    const { marker, previewSelection, committedRange } = this.props;
+    const { marker, previewSelection, committedRange, criticalPathWalkTime } =
+      this.props;
     const { data } = marker;
 
     const selectionEnd = previewSelection
@@ -510,6 +544,26 @@ class MarkerContextMenuImpl extends PureComponent<Props> {
                 Show critical path to this marker
               </Localized>
             </MenuItem>
+            {criticalPathWalkTime === null ? null : (
+              <MenuItem
+                onClick={this.toggleCriticalPathStart}
+                disabled={
+                  !this._isCriticalPathStart() &&
+                  !(marker.start < criticalPathWalkTime)
+                }
+              >
+                <span className="react-contextmenu-icon markerContextMenuIconCriticalPath" />
+                {this._isCriticalPathStart() ? (
+                  <Localized id="MarkerContextMenu--remove-critical-path-start">
+                    Remove as critical path start
+                  </Localized>
+                ) : (
+                  <Localized id="MarkerContextMenu--start-critical-path">
+                    Start the critical path at this marker
+                  </Localized>
+                )}
+              </MenuItem>
+            )}
             <div className="react-contextmenu-separator" />
           </>
         ) : null}
@@ -563,10 +617,13 @@ const MarkerContextMenu = explicitConnect<OwnProps, StateProps, DispatchProps>({
       getMarkerLabelToCopy: selectors.getMarkerLabelToCopyGetter(state),
       profiledThreadIds: getProfiledThreadIds(state),
       innerWindowIDToPageMap: getInnerWindowIDToPageMap(state),
+      criticalPathStart: getCriticalPathStart(state),
+      criticalPathWalkTime: getTimelineCriticalPath(state)?.walkTime ?? null,
     };
   },
   mapDispatchToProps: {
     changeCriticalPathTarget,
+    changeCriticalPathStart,
     updatePreviewSelection,
     setContextMenuVisibility,
     selectTrackFromTid,

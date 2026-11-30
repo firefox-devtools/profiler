@@ -38,6 +38,29 @@
   font-weight: bold;
 }
 
+/* Shown while the path has a start marker. Clicking it removes the start. */
+.timelineCriticalPathStart {
+  flex-shrink: 0;
+  padding: 0 4px;
+  border: 1px solid var(--base-border-color);
+  border-radius: 2px;
+  margin-right: 2px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 10px;
+  line-height: 14px;
+}
+
+.timelineCriticalPathStart::after {
+  margin-left: 3px;
+  content: '×';
+}
+
+.timelineCriticalPathStart:hover {
+  background-color: rgb(0 0 0 / 0.1);
+}
+
 .timelineCriticalPathFocus {
   flex-shrink: 0;
   padding: 0 4px;

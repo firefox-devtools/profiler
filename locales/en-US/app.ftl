@@ -345,6 +345,11 @@ TimelineCriticalPath--focus-button = Focus
     .title = Show the path as one thread: select the threads that ran on it and keep only the samples taken while they did
 TimelineCriticalPath--close-button =
     .title = Hide the critical path
+# A button in the critical path row, shown while the path starts at a marker
+# that the user chose. Clicking it removes that start marker, so that the path
+# goes back in time as far as it can again.
+TimelineCriticalPath--remove-start-button = Start
+    .title = Remove the start marker: let the path go back as far as it can
 
 ## FullTimeline
 ## The timeline component of the full view in the analysis UI at the top of the
@@ -498,6 +503,11 @@ MarkerContextMenu--end-selection-at-marker-start =
 MarkerContextMenu--end-selection-at-marker-end =
     End selection at marker’s <strong>end</strong>
 MarkerContextMenu--show-critical-path = Show critical path to this marker
+# Shown once a critical path is shown in the timeline. It makes that path start
+# at the marker, instead of going back in time as far as it can.
+MarkerContextMenu--start-critical-path = Start the critical path at this marker
+# Shown on the marker that the critical path in the timeline starts at.
+MarkerContextMenu--remove-critical-path-start = Remove as critical path start
 MarkerContextMenu--copy-description = Copy description
 MarkerContextMenu--copy-call-stack = Copy call stack
 MarkerContextMenu--copy-url = Copy URL

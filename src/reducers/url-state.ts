@@ -201,6 +201,21 @@ const criticalPathTarget: Reducer<CriticalPathTarget | null> = (
   }
 };
 
+const criticalPathStart: Reducer<CriticalPathTarget | null> = (
+  state = null,
+  action
+) => {
+  switch (action.type) {
+    case 'CHANGE_CRITICAL_PATH_START':
+      return action.start;
+    case 'CHANGE_CRITICAL_PATH_TARGET':
+      // The start belongs to one path: it goes away when the path is hidden.
+      return action.target === null ? null : state;
+    default:
+      return state;
+  }
+};
+
 const criticalPathFocus: Reducer<boolean> = (state = false, action) => {
   switch (action.type) {
     case 'CHANGE_CRITICAL_PATH_FOCUS':
@@ -907,6 +922,7 @@ const profileSpecific = combineReducers({
   markersSearchString,
   networkSearchString,
   criticalPathTarget,
+  criticalPathStart,
   criticalPathFocus,
   transforms,
   sourceView,

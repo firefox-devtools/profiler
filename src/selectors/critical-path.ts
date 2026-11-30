@@ -8,7 +8,11 @@
  */
 
 import { getProfile, getProfileRootRange } from './profile';
-import { getCriticalPathFocus, getCriticalPathTarget } from './url-state';
+import {
+  getCriticalPathFocus,
+  getCriticalPathStart,
+  getCriticalPathTarget,
+} from './url-state';
 import {
   setCriticalPathSampleRangesProvider,
   type CriticalPathSampleRanges,
@@ -39,6 +43,11 @@ const MAX_DEPTH = 1000000;
 export type TimelineCriticalPath = {
   readonly target: CriticalPathTarget;
   readonly targetMarker: Marker;
+  // Where the backward walk began: the end of the target marker.
+  readonly walkTime: number;
+  // The marker the path starts at, if one is set and it starts before the
+  // target ends. null otherwise: the path goes back as far as it can.
+  readonly startMarker: Marker | null;
   readonly walk: CriticalPathWalk;
   // Per thread, the full marker list that the walk's marker indexes refer to.
   readonly markerLists: ReadonlyArray<ReadonlyArray<Marker>>;
@@ -62,6 +71,7 @@ export function getCausalData(state: State): CausalData {
 
 let _lastCausalData: CausalData | null = null;
 let _lastTarget: CriticalPathTarget | null = null;
+let _lastStart: CriticalPathTarget | null = null;
 let _lastCriticalPath: TimelineCriticalPath | null = null;
 
 /**
@@ -75,8 +85,13 @@ export const getTimelineCriticalPath: Selector<TimelineCriticalPath | null> = (
   if (target === null) {
     return null;
   }
+  const start = getCriticalPathStart(state);
   const data = getCausalData(state);
-  if (data === _lastCausalData && target === _lastTarget) {
+  if (
+    data === _lastCausalData &&
+    target === _lastTarget &&
+    start === _lastStart
+  ) {
     return _lastCriticalPath;
   }
 
@@ -85,19 +100,27 @@ export const getTimelineCriticalPath: Selector<TimelineCriticalPath | null> = (
     data.markerLists[target.threadIndex]?.[target.markerIndex];
   if (targetMarker !== undefined) {
     const rootRange = getProfileRootRange(state);
-    const walk = walkCriticalPath(
-      data.graph,
-      target.threadIndex,
-      getCriticalPathWalkStart(targetMarker, rootRange.end),
-      {
-        maxDepth: MAX_DEPTH,
-        profileStart: rootRange.start,
-        recordingStartByThread: data.recordingStartByThread,
+    const walkTime = getCriticalPathWalkStart(targetMarker, rootRange.end);
+    let startMarker: Marker | null = null;
+    if (start !== null) {
+      const marker = data.markerLists[start.threadIndex]?.[start.markerIndex];
+      if (marker !== undefined && marker.start < walkTime) {
+        startMarker = marker;
       }
-    );
+    }
+    const walk = walkCriticalPath(data.graph, target.threadIndex, walkTime, {
+      maxDepth: MAX_DEPTH,
+      profileStart: rootRange.start,
+      recordingStartByThread: data.recordingStartByThread,
+      ...(start !== null && startMarker !== null
+        ? { from: { threadIndex: start.threadIndex, time: startMarker.start } }
+        : {}),
+    });
     criticalPath = {
       target,
       targetMarker,
+      walkTime,
+      startMarker,
       walk,
       markerLists: data.markerLists,
       hasCausalSchema: data.graph.hasCausalSchema,
@@ -106,6 +129,7 @@ export const getTimelineCriticalPath: Selector<TimelineCriticalPath | null> = (
 
   _lastCausalData = data;
   _lastTarget = target;
+  _lastStart = start;
   _lastCriticalPath = criticalPath;
   return criticalPath;
 };

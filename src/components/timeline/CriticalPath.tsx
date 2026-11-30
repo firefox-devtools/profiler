@@ -31,6 +31,7 @@ import {
 } from 'firefox-profiler/selectors/critical-path';
 import {
   changeCriticalPathFocus,
+  changeCriticalPathStart,
   changeCriticalPathTarget,
   selectTrackFromTid,
   updatePreviewSelection,
@@ -74,6 +75,9 @@ const THREAD_COLORS = [
 const WAIT_BUSY_COLOR = ORANGE_50;
 const WAIT_IDLE_COLOR = GREY_40;
 const END_COLOR = GREY_90;
+// The start of a path that did not get to its start marker.
+const START_NOT_REACHED_COLOR = RED_60;
+const UNRELATED_HATCH_COLOR = 'rgb(255 255 255 / 0.7)';
 
 // How far from a segment the mouse can be and still hover it.
 const HOVER_TOLERANCE: CssPixels = 3;
@@ -105,6 +109,7 @@ type CanvasProps = {
   readonly segments: ReadonlyArray<CriticalPathRawSegment>;
   readonly colorByThread: Map<number, string>;
   readonly walkEnd: Milliseconds;
+  readonly startColor: string;
   readonly width: CssPixels;
   readonly height: CssPixels;
 };
@@ -120,6 +125,7 @@ class CriticalPathCanvas extends React.PureComponent<CanvasProps> {
       segments,
       colorByThread,
       walkEnd,
+      startColor,
       width,
       height,
     } = this.props;
@@ -171,19 +177,40 @@ class CriticalPathCanvas extends React.PureComponent<CanvasProps> {
             colorByThread.get(segment.threadIndex) ??
             THREAD_COLORS[THREAD_COLORS.length - 1];
           ctx.fillRect(left, runningTop, right - left, runningHeight);
+          if (segment.unrelated) {
+            // Hatched: this work delayed the path but is not part of what the
+            // start marker caused.
+            const spacing = Math.round(4 * devicePixelRatio);
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(left, runningTop, right - left, runningHeight);
+            ctx.clip();
+            ctx.strokeStyle = UNRELATED_HATCH_COLOR;
+            ctx.lineWidth = Math.max(1, Math.round(devicePixelRatio));
+            ctx.beginPath();
+            for (let x = left - runningHeight; x < right; x += spacing) {
+              ctx.moveTo(x, runningTop + runningHeight);
+              ctx.lineTo(x + runningHeight, runningTop);
+            }
+            ctx.stroke();
+            ctx.restore();
+          }
         }
       }
     }
 
     // The ends of the path: where the chain starts, and the target marker.
-    ctx.fillStyle = END_COLOR;
     const endWidth = Math.max(1, Math.round(devicePixelRatio));
-    for (const time of [segments[0]?.start, walkEnd]) {
+    for (const [time, color] of [
+      [segments[0]?.start, startColor],
+      [walkEnd, END_COLOR],
+    ] as const) {
       if (time === undefined) {
         continue;
       }
       const x = Math.round(xAt(time));
       if (x >= 0 && x <= deviceWidth) {
+        ctx.fillStyle = color;
         ctx.fillRect(
           Math.min(x, deviceWidth - endWidth),
           0,
@@ -244,6 +271,7 @@ type StateProps = {
 
 type DispatchProps = {
   readonly changeCriticalPathFocus: typeof changeCriticalPathFocus;
+  readonly changeCriticalPathStart: typeof changeCriticalPathStart;
   readonly changeCriticalPathTarget: typeof changeCriticalPathTarget;
   readonly selectTrackFromTid: typeof selectTrackFromTid;
   readonly updatePreviewSelection: typeof updatePreviewSelection;
@@ -379,6 +407,10 @@ class TimelineCriticalPathImpl extends React.PureComponent<Props, State> {
     this.props.changeCriticalPathTarget(null);
   };
 
+  _removeStart = () => {
+    this.props.changeCriticalPathStart(null);
+  };
+
   // Show the path as one synthetic thread in the panels: select the threads
   // that ran on it, and keep only the samples taken while they did.
   _toggleFocus = () => {
@@ -411,6 +443,12 @@ class TimelineCriticalPathImpl extends React.PureComponent<Props, State> {
           lines.push([
             'On the path because',
             'it ran while a later step of the path was waiting for this thread',
+          ]);
+        }
+        if (segment.unrelated) {
+          lines.push([
+            'Note',
+            'Not caused by the start marker, so the path does not follow what caused it',
           ]);
         }
         if (segment.nestedUnknownCause) {
@@ -508,9 +546,10 @@ class TimelineCriticalPathImpl extends React.PureComponent<Props, State> {
       return null;
     }
     const { hoveredSegment, mouseX, mouseY } = this.state;
-    const { walk, targetMarker } = criticalPath;
+    const { walk, targetMarker, startMarker } = criticalPath;
     const lastSegment = walk.segments[walk.segments.length - 1];
     const targetLabel = markerLabel(targetMarker);
+    const startLabel = startMarker === null ? null : markerLabel(startMarker);
 
     return (
       <div
@@ -519,7 +558,7 @@ class TimelineCriticalPathImpl extends React.PureComponent<Props, State> {
       >
         <div
           className="timelineCriticalPathLabel"
-          title={`${targetLabel}\n${this._summary(criticalPath)}`}
+          title={`${startLabel === null ? '' : `${startLabel} → `}${targetLabel}\n${this._summary(criticalPath)}`}
         >
           <span className="timelineCriticalPathLabelText">
             <Localized id="TimelineCriticalPath--label">
@@ -527,8 +566,24 @@ class TimelineCriticalPathImpl extends React.PureComponent<Props, State> {
                 Critical path
               </span>
             </Localized>{' '}
+            {startLabel === null ? null : `${startLabel} → `}
             {targetLabel}
           </span>
+          {startLabel === null ? null : (
+            <Localized
+              id="TimelineCriticalPath--remove-start-button"
+              attrs={{ title: true }}
+            >
+              <button
+                type="button"
+                className="timelineCriticalPathStart"
+                title="Remove the start marker: let the path go back as far as it can"
+                onClick={this._removeStart}
+              >
+                Start
+              </button>
+            </Localized>
+          )}
           <Localized
             id="TimelineCriticalPath--focus-button"
             attrs={{ title: true }}
@@ -571,6 +626,11 @@ class TimelineCriticalPathImpl extends React.PureComponent<Props, State> {
             segments={walk.segments}
             colorByThread={this._colorByThread(criticalPath)}
             walkEnd={lastSegment ? lastSegment.end : targetMarker.start}
+            startColor={
+              walk.stopReason === 'start-not-reached'
+                ? START_NOT_REACHED_COLOR
+                : END_COLOR
+            }
             width={width}
             height={TIMELINE_CRITICAL_PATH_HEIGHT}
           />
@@ -600,6 +660,7 @@ export const TimelineCriticalPath = explicitConnect<
   }),
   mapDispatchToProps: {
     changeCriticalPathFocus,
+    changeCriticalPathStart,
     changeCriticalPathTarget,
     selectTrackFromTid,
     updatePreviewSelection,

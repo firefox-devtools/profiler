@@ -37,11 +37,13 @@ import {
   getInvertCallstack,
   getHash,
   getFunctionListSort,
+  getCriticalPathStart,
 } from 'firefox-profiler/selectors/url-state';
 import {
   getCanPrettyPrintSource,
   getSourceViewFormatDialect,
 } from 'firefox-profiler/selectors/code';
+import { getTimelineCriticalPath } from 'firefox-profiler/selectors/critical-path';
 import {
   assertExhaustiveCheck,
   getFirstItemFromSet,
@@ -1729,10 +1731,30 @@ export function changeRightClickedMarker(
  */
 export function changeCriticalPathTarget(
   target: CriticalPathTarget | null
+): ThunkAction<void> {
+  return (dispatch, getState) => {
+    dispatch({ type: 'CHANGE_CRITICAL_PATH_TARGET', target });
+    // A start marker is kept for the new target only if it still applies.
+    if (
+      target !== null &&
+      getCriticalPathStart(getState()) !== null &&
+      getTimelineCriticalPath(getState())?.startMarker === null
+    ) {
+      dispatch({ type: 'CHANGE_CRITICAL_PATH_START', start: null });
+    }
+  };
+}
+
+/**
+ * Make the critical path shown in the timeline start at a marker, or go back
+ * as far as it can with null.
+ */
+export function changeCriticalPathStart(
+  start: CriticalPathTarget | null
 ): Action {
   return {
-    type: 'CHANGE_CRITICAL_PATH_TARGET',
-    target,
+    type: 'CHANGE_CRITICAL_PATH_START',
+    start,
   };
 }
 

@@ -2,12 +2,13 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 import { Provider } from 'react-redux';
-import { fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 
 import { render } from 'firefox-profiler/test/fixtures/testing-library';
 import { TimelineCriticalPath } from '../../components/timeline/CriticalPath';
 import {
   changeCriticalPathFocus,
+  changeCriticalPathStart,
   changeCriticalPathTarget,
 } from '../../actions/profile-view';
 import { getThreadsKey } from '../../profile-logic/profile-data';
@@ -17,6 +18,7 @@ import {
 } from '../../selectors/profile';
 import {
   getCriticalPathFocus,
+  getCriticalPathStart,
   getCriticalPathTarget,
   getSelectedThreadIndexes,
 } from '../../selectors/url-state';
@@ -271,6 +273,69 @@ describe('TimelineCriticalPath', function () {
 
     dispatch(changeCriticalPathFocus(false));
     expect(keptTimes([1])).toHaveLength(12);
+  });
+
+  describe('with a start marker', () => {
+    function markerRef(getState: () => any, name: string) {
+      const markers = getThreadSelectors(0).getFullMarkerList(getState());
+      return {
+        threadIndex: 0,
+        markerIndex: markers.findIndex((m) => m.name === name),
+      };
+    }
+
+    it('starts the path at the start marker', () => {
+      const { getState, dispatch } = setup();
+      act(() => {
+        dispatch(changeCriticalPathStart(markerRef(getState, 'Dispatch B')));
+      });
+      const { walk } = ensureExists(getTimelineCriticalPath(getState()));
+      expect(walk.stopReason).toBe('start-marker');
+      expect(walk.segments.map((s) => [s.kind, s.start, s.end])).toEqual([
+        ['wait', 50, 70],
+        ['running', 70, 80],
+        ['wait', 80, 100],
+        ['running', 100, 110],
+      ]);
+      expect(screen.getByText(/Dispatch B/)).toBeInTheDocument();
+    });
+
+    it('goes back as far as it can again when the start is removed', () => {
+      const { getState, dispatch } = setup();
+      act(() => {
+        dispatch(changeCriticalPathStart(markerRef(getState, 'Dispatch B')));
+      });
+      fireEvent.click(screen.getByTitle(/Remove the start marker/));
+      expect(getCriticalPathStart(getState())).toBeNull();
+      expect(
+        ensureExists(getTimelineCriticalPath(getState())).walk.stopReason
+      ).toBe('root');
+    });
+
+    it('drops a start marker that is not before a new target', () => {
+      const { getState, dispatch } = setup('Orphan task');
+      const start = markerRef(getState, 'Handle result');
+      act(() => {
+        dispatch(changeCriticalPathStart(start));
+      });
+      act(() => {
+        dispatch(changeCriticalPathTarget(markerRef(getState, 'Refresh tick')));
+      });
+      expect(getCriticalPathStart(getState())).toEqual(start);
+      act(() => {
+        dispatch(changeCriticalPathTarget(markerRef(getState, 'Run A')));
+      });
+      expect(getCriticalPathStart(getState())).toBeNull();
+    });
+
+    it('goes away with the path', () => {
+      const { getState, dispatch } = setup();
+      act(() => {
+        dispatch(changeCriticalPathStart(markerRef(getState, 'Dispatch B')));
+      });
+      fireEvent.click(screen.getByTitle('Hide the critical path'));
+      expect(getCriticalPathStart(getState())).toBeNull();
+    });
   });
 
   it('can be closed', () => {
