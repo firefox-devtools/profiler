@@ -11,6 +11,7 @@ import {
   getDefaultCategory,
   getProfile,
   getThreadCPUTimeMs,
+  getCommittedRange,
 } from 'firefox-profiler/selectors/profile';
 import { getProcessName } from '../process-thread-list';
 import { collectSliceTree } from '../cpu-activity';
@@ -173,7 +174,11 @@ export function collectThreadInfo(
     threadSelectors.getRangeFilteredActivitySlices(state);
   const cpuActivity =
     cpuActivitySlices !== null
-      ? collectSliceTree(cpuActivitySlices, timestampManager)
+      ? collectSliceTree(
+          cpuActivitySlices,
+          timestampManager,
+          getCommittedRange(state)
+        )
       : null;
 
   const networkActivity = computeThreadNetworkSummary(

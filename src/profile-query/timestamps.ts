@@ -19,10 +19,7 @@
 
 import type { StartEndRange } from 'firefox-profiler/types';
 import { bisectionRightByKey } from 'firefox-profiler/utils/bisect';
-import {
-  formatSeconds,
-  formatTimestamp,
-} from 'firefox-profiler/utils/format-numbers';
+import { formatSeconds } from 'firefox-profiler/utils/format-numbers';
 
 /**
  * Build the character alphabet used for timestamp names.
@@ -238,10 +235,11 @@ export class TimestampManager {
   }
 
   /**
-   * Format a timestamp as a human-readable string relative to range start.
+   * Format a timestamp as a human-readable string relative to range start,
+   * with a precision that follows the width of viewRange.
    */
-  timestampString(ts: number): string {
-    return formatTimestamp(ts - this._rootRangeStart);
+  timestampString(ts: number, viewRange: StartEndRange): string {
+    return createViewTimestampFormatter(viewRange)(ts - this._rootRangeStart);
   }
 
   /**

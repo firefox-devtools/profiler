@@ -15,7 +15,10 @@ describe('profile-query cpu activity', function () {
     const time = Float64Array.of(0, 10, 20, 30, 40);
     const tsManager = new TimestampManager({ start: 0, end: 40 });
 
-    const result = collectSliceTree({ slices, time }, tsManager);
+    const result = collectSliceTree({ slices, time }, tsManager, {
+      start: 0,
+      end: 40,
+    });
 
     expect(result).toHaveLength(3);
     expect(result).toEqual([
@@ -27,7 +30,9 @@ describe('profile-query cpu activity', function () {
       }),
       expect.objectContaining({
         startTime: 10,
+        startTimeStr: '0.01000s',
         endTime: 30,
+        endTimeStr: '0.03000s',
         cpuMs: 15,
         depthLevel: 1,
       }),
@@ -44,7 +49,10 @@ describe('profile-query cpu activity', function () {
     const tsManager = new TimestampManager({ start: 0, end: 10 });
 
     expect(
-      collectSliceTree({ slices: [], time: new Float64Array() }, tsManager)
+      collectSliceTree({ slices: [], time: new Float64Array() }, tsManager, {
+        start: 0,
+        end: 10,
+      })
     ).toEqual([]);
   });
 });

@@ -92,6 +92,30 @@ describe('TimestampManager', function () {
     });
   });
 
+  describe('timestampString', function () {
+    it('formats seconds since the range start with millisecond precision for wide views', function () {
+      const m = new TimestampManager({ start: 1000, end: 61000 });
+      const view = { start: 1000, end: 61000 };
+      expect(m.timestampString(1000, view)).toBe('0.000s');
+      expect(m.timestampString(13345.678, view)).toBe('12.346s');
+    });
+
+    it('adds digits as the view narrows', function () {
+      const m = new TimestampManager({ start: 1000, end: 61000 });
+      expect(m.timestampString(13345.678, { start: 13300, end: 13400 })).toBe(
+        '12.3457s'
+      );
+      expect(m.timestampString(13345.6789, { start: 13345, end: 13346 })).toBe(
+        '12.345679s'
+      );
+    });
+
+    it('stops at nanosecond precision', function () {
+      const m = new TimestampManager({ start: 0, end: 1000 });
+      expect(m.timestampString(5, { start: 5, end: 5 })).toBe('0.005000000s');
+    });
+  });
+
   describe('reverse lookup', function () {
     it('returns timestamps for names that were previously minted', function () {
       const m = new TimestampManager({ start: 1000, end: 2000 });
