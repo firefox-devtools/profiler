@@ -1081,6 +1081,7 @@ export function formatCounterInfoResult(
   result: WithContext<CounterInfoResult>
 ): string {
   const contextHeader = formatContextHeader(result.context);
+  const formatTimestamp = createTimestampFormatter(result.context);
   const lines = [
     contextHeader,
     '',
@@ -1104,7 +1105,7 @@ export function formatCounterInfoResult(
   );
   if (result.rangeStart !== null && result.rangeEnd !== null) {
     lines.push(
-      `  Time span: ${formatDuration(result.rangeStart)} → ${formatDuration(result.rangeEnd)}`
+      `  Time span: ${formatTimestamp(result.rangeStart)} → ${formatTimestamp(result.rangeEnd)}`
     );
   }
   if (result.stats.length > 0) {
@@ -2363,6 +2364,7 @@ export function formatThreadPageLoadResult(
   result: WithContext<ThreadPageLoadResult>
 ): string {
   const lines: string[] = [formatContextHeader(result.context), ''];
+  const formatTimestamp = createTimestampFormatter(result.context);
 
   if (result.navigationTotal === 0) {
     lines.push(
@@ -2442,7 +2444,7 @@ export function formatThreadPageLoadResult(
         const drawPos = Math.min(pos, TIMELINE_WIDTH - 1);
         bar = '─'.repeat(Math.max(0, drawPos)) + '│';
       }
-      lines.push(`  ${label} ${handle}  ${bar}  ${formatDuration(m.timeMs)}`);
+      lines.push(`  ${label} ${handle}  ${bar}  ${formatTimestamp(m.timeMs)}`);
     }
   }
 
@@ -2530,7 +2532,7 @@ export function formatThreadPageLoadResult(
     const shown = result.jankPeriods.length;
     result.jankPeriods.forEach((jank, idx) => {
       lines.push(
-        `  Jank ${idx + 1} (${jank.markerHandle})   at ${formatDuration(jank.startMs)}   ${formatDuration(jank.durationMs)} duration   [${jank.startHandle} → ${jank.endHandle}]`
+        `  Jank ${idx + 1} (${jank.markerHandle})   at ${formatTimestamp(jank.startMs)}   ${formatDuration(jank.durationMs)} duration   [${jank.startHandle} → ${jank.endHandle}]`
       );
 
       if (jank.topFunctions.length > 0) {
