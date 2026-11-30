@@ -572,6 +572,7 @@ export class Daemon {
               maxDepth: command.maxDepth,
               follow: command.causal ? 'causal' : 'blocking',
               maxSegments: command.maxSegments,
+              from: command.from,
             });
           case 'select':
             throw new Error('unimplemented');

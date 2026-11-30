@@ -692,3 +692,100 @@ export function getBusyTime(
   }
   return busy;
 }
+
+export type CausalDescendants = {
+  // Indexed by `occurrenceIndex`: 1 for the occurrences that are downstream
+  // of the starting point.
+  isDescendant: Uint8Array;
+  // The top-level effect-carrying interval that contains the starting point:
+  // the task it is in. null if there is none.
+  task: CausalOccurrence | null;
+};
+
+/**
+ * Everything that is causally downstream of a point on a thread: what ran
+ * after it in the same task, the effects of the triggers sent from there, what
+ * ran inside those effects, and so on.
+ */
+export function computeCausalDescendants(
+  graph: CausalGraph,
+  threadIndex: number,
+  time: number
+): CausalDescendants {
+  const isDescendant = new Uint8Array(graph.occurrences.length);
+  const pending: CausalOccurrence[] = [];
+  const add = (occurrence: CausalOccurrence) => {
+    if (isDescendant[occurrence.occurrenceIndex] === 0) {
+      isDescendant[occurrence.occurrenceIndex] = 1;
+      pending.push(occurrence);
+    }
+  };
+  // What ran on a thread from `start` until the interval that ends at `end`
+  // was over. An interval that starts at `end` comes after it.
+  const addRange = (rangeThreadIndex: number, start: number, end: number) => {
+    const occurrences = graph.occurrencesByThread[rangeThreadIndex];
+    let lo = 0;
+    let hi = occurrences.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (occurrences[mid].time < start) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    for (let i = lo; i < occurrences.length; i++) {
+      const occurrence = occurrences[i];
+      if (occurrence.time > end) {
+        break;
+      }
+      if (
+        occurrence.time < end ||
+        occurrence.end === null ||
+        occurrence.role === 'trigger'
+      ) {
+        add(occurrence);
+      }
+    }
+  };
+
+  const topLevel = getTopLevelIntervals(graph, threadIndex);
+  let lo = 0;
+  let hi = topLevel.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (topLevel[mid].time <= time) {
+      lo = mid + 1;
+    } else {
+      hi = mid;
+    }
+  }
+  const task =
+    lo > 0 && (topLevel[lo - 1].end as number) >= time
+      ? topLevel[lo - 1]
+      : null;
+  if (task !== null) {
+    addRange(threadIndex, time, task.end as number);
+  }
+
+  while (pending.length > 0) {
+    const occurrence = pending.pop() as CausalOccurrence;
+    if (occurrence.role === 'trigger') {
+      for (const { effect } of graph.effectsByTrigger.get(occurrence) ?? []) {
+        add(effect);
+      }
+    } else if (occurrence.end !== null) {
+      addRange(occurrence.threadIndex, occurrence.time, occurrence.end);
+    } else {
+      const enclosing = findEnclosingCausalInterval(graph, occurrence);
+      if (enclosing !== null) {
+        addRange(
+          occurrence.threadIndex,
+          occurrence.time,
+          enclosing.end as number
+        );
+      }
+    }
+  }
+  return { isDescendant, task };
+}

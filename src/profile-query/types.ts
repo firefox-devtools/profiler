@@ -1036,6 +1036,11 @@ export type CriticalPathSegment = {
    */
   blocking?: boolean;
   /**
+   * blocking only, with a start marker: the work is not downstream of the
+   * start marker, so the path does not follow what caused it.
+   */
+  unrelated?: boolean;
+  /**
    * unknown-cause only, when known: ms between the start of the data recorded
    * for the effect's process (its first sample) and the effect.
    */
@@ -1066,7 +1071,9 @@ export type CriticalPathStopReason =
   | 'max-depth'
   | 'profile-start'
   | 'non-decreasing-time'
-  | 'revisited-marker';
+  | 'revisited-marker'
+  | 'start-marker'
+  | 'start-not-reached';
 
 export type CriticalPathTotals = {
   running: number;
@@ -1086,6 +1093,12 @@ export type MarkerCriticalPathResult = {
   end: number | null;
   /** Ms since the profile start: where the walk began. */
   walkStart: number;
+  /**
+   * The start marker, if one was given: the path starts at its start time.
+   * When work that is not downstream of it kept a thread busy, the path lists
+   * that work but follows the trigger.
+   */
+  from?: CausalMarkerRef;
   maxDepth: number;
   /**
    * 'blocking': when an effect's thread was busy until the effect started,

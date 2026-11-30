@@ -226,6 +226,8 @@ export type ClientCommand =
       causal?: boolean;
       /** `critical-path`: how many segments to list, 0 for all. */
       maxSegments?: number;
+      /** `critical-path`: the handle of the marker the path starts at. */
+      from?: string;
       /** Handle specs for `info`, e.g. ["m-42", "m-50..m-53"]. */
       markers?: string[];
     }

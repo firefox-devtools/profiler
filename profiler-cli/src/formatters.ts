@@ -671,6 +671,9 @@ const CRITICAL_PATH_STOP_DESCRIPTIONS = {
     'the next hop did not go back in time (a trigger and effect with the same timestamp)',
   'revisited-marker':
     'the chain came back to a marker it had already visited (a self-link or cycle)',
+  'start-marker': 'reached the start marker',
+  'start-not-reached':
+    'went back to the time of the start marker without reaching it: no chain of causal markers connects the start marker to this path (the path is cut at that time)',
 } as const;
 
 function percentOf(value: number, total: number): string {
@@ -698,6 +701,9 @@ function formatCriticalPathSegment(
         `        in ${segment.entryMarker!.markerHandle} "${segment.entryMarker!.name}"` +
           (segment.blocking
             ? ' (delayed the next effect: the thread was busy with it)'
+            : '') +
+          (segment.unrelated
+            ? ' (not caused by the start marker, so not followed)'
             : '') +
           (segment.nestedUnknownCause
             ? ' (no known trigger; nested in the previous segment, treated as a synchronous call)'
@@ -759,6 +765,11 @@ export function formatMarkerCriticalPathResult(
   lines.push(
     `Thread: ${result.threadHandle} (${result.friendlyThreadName}), walk started at ${formatTimestamp(result.walkStart)}, max depth ${result.maxDepth}`
   );
+  if (result.from !== undefined) {
+    lines.push(
+      `From marker ${result.from.markerHandle}: ${result.from.name} on ${result.from.threadHandle} (${result.from.friendlyThreadName}) at ${formatTimestamp(result.from.start)}`
+    );
+  }
   lines.push(
     result.follow === 'causal'
       ? 'Following causal triggers only (--causal): time an effect spent waiting for its thread is the busy part of its wait.'

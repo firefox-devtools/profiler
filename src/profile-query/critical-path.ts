@@ -50,9 +50,20 @@
  *
  * With `follow: 'causal'` the span is not broken down: the time the thread
  * spent in other work is the busy part of the wait.
+ *
+ * With a starting point (`from`), the walk is the path from there to the end.
+ * It only leaves the chain of causes for work that kept a thread busy when
+ * that work is itself downstream of the starting point. Other work that kept
+ * the thread busy is still added as `blocking` segments, flagged `unrelated`,
+ * but the walk then follows the trigger, since the chain of the unrelated work
+ * does not lead back to the starting point. The walk stops at the starting
+ * point ('start-marker'), or once it is at an earlier time without having
+ * come through the task of the starting point ('start-not-reached'). Nothing
+ * before the starting point is part of the path.
  */
 
 import {
+  computeCausalDescendants,
   findCausalEntry,
   findEnclosingCausalInterval,
   getTopLevelIntervalsInRange,
@@ -86,6 +97,9 @@ export type CriticalPathRawSegment = {
   // running only: the thread was busy with this work until a later effect on
   // the path could start, and so delayed it.
   blocking?: boolean;
+  // blocking only: the work is not downstream of the starting point of the
+  // walk, so the walk did not follow what caused it.
+  unrelated?: boolean;
   // running only: the entry has no known trigger but is nested in another
   // effect-carrying interval, which the next older running segment is in.
   nestedUnknownCause?: boolean;
@@ -118,7 +132,12 @@ export type CriticalPathStopReason =
   // The next position's time did not strictly decrease.
   | 'non-decreasing-time'
   // The entry marker was already visited (a cycle).
-  | 'revisited-marker';
+  | 'revisited-marker'
+  // The walk reached the starting point it was given.
+  | 'start-marker'
+  // The walk got to the time of the starting point somewhere else: no chain
+  // of causes connects the starting point to this path.
+  | 'start-not-reached';
 
 export type CriticalPathKindTotals = {
   running: number;
@@ -152,6 +171,13 @@ export type CriticalPathOptions = {
   // busy until the effect started. 'causal' always follows the trigger, and
   // only reports how long the thread was busy.
   follow?: CriticalPathFollow;
+  // Where the path starts. Without it the walk goes back as far as it can.
+  from?: CriticalPathStart;
+};
+
+export type CriticalPathStart = {
+  threadIndex: number;
+  time: number;
 };
 
 export type CriticalPathFollow = 'blocking' | 'causal';
@@ -218,8 +244,21 @@ export function walkCriticalPath(
     profileStart,
     recordingStartByThread,
     follow = 'blocking',
+    from,
   }: CriticalPathOptions
 ): CriticalPathWalk {
+  const descendants =
+    from === undefined
+      ? null
+      : computeCausalDescendants(graph, from.threadIndex, from.time);
+  // Whether a position at or before the starting point's time is in the task
+  // of the starting point.
+  const isAtStart = (positionThreadIndex: number, positionTime: number) =>
+    from !== undefined &&
+    positionThreadIndex === from.threadIndex &&
+    descendants !== null &&
+    descendants.task !== null &&
+    positionTime >= descendants.task.time;
   const reversed: CriticalPathRawSegment[] = [];
   const visited = new Set<string>();
   let threadIndex = startThreadIndex;
@@ -254,6 +293,21 @@ export function walkCriticalPath(
       break;
     }
     visited.add(visitKey);
+
+    if (from !== undefined && entry.time <= from.time) {
+      reversed.push({
+        kind: 'running',
+        threadIndex,
+        start: from.time,
+        end: time,
+        entryMarker: ref(entry),
+        ...(entryIsBlocking ? { blocking: true } : {}),
+      });
+      stopReason = isAtStart(threadIndex, entry.time)
+        ? 'start-marker'
+        : 'start-not-reached';
+      break;
+    }
 
     reversed.push({
       kind: 'running',
@@ -311,7 +365,18 @@ export function walkCriticalPath(
     let accountedMs;
     if (follow === 'blocking') {
       const run = getDelayingRun(graph, entry, waitStart);
-      const oldest = run[run.length - 1];
+      // The oldest task of the run that the walk can continue from. With a
+      // starting point that is the oldest one downstream of it. What ran
+      // before that task is looked at again as what delayed that task.
+      let oldest;
+      for (let i = run.length - 1; i >= 0 && oldest === undefined; i--) {
+        if (
+          descendants === null ||
+          descendants.isDescendant[run[i].occurrenceIndex] === 1
+        ) {
+          oldest = run[i];
+        }
+      }
       // An entry nested in an interval is not held back by other tasks: the
       // interval it is in ran until it got to the entry.
       const switchChain =
@@ -323,6 +388,9 @@ export function walkCriticalPath(
         if (switchChain && blocker === oldest) {
           break;
         }
+        const unrelated =
+          descendants !== null &&
+          descendants.isDescendant[blocker.occurrenceIndex] === 0;
         const start = Math.max(blocker.time, waitStart);
         const end = Math.min(blocker.end as number, entry.time);
         if (end > start) {
@@ -333,6 +401,7 @@ export function walkCriticalPath(
             end,
             entryMarker: ref(blocker),
             blocking: true,
+            ...(unrelated ? { unrelated: true } : {}),
           });
           accountedMs += end - start;
         }
@@ -341,9 +410,10 @@ export function walkCriticalPath(
         // The thread was the binding constraint, not the trigger: the entry
         // started when this run of work ended. Follow what made the run start
         // when it did. The trigger had slack and is off the path.
-        nextEntry = oldest;
+        const target = oldest as CausalOccurrence;
+        nextEntry = target;
         nextEntryIsBlocking = true;
-        time = Math.min(oldest.end as number, entry.time);
+        time = Math.min(target.end as number, entry.time);
         continue;
       }
       busyMs = 0;
@@ -380,9 +450,33 @@ export function walkCriticalPath(
     if (previousStep !== undefined) {
       nextEntry = previousStep;
     }
+    if (from !== undefined && time <= from.time) {
+      stopReason = isAtStart(threadIndex, time)
+        ? 'start-marker'
+        : 'start-not-reached';
+      break;
+    }
     if (time <= profileStart) {
       stopReason = 'profile-start';
       break;
+    }
+  }
+
+  if (from !== undefined) {
+    // Nothing before the starting point is part of the path.
+    for (let i = reversed.length - 1; i >= 0; i--) {
+      const segment = reversed[i];
+      if (segment.end <= from.time && segment.end > segment.start) {
+        reversed.splice(i, 1);
+      } else if (segment.start < from.time) {
+        if (segment.kind === 'wait') {
+          const cut = from.time - segment.start;
+          const idleCut = Math.min(cut, segment.idleMs ?? 0);
+          segment.idleMs = (segment.idleMs ?? 0) - idleCut;
+          segment.busyMs = Math.max(0, (segment.busyMs ?? 0) - (cut - idleCut));
+        }
+        segment.start = from.time;
+      }
     }
   }
 

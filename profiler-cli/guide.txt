@@ -337,6 +337,7 @@ CAUSAL MARKERS AND THE CRITICAL PATH
                                                     marker, the effects it caused, and the
                                                     causal interval it is nested in
     profiler-cli marker critical-path m-1234        Walk backward from the END of the marker
+    profiler-cli marker critical-path m-1234 --from m-1200     The path from the start of m-1200 (see below)
     profiler-cli marker critical-path m-1234 --max-segments 0  List every segment (default: the last 200)
     profiler-cli marker critical-path m-1234 --causal          The chain of causes instead (see below)
     profiler-cli marker critical-path m-1234 --max-depth 10    Follow at most 10 steps (default 100000)
@@ -357,6 +358,14 @@ CAUSAL MARKERS AND THE CRITICAL PATH
       walk follows the trigger.
   A flow can have a step between trigger and effect (a nonterminating effect:
   the timer thread posting a timer). The walk goes through that step.
+
+  With --from the path starts at a marker (the start of a user action, a
+  performance.mark). Work that kept a thread busy is only followed when the
+  start marker caused it. Other work is still listed, marked "not caused by
+  the start marker", and the walk follows the trigger. Prefer --from when
+  there is a start: without it the path goes back as far as it can and can end
+  in unrelated work. "Stopped" says whether the start marker was reached. If
+  not, no chain of causal markers connects the two.
 
   With --causal the path is only the chain of causes: the same span is reported
   as the "busy" part of the wait, without the work that ran.

@@ -90,6 +90,11 @@ export function registerMarkerCommand(
       )
       .option('--marker <handle>', 'Marker handle')
       .option(
+        '--from <handle>',
+        'Start marker: show the path from the start of this marker, and ' +
+          'only follow work that it caused'
+      )
+      .option(
         '--max-depth <n>',
         'Maximum number of steps to follow (default: 100000)'
       )
@@ -120,6 +125,10 @@ export function registerMarkerCommand(
         marker: markerHandle,
         maxDepth,
         causal: opts.causal ? true : undefined,
+        from:
+          opts.from !== undefined
+            ? singleMarkerHandle('critical-path --from', opts.from)
+            : undefined,
         maxSegments:
           opts.maxSegments !== undefined
             ? parseIntArg('--max-segments', String(opts.maxSegments), 0)

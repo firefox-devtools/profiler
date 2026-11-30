@@ -348,12 +348,13 @@ profiler-cli marker cause <handle> --json
     context: SessionContext
   }
 
-profiler-cli marker critical-path <handle> [--max-depth N] [--max-segments N] [--causal] --json
+profiler-cli marker critical-path <handle> [--from <handle>] [--max-depth N] [--max-segments N] [--causal] --json
   {
     type: "marker-critical-path",
     threadHandle, friendlyThreadName, markerHandle, markerIndex, markerName,
     start, end: number | null,       // the marker
     walkStart,                       // where the backward walk began (marker end)
+    from?: CausalMarkerRef,          // --from: the path starts at this marker's start
     maxDepth,
     follow: "blocking" | "causal",   // "causal" with --causal
     segmentCount,                    // segments in the whole path
@@ -368,6 +369,8 @@ profiler-cli marker critical-path <handle> [--max-depth N] [--max-segments N] [-
       entryMarker?: CausalMarkerRef, // running, unknown-cause, wait: the entry effect
       blocking?: true,               // running only: the thread was busy with this until a
                                      // later effect on the path could start
+      unrelated?: true,              // blocking only, with --from: not caused by the start
+                                     // marker, so what caused it was not followed
       nestedUnknownCause?: true,     // running only: entry has no trigger but is nested in the
                                      // previous segment's causal interval (synchronous call)
       msAfterRecordingStart?,        // unknown-cause only: ms since the first sample of its process
@@ -384,7 +387,8 @@ profiler-cli marker critical-path <handle> [--max-depth N] [--max-segments N] [-
     totalsByThread: [{ threadHandle, friendlyThreadName, running, waitBusy,
                        waitIdle, total }],
     stopReason: "root" | "unknown-cause" | "recording-start" | "max-depth" | "profile-start" |
-                "non-decreasing-time" | "revisited-marker",
+                "non-decreasing-time" | "revisited-marker" | "start-marker" |
+                "start-not-reached",  // the last two only with --from
     hasCausalSchema,
     warnings: [string],              // e.g. the profile has no causal schema
     context: SessionContext

@@ -339,7 +339,8 @@ export function collectMarkerCriticalPath(
   markerHandle: string,
   maxDepth: number,
   follow: CriticalPathFollow = 'blocking',
-  maxSegments: number = DEFAULT_CRITICAL_PATH_MAX_SEGMENTS
+  maxSegments: number = DEFAULT_CRITICAL_PATH_MAX_SEGMENTS,
+  fromMarkerHandle?: string
 ): MarkerCriticalPathResult {
   if (!Number.isInteger(maxDepth) || maxDepth < 1) {
     throw new Error(`max depth must be a positive integer, got ${maxDepth}`);
@@ -363,11 +364,25 @@ export function collectMarkerCriticalPath(
   // to the end of the profile.
   const walkTime = getCriticalPathWalkStart(marker, rootRange.end);
 
+  // The path starts at the start of the `from` marker.
+  const from =
+    fromMarkerHandle === undefined
+      ? null
+      : resolveMarker(data, markerMap, fromMarkerHandle);
+  if (from !== null && !(from.marker.start < walkTime)) {
+    throw new Error(
+      `The start marker ${fromMarkerHandle} does not start before the end of ${markerHandle}`
+    );
+  }
+
   const walk = walkCriticalPath(graph, threadIndex, walkTime, {
     maxDepth,
     profileStart: rootRange.start,
     recordingStartByThread: data.recordingStartByThread,
     follow,
+    ...(from === null
+      ? {}
+      : { from: { threadIndex: from.threadIndex, time: from.marker.start } }),
   });
 
   // Running time by what was running, over the whole path.
@@ -413,6 +428,9 @@ export function collectMarkerCriticalPath(
     }
     if (raw.blocking) {
       segment.blocking = true;
+    }
+    if (raw.unrelated) {
+      segment.unrelated = true;
     }
     if (raw.nestedUnknownCause) {
       segment.nestedUnknownCause = true;
@@ -464,6 +482,14 @@ export function collectMarkerCriticalPath(
     start: rel(marker.start),
     end: marker.end !== null ? rel(marker.end) : null,
     walkStart: rel(walkTime),
+    ...(from === null
+      ? {}
+      : {
+          from: r.markerRef({
+            threadIndex: from.threadIndex,
+            markerIndex: from.markerIndex,
+          }),
+        }),
     maxDepth,
     follow,
     segments,

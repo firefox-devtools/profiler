@@ -550,6 +550,118 @@ describe('walkCriticalPath with the work that delayed each effect', () => {
       markerIndex: late,
     });
   });
+
+  describe('with a starting point', () => {
+    const from = { threadIndex: 0, time: 12 };
+
+    it('lists unrelated work that delayed an effect but follows the trigger', () => {
+      const b = new Builder();
+      // The starting point is at 12, inside a task on thread 0 that sends A.
+      b.effect(0, 'boot', 10, 20);
+      b.trigger(0, 'A', 15);
+      b.effect(1, 'A', 30, 50);
+      b.trigger(1, 'B', 45);
+      // Thread 0 is busy with work from elsewhere when B arrives.
+      b.trigger(2, 'noise', 40);
+      const noise = b.effect(0, 'noise', 48, 60);
+      b.effect(0, 'B', 60, 70);
+      const graph = b.graph();
+
+      // Without a starting point the walk follows the unrelated work.
+      expect(summary(walkCriticalPath(graph, 0, 70, opts))).toEqual([
+        ['root', 2, 40, 40],
+        ['wait', 0, 40, 48],
+        ['running', 0, 48, 60, 'blocking'],
+        ['running', 0, 60, 70],
+      ]);
+
+      const walk = walkCriticalPath(graph, 0, 70, { ...opts, from });
+      expect(walk.stopReason).toBe('start-marker');
+      expect(summary(walk)).toEqual([
+        ['running', 0, 12, 15],
+        ['wait', 1, 15, 30],
+        ['running', 1, 30, 45],
+        ['wait', 0, 45, 60],
+        ['running', 0, 48, 60, 'blocking'],
+        ['running', 0, 60, 70],
+      ]);
+      expect(walk.segments[4]).toMatchObject({
+        entryMarker: { threadIndex: 0, markerIndex: noise },
+        unrelated: true,
+      });
+      expect(walk.segments[3].idleMs).toBe(3);
+      const { running, waitBusy, waitIdle } = walk.totalsByKind;
+      expect(running + waitBusy + waitIdle).toBe(70 - 12);
+    });
+
+    it('follows work that kept a thread busy when the starting point caused it', () => {
+      const b = new Builder();
+      b.effect(0, 'boot', 10, 20);
+      b.trigger(0, 'A', 14);
+      b.trigger(0, 'long', 16);
+      b.effect(1, 'A', 20, 30);
+      b.trigger(1, 'B', 28);
+      const long = b.effect(0, 'long', 25, 60);
+      b.effect(0, 'B', 60, 70);
+
+      const walk = walkCriticalPath(b.graph(), 0, 70, { ...opts, from });
+      expect(walk.stopReason).toBe('start-marker');
+      expect(summary(walk)).toEqual([
+        ['running', 0, 12, 16],
+        ['wait', 0, 16, 25],
+        ['running', 0, 25, 60, 'blocking'],
+        ['running', 0, 60, 70],
+      ]);
+      expect(walk.segments[2].entryMarker).toEqual({
+        threadIndex: 0,
+        markerIndex: long,
+      });
+      expect(walk.segments[2].unrelated).toBeUndefined();
+    });
+
+    it('continues from the oldest related task of a busy run', () => {
+      const b = new Builder();
+      b.effect(0, 'boot', 10, 20);
+      b.trigger(0, 'A', 14);
+      b.trigger(0, 'mine', 16);
+      b.effect(1, 'A', 20, 30);
+      b.trigger(1, 'B', 28);
+      // Thread 0 runs unrelated work, then work the starting point caused,
+      // back to back until B can start.
+      b.trigger(2, 'noise', 21);
+      b.effect(0, 'noise', 25, 40);
+      b.effect(0, 'mine', 40, 60);
+      b.effect(0, 'B', 60, 70);
+
+      const walk = walkCriticalPath(b.graph(), 0, 70, { ...opts, from });
+      expect(walk.stopReason).toBe('start-marker');
+      expect(summary(walk)).toEqual([
+        ['running', 0, 12, 16],
+        ['wait', 0, 16, 40],
+        ['running', 0, 25, 40, 'blocking'],
+        ['running', 0, 40, 60, 'blocking'],
+        ['running', 0, 60, 70],
+      ]);
+      expect(walk.segments[2].unrelated).toBe(true);
+    });
+
+    it('cuts the path at the starting point when no chain leads to it', () => {
+      const b = new Builder();
+      b.trigger(1, 'A', 20);
+      b.effect(0, 'A', 40, 60);
+
+      const walk = walkCriticalPath(b.graph(), 0, 60, {
+        ...opts,
+        from: { threadIndex: 2, time: 30 },
+      });
+      expect(walk.stopReason).toBe('start-not-reached');
+      expect(summary(walk)).toEqual([
+        ['wait', 0, 30, 40],
+        ['running', 0, 40, 60],
+      ]);
+      expect(walk.segments[0].idleMs).toBe(10);
+    });
+  });
 });
 
 describe('getBusyTime', () => {

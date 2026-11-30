@@ -90,6 +90,9 @@ const STOP_DESCRIPTIONS: Record<CriticalPathStopReason, string> = {
     'The chain stops here: the next link does not go back in time.',
   'revisited-marker':
     'The chain stops here: it came back to a marker it had already visited.',
+  'start-marker': 'The chain reaches the start marker.',
+  'start-not-reached':
+    'The chain goes back to the time of the start marker without reaching it.',
 };
 
 function isWaitBusy(segment: CriticalPathRawSegment): boolean {
