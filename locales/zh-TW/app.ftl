@@ -638,11 +638,6 @@ NetworkSettings--panel-search =
 #   $date (Date) - The date to display in a shorter way
 NumberFormat--short-date = { SHORTDATE($date) }
 
-## PanelSearch
-## The component that is used for all the search input hints in the application.
-
-PanelSearch--search-field-hint = 您知道可以使用半形逗號（,）搜尋多個詞彙嗎？
-
 ## Profile Name Button
 
 ProfileName--edit-profile-name-button =

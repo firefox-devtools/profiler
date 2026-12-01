@@ -738,11 +738,6 @@ NetworkSettings--panel-search =
 #   $date (Date) - The date to display in a shorter way
 NumberFormat--short-date = { SHORTDATE($date) }
 
-## PanelSearch
-## The component that is used for all the search input hints in the application.
-
-PanelSearch--search-field-hint = Visste du att du kan använda komma (,) för att söka med flera termer?
-
 ## Profile Name Button
 
 ProfileName--edit-profile-name-button =
