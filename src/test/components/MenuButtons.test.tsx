@@ -230,9 +230,9 @@ describe('app/MenuButtons', function () {
       const setupResult = setup(storeWithProfile(profile));
 
       const getPublishButton = () =>
-        screen.getByText(/^(Share…|Re-share…|Error uploading)$/);
+        screen.getByText(/^(Share…|Re-upload…|Error uploading)$/);
       const findPublishButton = () =>
-        screen.findByText(/^(Share…|Re-share…|Error uploading)$/);
+        screen.findByText(/^(Share…|Re-upload…|Error uploading)$/);
       const getCancelButton = () => screen.getByText('Cancel Upload');
       const getPanelForm = () =>
         ensureExists(
@@ -261,7 +261,7 @@ describe('app/MenuButtons', function () {
       // The Share button opens the panel with the Upload CTA and the submit form.
       const openPublishPanel = async () => {
         fireFullClick(getPublishButton());
-        await screen.findByText(/^(Share|Re-share) Performance Profile$/);
+        await screen.findByText(/^(Share|Re-upload) Performance Profile$/);
       };
       // The Save button opens the same panel but with the Save CTA.
       const openDownloadPanel = async () => {

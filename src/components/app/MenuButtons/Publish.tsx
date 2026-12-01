@@ -150,8 +150,8 @@ class PublishPanelImpl extends React.PureComponent<PublishProps, {}> {
       );
     } else if (isRepublish) {
       title = (
-        <Localized id="MenuButtons--publish--reshare-performance-profile">
-          Re-share Performance Profile
+        <Localized id="MenuButtons--publish--reupload-performance-profile">
+          Re-upload Performance Profile
         </Localized>
       );
     } else {

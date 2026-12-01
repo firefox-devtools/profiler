@@ -1825,7 +1825,7 @@ exports[`app/MenuButtons <Publish> can publish and revert 1`] = `
         class="buttonWithPanelButton menuButtonsButton menuButtonsShareButtonButton menuButtonsButton-hasIcon"
         type="button"
       >
-        Re-share…
+        Re-upload…
       </button>
     </div>
     <div
@@ -2104,7 +2104,7 @@ exports[`app/MenuButtons <Publish> matches the snapshot for the menu buttons and
       class="buttonWithPanelButton menuButtonsButton menuButtonsShareButtonButton menuButtonsButton-hasIcon"
       type="button"
     >
-      Re-share…
+      Re-upload…
     </button>
   </div>
   <div

@@ -585,8 +585,8 @@ MenuButtons--index--save =
 MenuButtons--index--share =
     .label = Share…
 
-MenuButtons--index--reshare =
-    .label = Re-share…
+MenuButtons--index--reupload =
+    .label = Re-upload…
 
 MenuButtons--index--share-error-uploading =
     .label = Error uploading
@@ -765,7 +765,7 @@ MenuButtons--publish--renderCheckbox-label-argument-values = Include JavaScript 
 MenuButtons--publish--renderCheckbox-label-argument-values-warning-image =
     .title = This profile contains function argument values recorded from the page, which may include personal data
 MenuButtons--publish--share-performance-profile = Share Performance Profile
-MenuButtons--publish--reshare-performance-profile = Re-share Performance Profile
+MenuButtons--publish--reupload-performance-profile = Re-upload Performance Profile
 MenuButtons--publish--save-performance-profile = Save Performance Profile
 MenuButtons--publish--local-profile-description = This profile hasn’t been uploaded and will be lost when you close this tab. To keep it, either save it to your computer or upload it using Share.
 MenuButtons--publish--info-description = Upload your profile and make it accessible to anyone with the link.
