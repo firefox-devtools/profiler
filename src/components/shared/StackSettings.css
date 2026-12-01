@@ -6,6 +6,7 @@
   display: flex;
   overflow: auto hidden;
   height: 25px;
+  flex: none;
   flex-flow: row nowrap;
   align-items: stretch;
   padding: 0;

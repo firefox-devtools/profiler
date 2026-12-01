@@ -13,3 +13,9 @@
 .panelSearchFieldInput {
   width: 300px;
 }
+
+@media (max-width: 599px) {
+  .panelSearchFieldInput {
+    width: 150px;
+  }
+}

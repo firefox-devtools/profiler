@@ -9,6 +9,7 @@
   display: flex;
   overflow: auto hidden;
   height: 25px;
+  flex: none;
   flex-flow: row nowrap;
   padding: 0;
   background-color: var(--base-background-color);
