@@ -28,6 +28,8 @@ const INDEX = 'gecko.cache.level-3.toolchains.v3.profiler-cli';
 const BOOTSTRAP_HASH = 'bootstraphash';
 const BOOTSTRAP_TASK = 'bootstrapTask';
 const LATEST_TASK = 'latestTask';
+const CENTRAL_TASK = 'centralTask';
+const GIT_MAIN_TASK = 'gitMainTask';
 const CURRENT_VERSION = JSON.parse(
   readFileSync('profiler-cli/package.json', 'utf8')
 ).version;
@@ -72,7 +74,10 @@ function makeArtifact(stageDir: string, version: string): Buffer {
     let server: Server;
     let rootUrl: string;
     let artifact: Buffer;
-    let latestTask: string;
+    // Keyed by the part of the decision index path between "gecko.v2." and
+    // ".latest". null is a task graph without the toolchain task.
+    let treeTasks: Record<string, string | null>;
+    let tasks: Record<string, { created: string; state: string }>;
     let requests: string[];
 
     beforeEach(async function () {
@@ -93,26 +98,70 @@ function makeArtifact(stageDir: string, version: string): Buffer {
       writeFileSync(join(stateDir, 'indices', 'profiler-cli'), BOOTSTRAP_HASH);
 
       artifact = makeArtifact(join(tmpDir, 'stage-new'), '99.0.0');
-      latestTask = LATEST_TASK;
+      treeTasks = {
+        autoland: LATEST_TASK,
+        'mozilla-central': CENTRAL_TASK,
+        'firefox.branch.main': null,
+      };
+      tasks = {
+        [BOOTSTRAP_TASK]: {
+          created: '2026-11-01T00:00:00.000Z',
+          state: 'completed',
+        },
+        [CENTRAL_TASK]: {
+          created: '2026-11-02T00:00:00.000Z',
+          state: 'completed',
+        },
+        [LATEST_TASK]: {
+          created: '2026-11-03T00:00:00.000Z',
+          state: 'completed',
+        },
+        [GIT_MAIN_TASK]: {
+          created: '2026-11-05T00:00:00.000Z',
+          state: 'completed',
+        },
+      };
       requests = [];
       server = createServer((req, res) => {
         const url = req.url ?? '';
         requests.push(url);
-        const indexTasks: Record<string, string> = {
-          [`/api/index/v1/task/${INDEX}.latest`]: latestTask,
-          [`/api/index/v1/task/${INDEX}.hash.${BOOTSTRAP_HASH}`]:
-            BOOTSTRAP_TASK,
-        };
-        if (url in indexTasks) {
+        const json = (body: unknown) => {
           res.writeHead(200, { 'content-type': 'application/json' });
-          res.end(JSON.stringify({ taskId: indexTasks[url] }));
+          res.end(JSON.stringify(body));
+        };
+        const decision = url.match(
+          /^\/api\/index\/v1\/task\/gecko\.v2\.(.+)\.latest\.taskgraph\.decision$/
+        );
+        const labels = url.match(
+          /^\/api\/queue\/v1\/task\/decision-([^/]+)\/artifacts\/public\/label-to-taskid\.json$/
+        );
+        const task = url.match(
+          /^\/api\/queue\/v1\/task\/([^/]+)(\/status|\/artifacts\/public\/build\/profiler-cli\.tar\.zst)?$/
+        );
+        if (decision && decision[1] in treeTasks) {
+          json({ taskId: `decision-${decision[1]}` });
+        } else if (labels && labels[1] in treeTasks) {
+          const toolchainTask = treeTasks[labels[1]];
+          json(
+            toolchainTask === null
+              ? {}
+              : { 'toolchain-profiler-cli': toolchainTask }
+          );
         } else if (
-          url ===
-          `/api/queue/v1/task/${latestTask}/artifacts/public/build/profiler-cli.tar.zst`
+          url === `/api/index/v1/task/${INDEX}.hash.${BOOTSTRAP_HASH}`
         ) {
-          // The real queue redirects to the artifact storage.
-          res.writeHead(303, { location: '/storage/profiler-cli.tar.zst' });
-          res.end();
+          json({ taskId: BOOTSTRAP_TASK });
+        } else if (task && task[1] in tasks) {
+          const { created, state } = tasks[task[1]];
+          if (task[2] === undefined) {
+            json({ created });
+          } else if (task[2] === '/status') {
+            json({ status: { state } });
+          } else {
+            // The real queue redirects to the artifact storage.
+            res.writeHead(303, { location: '/storage/profiler-cli.tar.zst' });
+            res.end();
+          }
         } else if (url === '/storage/profiler-cli.tar.zst') {
           res.writeHead(200);
           res.end(artifact);
@@ -173,11 +222,56 @@ function makeArtifact(stageDir: string, version: string): Buffer {
     });
 
     it('does nothing when bootstrap already installed the latest build', async function () {
-      latestTask = BOOTSTRAP_TASK;
+      treeTasks = {
+        autoland: BOOTSTRAP_TASK,
+        'mozilla-central': BOOTSTRAP_TASK,
+      };
       const result = await selfUpdate();
       expect(result.exitCode).toBe(0);
       expect(result.stdout).toContain('already the latest build');
-      expect(requests.some((url) => url.includes('/api/queue/'))).toBe(false);
+      expect(requests.some((url) => url.endsWith('.tar.zst'))).toBe(false);
+      expect(installedVersion()).toBe(CURRENT_VERSION);
+    });
+
+    it('installs the mozilla-central build when it is newer than the autoland one', async function () {
+      tasks[CENTRAL_TASK].created = '2026-11-04T00:00:00.000Z';
+      const result = await selfUpdate();
+      expect(result.exitCode).toBe(0);
+      expect(result.stdout).toContain(`from Taskcluster task ${CENTRAL_TASK}.`);
+    });
+
+    it('falls back to mozilla-central while the autoland build is not finished', async function () {
+      tasks[LATEST_TASK].state = 'running';
+      const result = await selfUpdate();
+      expect(result.exitCode).toBe(0);
+      expect(result.stdout).toContain(`from Taskcluster task ${CENTRAL_TASK}.`);
+    });
+
+    it('falls back to mozilla-central when the autoland task graph is missing', async function () {
+      delete treeTasks.autoland;
+      const result = await selfUpdate();
+      expect(result.exitCode).toBe(0);
+      expect(result.stdout).toContain(`from Taskcluster task ${CENTRAL_TASK}.`);
+    });
+
+    it('installs the build from git pushes to main when it is the newest', async function () {
+      treeTasks['firefox.branch.main'] = GIT_MAIN_TASK;
+      const result = await selfUpdate();
+      expect(result.exitCode).toBe(0);
+      expect(result.stdout).toContain(
+        `from Taskcluster task ${GIT_MAIN_TASK}.`
+      );
+    });
+
+    it('fails when no task graph has a finished build', async function () {
+      tasks[LATEST_TASK].state = 'running';
+      tasks[CENTRAL_TASK].state = 'failed';
+      const result = await selfUpdate();
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain(
+        'Could not find a finished profiler-cli build'
+      );
+      expect(requests.some((url) => url.endsWith('.tar.zst'))).toBe(false);
       expect(installedVersion()).toBe(CURRENT_VERSION);
     });
 
