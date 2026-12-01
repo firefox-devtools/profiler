@@ -103,7 +103,7 @@
     "jszip": "^3.10.2",
     "long": "^5.3.2",
     "memoize-immutable": "^3.0.0",
-    "memoize-one": "^6.0.0",
+    "memoize-one": "^7.0.0",
     "mixedtuplemap": "^1.0.0",
     "namedtuplemap": "^1.0.0",
     "photon-colors": "^3.3.2",

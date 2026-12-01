@@ -18,7 +18,7 @@ const browserEnvConfig = {
   // Transform ESM modules to CommonJS for Jest
   // These packages ship as pure ESM and need to be transformed by Babel
   transformIgnorePatterns: [
-    '/node_modules/(?!(query-string|iongraph-web|split-on-first|filter-obj|fetch-mock|devtools-reps|json-slabs|commander|@codemirror/language-data)/)',
+    '/node_modules/(?!(query-string|iongraph-web|split-on-first|filter-obj|fetch-mock|devtools-reps|json-slabs|commander|memoize-one|@codemirror/language-data)/)',
   ],
 
   // Mock static assets (images, CSS, etc.)
