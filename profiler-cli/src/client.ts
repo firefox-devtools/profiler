@@ -32,6 +32,7 @@ import {
   loadSessionMetadata,
   probeDaemonSocket,
   readLogTail,
+  setCurrentSession,
   takeStartupError,
   validateSession,
   waitForSocketClose,
@@ -46,7 +47,7 @@ import {
 } from './diagnostics';
 import { BUILD_HASH } from './constants';
 
-type BuildMismatchShutdownResult = 'stopped' | 'already-dead' | 'still-running';
+type DaemonShutdownResult = 'stopped' | 'already-dead' | 'still-running';
 
 async function sendMessageToSocket(
   socketPath: string,
@@ -95,11 +96,11 @@ async function sendMessageToSocket(
   });
 }
 
-async function attemptShutdownOnBuildMismatch(
+async function attemptDaemonShutdown(
   sessionDir: string,
   sessionId: string,
   socketPath: string
-): Promise<BuildMismatchShutdownResult> {
+): Promise<DaemonShutdownResult> {
   try {
     const response = await sendMessageToSocket(
       socketPath,
@@ -109,7 +110,7 @@ async function attemptShutdownOnBuildMismatch(
 
     if (response.type !== 'success') {
       console.error(
-        `Failed to stop mismatched daemon for session ${sessionId}: unexpected response ${response.type}`
+        `Failed to stop the daemon for session ${sessionId}: unexpected response ${response.type}`
       );
       return (await isDaemonReachable(socketPath))
         ? 'still-running'
@@ -119,7 +120,7 @@ async function attemptShutdownOnBuildMismatch(
     const exited = await waitForSocketClose(socketPath);
     if (!exited) {
       console.error(
-        `Mismatched daemon for session ${sessionId} acknowledged shutdown but did not exit within timeout`
+        `The daemon for session ${sessionId} acknowledged shutdown but did not exit within timeout`
       );
       return 'still-running';
     }
@@ -133,7 +134,7 @@ async function attemptShutdownOnBuildMismatch(
     }
 
     console.error(
-      `Failed to stop mismatched daemon for session ${sessionId}: ${error}`
+      `Failed to stop the daemon for session ${sessionId}: ${error}`
     );
     return 'still-running';
   }
@@ -210,7 +211,7 @@ async function sendRawMessage(
   // Check build hash matches
   const metadata = loadSessionMetadata(sessionDir, resolvedSessionId);
   if (metadata && metadata.buildHash !== BUILD_HASH) {
-    const shutdownResult = await attemptShutdownOnBuildMismatch(
+    const shutdownResult = await attemptDaemonShutdown(
       sessionDir,
       resolvedSessionId,
       metadata.socketPath
@@ -411,6 +412,33 @@ function describeDaemonExit(earlyExit: DaemonEarlyExit): string {
 }
 
 /**
+ * Stop a daemon whose profile failed to load or timed out, so that its session
+ * id can be reused, and make the session that was current before it current
+ * again.
+ * Returns the message to report for the failed load.
+ */
+async function stopDaemonAfterFailedLoad(
+  sessionDir: string,
+  sessionId: string,
+  previousSessionId: string | null,
+  loadError: string
+): Promise<string> {
+  const shutdownResult = await attemptDaemonShutdown(
+    sessionDir,
+    sessionId,
+    getSocketPath(sessionDir, sessionId)
+  );
+  if (shutdownResult === 'still-running') {
+    return `${loadError}\nThe daemon for session ${sessionId} could not be stopped. Run "profiler-cli stop --session ${sessionId}" before reusing this session id.`;
+  }
+
+  if (previousSessionId !== null && getCurrentSessionId(sessionDir) === null) {
+    setCurrentSession(sessionDir, previousSessionId);
+  }
+  return loadError;
+}
+
+/**
  * Start a new daemon for the given profile.
  * Uses a two-phase approach:
  * 1. Wait for daemon to be validated (short 500ms timeout)
@@ -508,6 +536,10 @@ export async function startNewDaemon(
       }
     }
   }
+
+  // The daemon makes itself current as soon as it listens, so remember what
+  // to go back to if the profile fails to load.
+  const previousSessionId = getCurrentSessionId(sessionDir);
 
   // Get the path to the current script (profiler-cli.js)
   const scriptPath = process.argv[1];
@@ -669,51 +701,59 @@ export async function startNewDaemon(
       );
     }
 
+    let response: ServerResponse;
     try {
-      const response = await sendStatusMessage(sessionDir, targetSessionId);
-
-      switch (response.type) {
-        case 'ready':
-          // Profile loaded successfully
-          return targetSessionId;
-
-        case 'loading':
-          // Still loading, keep waiting
-          continue;
-
-        case 'symbolicating':
-          if (!printedSymbolicating) {
-            console.log('Symbolicating...');
-            printedSymbolicating = true;
-          }
-          continue;
-
-        case 'error':
-          // Profile load failed, fail immediately
-          throw new Error(response.error);
-
-        default:
-          // Unexpected response type
-          throw new Error(
-            `Unexpected response type: ${(response as any).type}`
-          );
-      }
-    } catch (error) {
+      response = await sendStatusMessage(sessionDir, targetSessionId);
+    } catch {
       // Socket connection errors - daemon might still be setting up
-      // Keep retrying unless it's an explicit error response
-      if (
-        error instanceof Error &&
-        error.message.startsWith('Profile load failed')
-      ) {
-        throw error;
-      }
       continue;
+    }
+
+    switch (response.type) {
+      case 'ready':
+        // Profile loaded successfully
+        return targetSessionId;
+
+      case 'loading':
+        // Still loading, keep waiting
+        continue;
+
+      case 'symbolicating':
+        if (!printedSymbolicating) {
+          console.log('Symbolicating...');
+          printedSymbolicating = true;
+        }
+        continue;
+
+      case 'error':
+        throw new Error(
+          await stopDaemonAfterFailedLoad(
+            sessionDir,
+            targetSessionId,
+            previousSessionId,
+            response.error
+          )
+        );
+
+      default:
+        throw new Error(
+          await stopDaemonAfterFailedLoad(
+            sessionDir,
+            targetSessionId,
+            previousSessionId,
+            `Unexpected response type: ${response.type}`
+          )
+        );
     }
   }
 
-  // If we got here, profile load timed out
   throw new Error(
-    `Profile load timeout after ${loadTimeoutMs}ms (set PROFILER_CLI_LOAD_TIMEOUT_MS to override)`
+    await stopDaemonAfterFailedLoad(
+      sessionDir,
+      targetSessionId,
+      previousSessionId,
+      `Profile load timeout after ${loadTimeoutMs}ms (set PROFILER_CLI_LOAD_TIMEOUT_MS to override)`
+    )
   );
 }
 

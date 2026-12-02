@@ -254,6 +254,38 @@ describe('profiler-cli multiple concurrent sessions', () => {
     expect(result.stdout).toContain('This profile contains');
   });
 
+  it('a failed load frees its session id and keeps the previous session current', async () => {
+    await cli(ctx, [
+      'load',
+      'src/test/fixtures/upgrades/processed-1.json',
+      '--session',
+      'session-a',
+    ]);
+
+    const badProfile = join(ctx.sessionDir, 'not-a-profile.json');
+    await writeFile(badProfile, 'not a profile', 'utf-8');
+    const failedLoad = await cliFail(ctx, [
+      'load',
+      badProfile,
+      '--session',
+      'session-b',
+    ]);
+    expect(failedLoad.stderr).toContain('Profile load failed');
+
+    const sessions = await cli(ctx, ['session', 'list']);
+    expect(sessions.stdout).toContain('Found 1 running sessions');
+    expect(sessions.stdout).toMatch(/\* session-a/);
+    expect(sessions.stdout).not.toContain('session-b');
+
+    const retry = await cli(ctx, [
+      'load',
+      'src/test/fixtures/upgrades/processed-2.json',
+      '--session',
+      'session-b',
+    ]);
+    expect(retry.exitCode).toBe(0);
+  });
+
   it('session list cleans up stale session metadata files', async () => {
     const staleSessionId = 'stale-session';
     const metadataPath = join(ctx.sessionDir, `${staleSessionId}.json`);

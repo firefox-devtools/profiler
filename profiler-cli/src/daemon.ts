@@ -301,8 +301,8 @@ export class Daemon {
     } catch (error) {
       console.error(`Failed to load profile: ${error}`);
       this.profileLoadError = formatProfileLoadError(error);
-      // The daemon stays up to report the error, but samply has nothing left
-      // to serve.
+      // The daemon stays up until the loading client has read the error and
+      // stops it, but samply has nothing left to serve.
       this.stopSamply();
     }
   }
