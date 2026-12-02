@@ -40,6 +40,17 @@ export type InstallKind =
 
 const TASKCLUSTER_ROOT_URL = 'https://firefox-ci-tc.services.mozilla.com';
 const TOOLCHAIN_INDEX = 'gecko.cache.level-3.toolchains.v3.profiler-cli';
+const TOOLCHAIN_LABEL = 'toolchain-profiler-cli';
+// The toolchain index's "latest" entry is shared with beta, release and ESR,
+// which pin older profiler revisions, so we look up the build in the latest
+// task graphs of the trees that pick up new revisions first. Decision tasks
+// of git pushes are indexed by branch instead, so the last entry covers these
+// trees once they are pushed to through git.
+const DECISION_INDEXES = [
+  'gecko.v2.autoland.latest.taskgraph.decision',
+  'gecko.v2.mozilla-central.latest.taskgraph.decision',
+  'gecko.v2.firefox.branch.main.latest.taskgraph.decision',
+];
 const TOOLCHAIN_ARTIFACT = 'public/build/profiler-cli.tar.zst';
 // Written by self-update inside the tool directory, so that it disappears
 // whenever "./mach bootstrap" reinstalls the toolchain.
@@ -164,10 +175,10 @@ async function updateMachInstall(force: boolean): Promise<boolean> {
   const stateDir = getMozbuildStatePath();
   const toolDir = path.join(stateDir, 'profiler-cli');
 
-  const latestTaskId = await findIndexedTaskId(`${TOOLCHAIN_INDEX}.latest`);
+  const latestTaskId = await findLatestBuildTaskId();
   if (latestTaskId === null) {
     throw new Error(
-      `Could not find a profiler-cli build in the Taskcluster index at ${TOOLCHAIN_INDEX}.latest.`
+      'Could not find a finished profiler-cli build on autoland or mozilla-central in Firefox CI.'
     );
   }
   const currentTaskId = await findCurrentTaskId(stateDir, toolDir);
@@ -181,7 +192,7 @@ async function updateMachInstall(force: boolean): Promise<boolean> {
   console.log(
     `Downloading the latest profiler-cli build from Firefox CI (task ${latestTaskId})...`
   );
-  const artifactUrl = `${getTaskclusterRootUrl()}/api/queue/v1/task/${latestTaskId}/artifacts/${TOOLCHAIN_ARTIFACT}`;
+  const artifactUrl = `${getTaskUrl(latestTaskId)}/artifacts/${TOOLCHAIN_ARTIFACT}`;
   const archive = await fetchBytes(artifactUrl);
 
   const newDir = `${toolDir}.new`;
@@ -228,8 +239,7 @@ async function fetchOrExplain(url: string): Promise<Response> {
   }
 }
 
-async function findIndexedTaskId(indexPath: string): Promise<string | null> {
-  const url = `${getTaskclusterRootUrl()}/api/index/v1/task/${indexPath}`;
+async function fetchJsonOrNull<T>(url: string): Promise<T | null> {
   const response = await fetchOrExplain(url);
   if (response.status === 404) {
     return null;
@@ -237,8 +247,78 @@ async function findIndexedTaskId(indexPath: string): Promise<string | null> {
   if (!response.ok) {
     throw new Error(`${url} returned HTTP ${response.status}.`);
   }
-  const { taskId } = (await response.json()) as { taskId: string };
-  return taskId;
+  return (await response.json()) as T;
+}
+
+async function fetchJson<T>(url: string): Promise<T> {
+  const result = await fetchJsonOrNull<T>(url);
+  if (result === null) {
+    throw new Error(`${url} returned HTTP 404.`);
+  }
+  return result;
+}
+
+async function findIndexedTaskId(indexPath: string): Promise<string | null> {
+  const result = await fetchJsonOrNull<{ taskId: string }>(
+    `${getTaskclusterRootUrl()}/api/index/v1/task/${indexPath}`
+  );
+  return result === null ? null : result.taskId;
+}
+
+function getTaskUrl(taskId: string): string {
+  return `${getTaskclusterRootUrl()}/api/queue/v1/task/${taskId}`;
+}
+
+/**
+ * The toolchain task in the task graph of the decision task indexed at
+ * `decisionIndex`, or null if that index or the toolchain task is missing.
+ */
+async function findGraphBuildTaskId(
+  decisionIndex: string
+): Promise<string | null> {
+  const decisionTaskId = await findIndexedTaskId(decisionIndex);
+  if (decisionTaskId === null) {
+    return null;
+  }
+  const labelToTaskId = await fetchJson<Record<string, string>>(
+    `${getTaskUrl(decisionTaskId)}/artifacts/public/label-to-taskid.json`
+  );
+  return labelToTaskId[TOOLCHAIN_LABEL] ?? null;
+}
+
+/**
+ * The most recently created finished build among the task graphs. A toolchain
+ * task is only created again when its inputs change, so the newest one has the
+ * newest profiler revision, and graphs that stopped being updated cannot hold
+ * back the update.
+ */
+async function findLatestBuildTaskId(): Promise<string | null> {
+  const taskIds = new Set(
+    (await Promise.all(DECISION_INDEXES.map(findGraphBuildTaskId))).filter(
+      (taskId) => taskId !== null
+    )
+  );
+  const builds = await Promise.all(
+    [...taskIds].map(async (taskId) => {
+      const taskUrl = getTaskUrl(taskId);
+      const [task, { status }] = await Promise.all([
+        fetchJson<{ created: string }>(taskUrl),
+        fetchJson<{ status: { state: string } }>(`${taskUrl}/status`),
+      ]);
+      return {
+        taskId,
+        created: Date.parse(task.created),
+        completed: status.state === 'completed',
+      };
+    })
+  );
+  const finished = builds.filter((build) => build.completed);
+  if (finished.length === 0) {
+    return null;
+  }
+  return finished.reduce((latest, build) =>
+    build.created > latest.created ? build : latest
+  ).taskId;
 }
 
 async function fetchBytes(url: string): Promise<Uint8Array> {
