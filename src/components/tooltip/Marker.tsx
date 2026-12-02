@@ -132,15 +132,13 @@ class MarkerTooltipContents extends React.PureComponent<Props> {
   _maybeRenderPageUrl = (): TooltipDetailComponent => {
     const { pages, innerWindowIDToPageMap, marker } = this.props;
 
-    if (
-      !(
-        pages &&
-        innerWindowIDToPageMap &&
-        marker.data &&
-        'innerWindowID' in marker.data &&
-        marker.data.innerWindowID
-      )
-    ) {
+    if (!(
+      pages &&
+      innerWindowIDToPageMap &&
+      marker.data &&
+      'innerWindowID' in marker.data &&
+      marker.data.innerWindowID
+    )) {
       return null;
     }
 
