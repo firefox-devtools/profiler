@@ -42,6 +42,7 @@ profiler-cli profile info --json
     }],
     remainingProcesses?: { count, combinedCpuMs, maxCpuMs },
     networkActivity: ProfileNetworkSummary | null,
+    screenshots: [ScreenshotWindowSummary],
     context: SessionContext
   }
 
@@ -117,6 +118,10 @@ ScreenshotWindow:
   { name, threadHandle, threadName }
   name is the marker name that the window's screenshot markers share.
 
+ScreenshotWindowSummary:
+  { ...ScreenshotWindow, frameCount, start, end, size?: { width, height } }
+  Covers the frames in the current view (or --range / --at).
+
 profiler-cli screenshot list --json
   {
     type: "screenshot-list",
@@ -124,7 +129,7 @@ profiler-cli screenshot list --json
     range?: { start, end },
     at?,
     windows: [{
-      window: { ...ScreenshotWindow, frameCount, start, end, size?: { width, height } },
+      window: ScreenshotWindowSummary,
       frames: [{ markerHandle, start, duration: number | null, size?: { width, height } }]
     }],
     context: SessionContext
@@ -331,7 +336,8 @@ profiler-cli marker info <handle> --json
                           // as in FlatMarkerItem above: unique-string,
                           // flow-id, terminating-flow-id and causal-*-id fields report
                           // "value" as the resolved string, not the index
-    stack?: { frames: [{ name, nameWithLibrary }], truncated }
+    stack?: { frames: [{ name, nameWithLibrary }], truncated },
+    isScreenshot: boolean   // "screenshot save" can write it as an image
   }
 
 profiler-cli strategy --json

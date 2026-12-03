@@ -196,6 +196,23 @@ describe('ProfileQuerier screenshots', function () {
     ]);
   });
 
+  it('summarizes the windows with frames in the view in profile info', async function () {
+    const { querier } = setup();
+    await querier.pushViewRange('50ms,60ms');
+    const { screenshots } = await querier.profileInfo();
+    expect(
+      screenshots.map(({ name, frameCount, start, end }) => ({
+        name,
+        frameCount,
+        start,
+        end,
+      }))
+    ).toEqual([
+      { name: 'FilmStrip left', frameCount: 1, start: 30, end: 100 },
+      { name: 'FilmStrip right', frameCount: 1, start: 40, end: 100 },
+    ]);
+  });
+
   describe('save', function () {
     let tempDir: string;
     beforeEach(() => {
