@@ -79,9 +79,19 @@ import * as path from 'path';
 import { getLibNameForFunc, getLibsForFunc } from './function-list';
 import {
   MarkerMap,
+  expandMarkerHandleSpecs,
   expandMarkerHandleSpecsDetailed,
   type MarkerId,
 } from './marker-map';
+import {
+  collectScreenshotWindows,
+  getScreenshotFramesForHandles,
+  getScreenshotTracks,
+  NO_SCREENSHOTS_IN_PROFILE_MESSAGE,
+  saveScreenshotFrames,
+  selectScreenshotFrames,
+  type ScreenshotSelection,
+} from './screenshots';
 import { loadProfileFromFileOrUrl, type LoadOptions } from './loader';
 import { collectProfileInfo } from './formatters/profile-info';
 import { collectProfileMeta } from './formatters/profile-meta';
@@ -162,6 +172,10 @@ import type {
   FilterStackResult,
   FilterEntry,
   ProfileSaveResult,
+  ScreenshotListResult,
+  ScreenshotQueryOptions,
+  ScreenshotSaveOptions,
+  ScreenshotSaveResult,
 } from './types';
 import type { CallTreeCollectionOptions } from './formatters/call-tree';
 
@@ -1735,6 +1749,115 @@ export class ProfileQuerier {
         sampleFilters && sampleFilters.length > 0 ? sampleFilters : undefined,
       context: this._getContext(strategy, threadIndexes),
     };
+  }
+
+  _resolveScreenshotSelection(
+    options: ScreenshotQueryOptions
+  ): ScreenshotSelection {
+    if (options.range !== undefined && options.at !== undefined) {
+      throw new Error('--range and --at cannot be used together.');
+    }
+    return {
+      range:
+        options.range === undefined
+          ? undefined
+          : this._resolveRangeSpec(options.range),
+      at:
+        options.at === undefined
+          ? undefined
+          : this._resolveTimeValue(options.at),
+      search: options.search,
+    };
+  }
+
+  /**
+   * List the screenshot frames of the current view, grouped by window.
+   */
+  async screenshotList(
+    options: ScreenshotQueryOptions,
+    limit?: number
+  ): Promise<WithContext<ScreenshotListResult>> {
+    const selection = this._resolveScreenshotSelection(options);
+    const tracks = getScreenshotTracks(this._store, this._threadMap);
+    const zeroAt = getProfileRootRange(this._store.getState()).start;
+    return {
+      type: 'screenshot-list',
+      profileHasScreenshots: tracks.length > 0,
+      range:
+        selection.range === undefined
+          ? undefined
+          : {
+              start: selection.range.start - zeroAt,
+              end: selection.range.end - zeroAt,
+            },
+      at: selection.at === undefined ? undefined : selection.at - zeroAt,
+      windows: collectScreenshotWindows(
+        this._store,
+        this._markerMap,
+        selectScreenshotFrames(this._store, tracks, selection),
+        limit
+      ),
+      context: this._getContext(),
+    };
+  }
+
+  /**
+   * Write screenshot frames as image files into a directory: the given marker
+   * handles, or the frames of the current view that the options select.
+   */
+  async screenshotSave(
+    markerHandleSpecs: string[],
+    options: ScreenshotSaveOptions,
+    absDirPath: string
+  ): Promise<WithContext<ScreenshotSaveResult>> {
+    let tracks;
+    if (markerHandleSpecs.length > 0) {
+      if (
+        options.range !== undefined ||
+        options.at !== undefined ||
+        options.search !== undefined ||
+        options.all
+      ) {
+        throw new Error(
+          '--range, --at, --search and --all select screenshots, they cannot be combined with marker handles.'
+        );
+      }
+      tracks = getScreenshotFramesForHandles(
+        this._store,
+        this._threadMap,
+        this._markerMap,
+        expandMarkerHandleSpecs(markerHandleSpecs)
+      );
+    } else {
+      const allTracks = getScreenshotTracks(this._store, this._threadMap);
+      if (allTracks.length === 0) {
+        throw new Error(NO_SCREENSHOTS_IN_PROFILE_MESSAGE);
+      }
+      const hasRangeOrAt =
+        options.range !== undefined || options.at !== undefined;
+      if (options.all && hasRangeOrAt) {
+        throw new Error(
+          '--all saves every frame of the current view, it cannot be combined with --range or --at.'
+        );
+      }
+      if (!options.all && !hasRangeOrAt) {
+        throw new Error(
+          "Choose the screenshots to save: marker handles from 'profiler-cli screenshot list', --range, --at, or --all for every frame of the current view."
+        );
+      }
+      tracks = selectScreenshotFrames(
+        this._store,
+        allTracks,
+        this._resolveScreenshotSelection(options)
+      );
+    }
+    const result = saveScreenshotFrames(
+      this._store,
+      this._markerMap,
+      tracks,
+      absDirPath
+    );
+    return { ...result, context: this._getContext() };
   }
 
   /**

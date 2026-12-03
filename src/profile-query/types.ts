@@ -1278,3 +1278,88 @@ export type ApplySourceMapResult =
         | 'no-eligible-sources'
         | 'symbolication-failed';
     };
+
+// ===== Screenshot Commands =====
+
+/**
+ * One screenshot track: the frames of one window. Screenshot markers of a
+ * window share a marker name on their thread, so the name identifies it.
+ */
+export type ScreenshotWindow = {
+  name: string;
+  threadHandle: string;
+  threadName: string;
+};
+
+export type ScreenshotSize = { width: number; height: number };
+
+/**
+ * A screenshot track and its frames in the queried range. `start` and `end`
+ * cover those frames, in milliseconds since the profile start.
+ */
+export type ScreenshotWindowSummary = ScreenshotWindow & {
+  frameCount: number;
+  start: number;
+  end: number;
+  // From the frame's screenshot size field, so the original window size
+  // rather than the size of the stored, scaled down image.
+  size?: ScreenshotSize;
+};
+
+export type ScreenshotFrame = {
+  markerHandle: string;
+  start: number; // Milliseconds since the profile start
+  duration: number | null; // How long this frame stayed on screen
+  size?: ScreenshotSize;
+};
+
+export type ScreenshotListResult = {
+  type: 'screenshot-list';
+  // Whether the profile has any screenshot track, to tell "no screenshots in
+  // this range" apart from "no screenshots at all".
+  profileHasScreenshots: boolean;
+  // The --range the frames were narrowed to, in milliseconds since the
+  // profile start.
+  range?: { start: number; end: number };
+  // The --at time, in milliseconds since the profile start.
+  at?: number;
+  // `frames` is cut at the --limit, `window.frameCount` is not.
+  windows: Array<{
+    window: ScreenshotWindowSummary;
+    frames: ScreenshotFrame[];
+  }>;
+};
+
+export type SavedScreenshot = {
+  path: string;
+  markerHandle: string;
+  start: number; // Milliseconds since the profile start
+  mimeType: string;
+  bytes: number;
+  size?: ScreenshotSize;
+};
+
+export type ScreenshotSaveResult = {
+  type: 'screenshot-save';
+  windows: Array<{ window: ScreenshotWindow; files: SavedScreenshot[] }>;
+};
+
+/**
+ * Which screenshots a `screenshot` command covers. `range` and `at` take the
+ * same syntax as "zoom push" and apply inside the current zoom, `search`
+ * keeps the windows whose marker name contains it.
+ */
+export type ScreenshotQueryOptions = {
+  range?: string;
+  at?: string;
+  search?: string;
+};
+
+/**
+ * Which screenshots `screenshot save` writes when it isn't given marker
+ * handles. One of `range`, `at` or `all` is required, so that every frame of
+ * the view is only written when `all` asks for it.
+ */
+export type ScreenshotSaveOptions = ScreenshotQueryOptions & {
+  all?: boolean;
+};

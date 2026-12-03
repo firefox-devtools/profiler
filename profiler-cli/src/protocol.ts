@@ -82,6 +82,15 @@ export type {
   SourceMapLocation,
   SourceMapSourcesResult,
   ApplySourceMapResult,
+  ScreenshotWindow,
+  ScreenshotWindowSummary,
+  ScreenshotSize,
+  ScreenshotFrame,
+  ScreenshotListResult,
+  SavedScreenshot,
+  ScreenshotSaveResult,
+  ScreenshotQueryOptions,
+  ScreenshotSaveOptions,
 } from '../../src/profile-query/types';
 export type { CallTreeCollectionOptions } from '../../src/profile-query/formatters/call-tree';
 
@@ -125,6 +134,10 @@ import type {
   CounterInfoResult,
   SourceMapSourcesResult,
   ApplySourceMapResult,
+  ScreenshotListResult,
+  ScreenshotSaveResult,
+  ScreenshotQueryOptions,
+  ScreenshotSaveOptions,
 } from '../../src/profile-query/types';
 import type { CallTreeCollectionOptions } from '../../src/profile-query/formatters/call-tree';
 
@@ -220,6 +233,21 @@ export type ClientCommand =
       subcommand: 'list' | 'info';
       counter?: string;
     }
+  | {
+      command: 'screenshot';
+      subcommand: 'list';
+      options: ScreenshotQueryOptions;
+      limit?: number;
+    }
+  | {
+      command: 'screenshot';
+      subcommand: 'save';
+      /** Handle specs, e.g. ["m-42", "m-50..m-53"]. Empty selects by `options`. */
+      markers: string[];
+      options: ScreenshotSaveOptions;
+      /** Absolute destination directory (resolved client-side). */
+      dir: string;
+    }
   | { command: 'sample'; subcommand: 'info' | 'select'; sample?: string }
   | {
       command: 'function';
@@ -311,6 +339,8 @@ export type CommandResult =
   | WithContext<StrategySelectResult>
   | WithContext<CounterListResult>
   | WithContext<CounterInfoResult>
+  | WithContext<ScreenshotListResult>
+  | WithContext<ScreenshotSaveResult>
   | WithContext<SourceMapSourcesResult>
   | WithContext<ApplySourceMapResult>;
 

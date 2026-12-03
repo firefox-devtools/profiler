@@ -113,6 +113,35 @@ profiler-cli counter info --json
     context: SessionContext
   }
 
+ScreenshotWindow:
+  { name, threadHandle, threadName }
+  name is the marker name that the window's screenshot markers share.
+
+profiler-cli screenshot list --json
+  {
+    type: "screenshot-list",
+    profileHasScreenshots: boolean,
+    range?: { start, end },
+    at?,
+    windows: [{
+      window: { ...ScreenshotWindow, frameCount, start, end, size?: { width, height } },
+      frames: [{ markerHandle, start, duration: number | null, size?: { width, height } }]
+    }],
+    context: SessionContext
+  }
+  Times are milliseconds since the profile start. frames stops at --limit,
+  frameCount does not.
+
+profiler-cli screenshot save -o <dir> --json
+  {
+    type: "screenshot-save",
+    windows: [{
+      window: ScreenshotWindow,
+      files: [{ path, markerHandle, start, mimeType, bytes, size?: { width, height } }]
+    }],
+    context: SessionContext
+  }
+
 profiler-cli thread list --json
   {
     type: "thread-list",
