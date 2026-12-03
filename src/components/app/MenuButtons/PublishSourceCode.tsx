@@ -11,6 +11,7 @@ import {
   fetchSourceFilesToShare,
   cancelSourceCodeFetch,
   turnOnSourceCodeSharing,
+  includeExcludedSourceCode,
   encodeSanitizedProfile,
 } from 'firefox-profiler/actions/publish';
 import {
@@ -34,6 +35,7 @@ import explicitConnect, {
 import type {
   IndexIntoSourceTable,
   SharingMode,
+  SourceCodeExclusion,
   SourceCodeFetchState,
   SourceCodeSharingStats,
   SourceCodeSharingSummary,
@@ -50,6 +52,22 @@ const PRESET_L10N_IDS: Record<SourceSharingPreset, string> = {
     'MenuButtons--publish--source-code-preset-selected-threads',
   'all-files': 'MenuButtons--publish--source-code-preset-all-files',
   custom: 'MenuButtons--publish--source-code-preset-custom',
+};
+
+const EXCLUSIONS: readonly SourceCodeExclusion[] = ['URLS', 'EXTENSION'];
+
+const EXCLUSION_L10N_IDS: Record<
+  SourceCodeExclusion,
+  { message: string; button: string }
+> = {
+  URLS: {
+    message: 'MenuButtons--publish--source-code-excluded-by-urls',
+    button: 'MenuButtons--publish--source-code-include-urls',
+  },
+  EXTENSION: {
+    message: 'MenuButtons--publish--source-code-excluded-by-extension',
+    button: 'MenuButtons--publish--source-code-include-extension',
+  },
 };
 
 type SourceCodeLeftOutInfoProps = {
@@ -78,6 +96,43 @@ function SourceCodeLeftOutInfo({
   );
 }
 
+type SourceCodeExclusionNoticeProps = {
+  readonly exclusion: SourceCodeExclusion;
+  readonly fileCount: number;
+  readonly disabled: boolean;
+  readonly onInclude: (exclusion: SourceCodeExclusion) => void;
+};
+
+/**
+ * Says how many files a sharing option leaves out, with a button that checks
+ * that option.
+ */
+class SourceCodeExclusionNotice extends React.PureComponent<SourceCodeExclusionNoticeProps> {
+  _onClick = () => {
+    this.props.onInclude(this.props.exclusion);
+  };
+
+  override render() {
+    const { exclusion, fileCount, disabled } = this.props;
+    const l10nIds = EXCLUSION_L10N_IDS[exclusion];
+    return (
+      <div className="publishPanelSourceCodeStatus">
+        <Localized id={l10nIds.message} vars={{ fileCount }}>
+          <span className="publishPanelSourceCodeSummary" />
+        </Localized>
+        <Localized id={l10nIds.button}>
+          <button
+            type="button"
+            className="photon-button photon-button-micro"
+            disabled={disabled}
+            onClick={this._onClick}
+          />
+        </Localized>
+      </div>
+    );
+  }
+}
+
 type OwnProps = {
   readonly mode: SharingMode;
 };
@@ -102,6 +157,7 @@ type DispatchProps = {
   readonly fetchSourceFilesToShare: typeof fetchSourceFilesToShare;
   readonly cancelSourceCodeFetch: typeof cancelSourceCodeFetch;
   readonly turnOnSourceCodeSharing: typeof turnOnSourceCodeSharing;
+  readonly includeExcludedSourceCode: typeof includeExcludedSourceCode;
   readonly encodeSanitizedProfile: typeof encodeSanitizedProfile;
 };
 
@@ -156,7 +212,10 @@ class PublishSourceCodeSectionImpl extends React.PureComponent<Props, State> {
   _onToggleSourceCode = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { mode, updateSourceFilesToShare } = this.props;
     if (e.target.checked) {
-      this.props.turnOnSourceCodeSharing(mode);
+      // When nothing gets picked, the section says why.
+      if (!this.props.turnOnSourceCodeSharing(mode)) {
+        this.setState({ isExpanded: true });
+      }
       return;
     }
     updateSourceFilesToShare(mode, new Set());
@@ -186,6 +245,10 @@ class PublishSourceCodeSectionImpl extends React.PureComponent<Props, State> {
     }
     updateSourceFilesToShare(mode, newSelection);
     this.props.encodeSanitizedProfile(mode);
+  };
+
+  _onIncludeExcludedSourceCode = (exclusion: SourceCodeExclusion) => {
+    this.props.includeExcludedSourceCode(this.props.mode, exclusion);
   };
 
   _onCancelSourceFetch = () => {
@@ -312,6 +375,27 @@ class PublishSourceCodeSectionImpl extends React.PureComponent<Props, State> {
     );
   }
 
+  // Above the tree, a line for each sharing option that leaves out files that
+  // could be picked otherwise, with a button to check it.
+  _renderExclusions() {
+    const { excludedFileCounts } = this.props.sourceCodeSharingStats;
+    return EXCLUSIONS.map((exclusion) => {
+      const fileCount = excludedFileCounts[exclusion];
+      if (fileCount === 0) {
+        return null;
+      }
+      return (
+        <SourceCodeExclusionNotice
+          key={exclusion}
+          exclusion={exclusion}
+          fileCount={fileCount}
+          disabled={this._isUploading()}
+          onInclude={this._onIncludeExcludedSourceCode}
+        />
+      );
+    });
+  }
+
   _renderPresets() {
     const { mode, activeSourceSharingPreset, sourceFilesForPresets } =
       this.props;
@@ -359,8 +443,13 @@ class PublishSourceCodeSectionImpl extends React.PureComponent<Props, State> {
       this.props;
     const { isExpanded } = this.state;
     const isSourceCodeSharingOn = sourceFilesToShare.size > 0;
-    // Nothing can be shared when no file is downloaded or fetchable.
-    const hasNothingToPick = sourceCodeSharingStats.shareableFileCount === 0;
+    // Nothing can be shared when no file is downloaded or fetchable. Files
+    // that the sharing options leave out count, since checking the box then
+    // shows how to get them in.
+    const { shareableFileCount, excludedFileCounts } = sourceCodeSharingStats;
+    const hasNothingToPick =
+      shareableFileCount === 0 &&
+      EXCLUSIONS.every((exclusion) => excludedFileCounts[exclusion] === 0);
 
     return (
       <>
@@ -416,6 +505,7 @@ class PublishSourceCodeSectionImpl extends React.PureComponent<Props, State> {
                 </div>
               ) : null}
               {this._renderPresets()}
+              {this._renderExclusions()}
               <div className="publishPanelSourceFileTreeContainer">
                 <SourceFileTree
                   nodes={sourceFileTree}
@@ -454,6 +544,7 @@ export const PublishSourceCodeSection = explicitConnect<
     fetchSourceFilesToShare,
     cancelSourceCodeFetch,
     turnOnSourceCodeSharing,
+    includeExcludedSourceCode,
     encodeSanitizedProfile,
   },
   component: PublishSourceCodeSectionImpl,

@@ -29,6 +29,7 @@ import {
   buildSourceFileTree,
   computeFetchableSources,
   computeShareableSources,
+  computeExcludedSources,
   computeSourceCodeSharingCandidates,
   computeSourceCodeSharingFiles,
   filterSourceCodeSharingCandidates,
@@ -174,8 +175,8 @@ const getFailedSources: Selector<ReadonlySet<IndexIntoSourceTable>> =
   });
 
 // The files listed in the panel: the ones that make it into the sanitized
-// profile, without the ones whose contents would give away what the sharing
-// options remove.
+// profile. The ones whose contents would give away what the sharing options
+// remove are listed as excluded.
 export const getSourceCodeSharingFiles: DangerousSelectorWithArguments<
   SourceCodeSharingFile[],
   SharingMode
@@ -199,9 +200,9 @@ export const getSourceCodeSharingFiles: DangerousSelectorWithArguments<
       computeSourceCodeSharingFiles(
         filterSourceCodeSharingCandidates(
           candidates,
-          sharingOptions,
           translationMaps?.oldSourceToNewSourcePlusOne ?? null
         ),
+        sharingOptions,
         contents,
         fetchableSources,
         failedSources
@@ -210,7 +211,7 @@ export const getSourceCodeSharingFiles: DangerousSelectorWithArguments<
 );
 
 // The files the user can pick: downloaded, or fetchable when sharing.
-const getShareableSources: DangerousSelectorWithArguments<
+export const getShareableSources: DangerousSelectorWithArguments<
   ReadonlySet<IndexIntoSourceTable>,
   SharingMode
 > = _perSharingMode((mode) =>
@@ -235,19 +236,27 @@ export const getHasSourceCodeToShare: DangerousSelectorWithArguments<
   SharingMode
 > = (state, mode) => getSourceCodeSharingFiles(state, mode).length > 0;
 
+// Walking the stacks is costly, so it doesn't depend on the sharing options or
+// on which files are loaded.
+const getSourcesOnSelectedThreads: Selector<ReadonlySet<IndexIntoSourceTable>> =
+  createSelector(
+    getProfile,
+    // A navigation can replace the UrlState and drop the thread selection.
+    getSelectedThreadIndexesOrNull,
+    (profile, threadIndexes) =>
+      threadIndexes === null
+        ? new Set<IndexIntoSourceTable>()
+        : computeSourcesForThreads(profile, threadIndexes)
+  );
+
 export const getSourceFilesForSelectedThreads: DangerousSelectorWithArguments<
   ReadonlySet<IndexIntoSourceTable>,
   SharingMode
 > = _perSharingMode((mode) =>
   createSelector(
-    getProfile,
-    // A navigation can replace the UrlState and drop the thread selection.
-    getSelectedThreadIndexesOrNull,
+    getSourcesOnSelectedThreads,
     (state: State) => getShareableSources(state, mode),
-    (profile, threadIndexes, shareableSources) =>
-      threadIndexes === null
-        ? new Set<IndexIntoSourceTable>()
-        : computeSourcesForThreads(profile, threadIndexes, shareableSources)
+    _intersect
   )
 );
 
@@ -271,6 +280,30 @@ const getSourceFilesForWebCode: DangerousSelectorWithArguments<
     (state: State) => getSourceFilesForSelectedThreads(state, mode),
     getWebCodeSources,
     _intersect
+  )
+);
+
+// Whether the sharing options leave out web code that ran on the selected
+// threads, and that could be picked otherwise.
+export const getHasExcludedWebCodeOnSelectedThreads: DangerousSelectorWithArguments<
+  boolean,
+  SharingMode
+> = _perSharingMode((mode) =>
+  createSelector(
+    getSourcesOnSelectedThreads,
+    (state: State) => getSourceCodeSharingFiles(state, mode),
+    getWebCodeSources,
+    (sourcesOnThreads, files, webCodeSources) => {
+      for (const sourceIndex of computeExcludedSources(files)) {
+        if (
+          webCodeSources.has(sourceIndex) &&
+          sourcesOnThreads.has(sourceIndex)
+        ) {
+          return true;
+        }
+      }
+      return false;
+    }
   )
 );
 

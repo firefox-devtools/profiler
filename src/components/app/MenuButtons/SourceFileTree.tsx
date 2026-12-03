@@ -111,6 +111,24 @@ function _renderSize(node: SourceFileTreeNode) {
         throw assertExhaustiveCheck(node.fetchSource);
     }
   }
+  switch (node.excludedBy) {
+    case 'URLS':
+      return (
+        <Localized id="MenuButtons--publish--source-code-needs-urls">
+          Needs resource URLs
+        </Localized>
+      );
+    case 'EXTENSION':
+      return (
+        <Localized id="MenuButtons--publish--source-code-needs-extension">
+          Needs extension information
+        </Localized>
+      );
+    case null:
+      break;
+    default:
+      throw assertExhaustiveCheck(node.excludedBy);
+  }
   if (node.availability === 'FAILED') {
     return (
       <Localized id="MenuButtons--publish--source-code-file-load-failed">

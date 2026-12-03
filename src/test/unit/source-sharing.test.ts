@@ -12,7 +12,6 @@ import {
   computeSourceContentsForSharing,
   computeSourcesForThreads,
   computeSourceTreeRootWeights,
-  filterSourceCodeSharingCandidates,
 } from 'firefox-profiler/profile-logic/source-sharing';
 import { storeWithProfile } from 'firefox-profiler/test/fixtures/stores';
 import {
@@ -207,14 +206,8 @@ describe('computeSourcesForThreads', function () {
     const sourceOf = (funcIndex: number) =>
       ensureExists(funcTable.source[funcIndex]);
     const [{ A, B }, { C }] = funcNamesDictPerThread;
-    const contents = new Map([
-      [sourceOf(A), 'a'],
-      [sourceOf(B), 'b'],
-      [sourceOf(C), 'c'],
-    ]);
     return {
       profile,
-      contents,
       sourceA: sourceOf(A),
       sourceB: sourceOf(B),
       sourceC: sourceOf(C),
@@ -222,38 +215,30 @@ describe('computeSourcesForThreads', function () {
   }
 
   it('finds the files a thread runs code from, callers included', function () {
-    const { profile, contents, sourceA, sourceB } = setupTwoThreads();
+    const { profile, sourceA, sourceB } = setupTwoThreads();
 
     // Thread 0's only sample has B as its leaf and A as its caller, so both
     // files count even though only B has self time.
-    expect(
-      computeSourcesForThreads(profile, new Set([0]), new Set(contents.keys()))
-    ).toEqual(new Set([sourceA, sourceB]));
+    expect(computeSourcesForThreads(profile, new Set([0]))).toEqual(
+      new Set([sourceA, sourceB])
+    );
   });
 
   it('keeps the threads apart', function () {
-    const { profile, contents, sourceC } = setupTwoThreads();
+    const { profile, sourceC } = setupTwoThreads();
 
-    expect(
-      computeSourcesForThreads(profile, new Set([1]), new Set(contents.keys()))
-    ).toEqual(new Set([sourceC]));
+    expect(computeSourcesForThreads(profile, new Set([1]))).toEqual(
+      new Set([sourceC])
+    );
   });
 
   it('finds the files on the allocation stacks of a thread', function () {
-    const { profile, contents, sourceC } = setupTwoThreads();
+    const { profile, sourceC } = setupTwoThreads();
     moveSamplesToAllocations(profile, 1, 'jsAllocations');
 
-    expect(
-      computeSourcesForThreads(profile, new Set([1]), new Set(contents.keys()))
-    ).toEqual(new Set([sourceC]));
-  });
-
-  it('leaves out files whose contents we cannot share', function () {
-    const { profile, sourceB } = setupTwoThreads();
-
-    expect(
-      computeSourcesForThreads(profile, new Set([0]), new Set([sourceB]))
-    ).toEqual(new Set([sourceB]));
+    expect(computeSourcesForThreads(profile, new Set([1]))).toEqual(
+      new Set([sourceC])
+    );
   });
 });
 
@@ -483,68 +468,100 @@ function setupWithWebAndExtensionFiles() {
   return computeSourceCodeSharingCandidates(profile);
 }
 
-describe('filterSourceCodeSharingCandidates', function () {
-  function sharingOptions(
-    includeUrls: boolean,
-    includeExtension: boolean
-  ): CheckedSharingOptions {
+function sharingOptions(
+  includeUrls: boolean,
+  includeExtension: boolean
+): CheckedSharingOptions {
+  return {
+    includeHiddenThreads: true,
+    includeAllTabs: true,
+    includeFullTimeRange: true,
+    includeScreenshots: true,
+    includeUrls,
+    includeExtension,
+    includePreferenceValues: true,
+    includePrivateBrowsingData: true,
+    includeArgumentValues: true,
+  };
+}
+
+const INCLUDE_EVERYTHING = sharingOptions(true, true);
+
+describe('excluding source files by the sharing options', function () {
+  function exclusionsByPath(options: CheckedSharingOptions) {
+    const candidates = setupWithWebAndExtensionFiles();
+    const contents = new Map(
+      candidates.map(({ sourceIndex }) => [sourceIndex, 'code'])
+    );
+    const files = computeSourceCodeSharingFiles(
+      candidates,
+      options,
+      contents,
+      new Map(),
+      new Set()
+    );
     return {
-      includeHiddenThreads: true,
-      includeAllTabs: true,
-      includeFullTimeRange: true,
-      includeScreenshots: true,
-      includeUrls,
-      includeExtension,
-      includePreferenceValues: true,
-      includePrivateBrowsingData: true,
-      includeArgumentValues: true,
+      files,
+      exclusions: files.map((file) => [file.path, file.excludedBy]),
     };
   }
 
   it('keeps every file when URLs and extensions are included', function () {
-    const candidates = setupWithWebAndExtensionFiles();
-    expect(
-      filePaths(
-        filterSourceCodeSharingCandidates(
-          candidates,
-          sharingOptions(true, true),
-          null
-        )
-      )
-    ).toEqual([
-      'https://example.com/bundle.js',
-      'moz-extension://8e5a1b2c/content.js',
-      LOCAL_FILE,
-      '/src/app.ts',
+    expect(exclusionsByPath(sharingOptions(true, true)).exclusions).toEqual([
+      ['https://example.com/bundle.js', null],
+      ['moz-extension://8e5a1b2c/content.js', null],
+      [LOCAL_FILE, null],
+      ['/src/app.ts', null],
     ]);
   });
 
   it('leaves out the files of web pages and extensions without URLs', function () {
-    const candidates = setupWithWebAndExtensionFiles();
+    const { files, exclusions } = exclusionsByPath(
+      sharingOptions(false, false)
+    );
     // The source-mapped file has no URL of its own, but its contents still come
     // from the page that served the bundle.
-    expect(
-      filePaths(
-        filterSourceCodeSharingCandidates(
-          candidates,
-          sharingOptions(false, true),
-          null
-        )
-      )
-    ).toEqual([LOCAL_FILE]);
+    expect(exclusions).toEqual([
+      ['https://example.com/bundle.js', 'URLS'],
+      ['moz-extension://8e5a1b2c/content.js', 'URLS'],
+      [LOCAL_FILE, null],
+      ['/src/app.ts', 'URLS'],
+    ]);
+    expect(computeShareableSources(files).size).toBe(1);
+    expect(computeSourceCodeSharingStats(files)).toEqual({
+      shareableFileCount: 1,
+      unavailableFileCount: 0,
+      excludedFileCounts: { URLS: 3, EXTENSION: 0 },
+    });
   });
 
   it('leaves out the files of extensions without extension information', function () {
+    const { files, exclusions } = exclusionsByPath(sharingOptions(true, false));
+    expect(exclusions).toEqual([
+      ['https://example.com/bundle.js', null],
+      ['moz-extension://8e5a1b2c/content.js', 'EXTENSION'],
+      [LOCAL_FILE, null],
+      ['/src/app.ts', null],
+    ]);
+    expect(computeSourceCodeSharingStats(files).excludedFileCounts).toEqual({
+      URLS: 0,
+      EXTENSION: 1,
+    });
+  });
+
+  it('only counts the excluded files that could be picked otherwise', function () {
     const candidates = setupWithWebAndExtensionFiles();
-    expect(
-      filePaths(
-        filterSourceCodeSharingCandidates(
-          candidates,
-          sharingOptions(true, false),
-          null
-        )
-      )
-    ).toEqual(['https://example.com/bundle.js', LOCAL_FILE, '/src/app.ts']);
+    const files = computeSourceCodeSharingFiles(
+      candidates,
+      sharingOptions(false, true),
+      new Map(),
+      new Map(),
+      new Set()
+    );
+    expect(computeSourceCodeSharingStats(files).excludedFileCounts).toEqual({
+      URLS: 0,
+      EXTENSION: 0,
+    });
   });
 });
 
@@ -661,6 +678,7 @@ describe('computeSourceCodeSharingFiles', function () {
 
     const files = computeSourceCodeSharingFiles(
       candidates,
+      INCLUDE_EVERYTHING,
       computeSourceContentsForSharing(
         profile,
         availableCode([[sourceOf(D), 'd']])
@@ -687,6 +705,7 @@ describe('computeSourceCodeSharingFiles', function () {
     expect(computeSourceCodeSharingStats(files)).toEqual({
       shareableFileCount: 2,
       unavailableFileCount: 1,
+      excludedFileCounts: { URLS: 0, EXTENSION: 0 },
     });
   });
 
@@ -696,7 +715,13 @@ describe('computeSourceCodeSharingFiles', function () {
     // Without the browser connection or a local symbol server, nothing can be
     // fetched.
     expect(
-      computeSourceCodeSharingFiles(candidates, new Map(), NOT_FETCHABLE, NONE)
+      computeSourceCodeSharingFiles(
+        candidates,
+        INCLUDE_EVERYTHING,
+        new Map(),
+        NOT_FETCHABLE,
+        NONE
+      )
     ).toEqual([
       {
         sourceIndex: localSourceIndex,
@@ -706,6 +731,7 @@ describe('computeSourceCodeSharingFiles', function () {
         isFromSourceMap: false,
         availability: 'UNAVAILABLE',
         fetchSource: null,
+        excludedBy: null,
         uncompressedSize: null,
       },
     ]);
@@ -720,6 +746,7 @@ describe('computeSourceCodeSharingFiles', function () {
 
     const files = computeSourceCodeSharingFiles(
       candidates,
+      INCLUDE_EVERYTHING,
       contents,
       NOT_FETCHABLE,
       NONE
@@ -743,6 +770,7 @@ describe('buildSourceFileTree', function () {
         isFromSourceMap: false,
         availability,
         fetchSource: availability === 'FETCHABLE' ? 'BROWSER' : null,
+        excludedBy: null,
         uncompressedSize: availability === 'DOWNLOADED' ? 1 : null,
       };
     });
@@ -944,6 +972,30 @@ describe('buildSourceFileTree', function () {
       availability: 'UNAVAILABLE',
       sourceIndexes: new Int32Array([]),
     });
+  });
+
+  it('lists the files that the sharing options leave out, but not as pickable', function () {
+    const files = makeFiles(['/site/a.js', '/site/b.js', '/other/c.js'], {
+      '/other/c.js': 'UNAVAILABLE',
+    });
+    files[0].excludedBy = 'URLS';
+    files[2].excludedBy = 'URLS';
+    const [site, other] = buildSourceFileTree(files, new Map());
+    expect(site).toMatchObject({
+      sourceIndexes: new Int32Array([1]),
+      uncompressedSize: 1,
+      downloadedFileCount: 1,
+      excludedBy: 'URLS',
+    });
+    expect(site.children[0]).toMatchObject({
+      label: 'a.js',
+      sourceIndexes: new Int32Array([]),
+      downloadedFileCount: 0,
+      excludedBy: 'URLS',
+    });
+    expect(site.children[1].excludedBy).toBe(null);
+    // Including URLs wouldn't make this one pickable, so it isn't marked.
+    expect(other.excludedBy).toBe(null);
   });
 
   it('gives every row the shareable files at or below it', function () {

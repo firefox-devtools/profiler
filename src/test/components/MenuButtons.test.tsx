@@ -719,6 +719,54 @@ describe('app/MenuButtons', function () {
       await waitForEncoding();
     });
 
+    it('says how to include the web code that the sharing options leave out', async () => {
+      const { profile } = getProfileFromTextSamples(`
+        A[file:https://example.com/app.js]
+        B[file:${LOCAL_SOURCE_FILE}]
+      `);
+      profile.meta.updateChannel = 'release';
+      profile.shared.sources.content[0] = 'function app() {}';
+      profile.shared.sources.content[1] = 'void nsDocument::Foo() {}';
+      const {
+        waitForEncoding,
+        querySourceCodeCheckbox,
+        getSourceTreeCheckbox,
+        getSourceFileSizes,
+        getSourceCodeSummaryLines,
+        enableSourceCode,
+        openPublishPanel,
+      } = setupForPublish(profile);
+      await openPublishPanel();
+
+      // The web page's code is left out without URLs, so turning the option on
+      // picks nothing, rather than only the browser's own code, and says why.
+      enableSourceCode();
+      expect(querySourceCodeCheckbox()).not.toBeChecked();
+      expect(
+        getSourceTreeCheckbox('https://example.com/app.js')
+      ).toBeDisabled();
+      expect(getSourceFileSizes()).toEqual(['Needs resource URLs', '25 B']);
+      expect(getSourceCodeSummaryLines()[0]).toBe(
+        '1 file from web pages or extensions is left out, since resource URLs aren’t included.'
+      );
+
+      fireFullClick(
+        screen.getByRole('button', { name: 'Include resource URLs' })
+      );
+      expect(
+        screen.getByRole('checkbox', {
+          name: 'Include resource URLs and paths',
+        })
+      ).toBeChecked();
+      expect(querySourceCodeCheckbox()).toBeChecked();
+      expect(getSourceTreeCheckbox('https://example.com/app.js')).toBeChecked();
+      expect(getSourceTreeCheckbox(LOCAL_SOURCE_FILE)).not.toBeChecked();
+      expect(
+        screen.queryByRole('button', { name: 'Include resource URLs' })
+      ).not.toBeInTheDocument();
+      await waitForEncoding();
+    });
+
     it('does not show the source code checkbox when there is no source code', async () => {
       const { profile } = createSimpleProfile();
       const { querySourceCodeCheckbox, openPublishPanel } =
