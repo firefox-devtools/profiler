@@ -574,6 +574,19 @@ export class Daemon {
           default:
             throw assertExhaustiveCheck(command);
         }
+      case 'screenshot':
+        switch (command.subcommand) {
+          case 'list':
+            return this.querier.screenshotList(command.options, command.limit);
+          case 'save':
+            return this.querier.screenshotSave(
+              command.markers,
+              command.options,
+              command.dir
+            );
+          default:
+            throw assertExhaustiveCheck(command);
+        }
       case 'sample':
         switch (command.subcommand) {
           case 'info':
