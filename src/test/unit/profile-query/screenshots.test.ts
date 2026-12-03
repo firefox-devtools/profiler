@@ -186,6 +186,8 @@ describe('ProfileQuerier screenshots', function () {
     expect(
       frameStarts(await querier.screenshotList({ range: '0ms,100ms' }))
     ).toEqual([[10], [5]]);
+    const { screenshots } = await querier.profileInfo();
+    expect(screenshots.map(({ frameCount }) => frameCount)).toEqual([1, 1]);
   });
 
   it('finds the frame that starts --at the end of the view', async function () {
@@ -216,6 +218,23 @@ describe('ProfileQuerier screenshots', function () {
     const result = await querier.screenshotList({ search: 'RIGHT' });
     expect(result.windows.map(({ window }) => window.name)).toEqual([
       'FilmStrip right',
+    ]);
+  });
+
+  it('summarizes the windows with frames in the view in profile info', async function () {
+    const { querier } = setup();
+    await querier.pushViewRange('50ms,60ms');
+    const { screenshots } = await querier.profileInfo();
+    expect(
+      screenshots.map(({ name, frameCount, start, end }) => ({
+        name,
+        frameCount,
+        start,
+        end,
+      }))
+    ).toEqual([
+      { name: 'FilmStrip left', frameCount: 1, start: 30, end: 100 },
+      { name: 'FilmStrip right', frameCount: 1, start: 40, end: 100 },
     ]);
   });
 

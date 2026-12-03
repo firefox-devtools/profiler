@@ -59,6 +59,7 @@ import type {
   ScreenshotSaveResult,
   ScreenshotSize,
   ScreenshotWindow,
+  ScreenshotWindowSummary,
 } from './protocol';
 import { dirname } from 'path';
 import type { StartEndRange } from 'firefox-profiler/types';
@@ -642,6 +643,10 @@ function formatMarkerInfoBody(
     }
   }
 
+  if (result.isScreenshot) {
+    output += `\nSave this screenshot as an image with 'profiler-cli screenshot save ${result.markerHandle} -o <dir>'.\n`;
+  }
+
   // Schema description
   if (result.schema?.description) {
     output += '\nDescription:\n';
@@ -801,6 +806,14 @@ Name: ${result.name}\n`;
 
   if (result.remainingProcesses) {
     output += `  + ${result.remainingProcesses.count} more processes with combined CPU time ${result.remainingProcesses.combinedCpuMs.toFixed(3)}ms and max CPU time ${result.remainingProcesses.maxCpuMs.toFixed(3)}ms (use --all to see all)\n`;
+  }
+
+  if (result.screenshots.length > 0) {
+    const formatTimestamp = createTimestampFormatter(result.context);
+    output += '\nScreenshots (frames with "screenshot list"):\n';
+    for (const window of result.screenshots) {
+      output += `  ${formatScreenshotWindowSummary(window, formatTimestamp)}\n`;
+    }
   }
 
   output += '\nCPU activity over time:\n';
@@ -2693,6 +2706,18 @@ function formatScreenshotWindow(window: ScreenshotWindow): string {
   return `"${window.name}" on ${window.threadHandle} (${window.threadName})`;
 }
 
+function formatScreenshotWindowSummary(
+  window: ScreenshotWindowSummary,
+  formatTimestamp: (time: number) => string
+): string {
+  const size = formatScreenshotSize(window.size);
+  const frames = window.frameCount === 1 ? 'frame' : 'frames';
+  return (
+    `${formatScreenshotWindow(window)}: ${window.frameCount} ${frames}` +
+    `${size ? `, ${size}` : ''}, ${formatTimestamp(window.start)} - ${formatTimestamp(window.end)}`
+  );
+}
+
 export function formatScreenshotListResult(
   result: WithContext<ScreenshotListResult>
 ): string {
@@ -2720,11 +2745,7 @@ export function formatScreenshotListResult(
 
   for (const { window, frames } of result.windows) {
     const windowSize = formatScreenshotSize(window.size);
-    lines.push(
-      '',
-      `${formatScreenshotWindow(window)}: ${window.frameCount} ${window.frameCount === 1 ? 'frame' : 'frames'}` +
-        `${windowSize ? `, ${windowSize}` : ''}, ${formatTimestamp(window.start)} - ${formatTimestamp(window.end)}`
-    );
+    lines.push('', formatScreenshotWindowSummary(window, formatTimestamp));
     for (const frame of frames) {
       const startStr = `t=${formatTimestamp(frame.start)}`;
       const durationStr =
