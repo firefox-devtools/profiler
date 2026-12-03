@@ -42,6 +42,16 @@ describe('profiler-cli screenshot', () => {
     expect(result.stdout).toMatch(/m-2\s+t=0\.012s\s+2ms/);
   });
 
+  it('marker info points at screenshot save for a screenshot', async () => {
+    await cli(ctx, ['load', PROFILE]);
+    await cli(ctx, ['screenshot', 'list']);
+
+    const marker = await cli(ctx, ['marker', 'info', 'm-1']);
+    expect(marker.stdout).toContain(
+      "'profiler-cli screenshot save m-1 -o <dir>'"
+    );
+  });
+
   it('screenshot save writes the frame of a handle into the --output directory', async () => {
     await cli(ctx, ['load', PROFILE]);
     const list = JSON.parse(

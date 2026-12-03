@@ -909,6 +909,8 @@ export type MarkerInfoResult = {
     description?: string;
   };
   stack?: StackTraceData;
+  // Whether the marker is a screenshot frame that "screenshot save" can write.
+  isScreenshot: boolean;
 };
 
 /** Result of `marker info` with more than one handle. */
@@ -1142,6 +1144,8 @@ export type ProfileInfoResult = {
     depthLevel: number;
   }> | null;
   networkActivity: ProfileNetworkSummary | null;
+  // The screenshot windows with frames in the current view.
+  screenshots: ScreenshotWindowSummary[];
 };
 
 /**
