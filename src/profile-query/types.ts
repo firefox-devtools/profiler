@@ -1041,6 +1041,11 @@ export type CriticalPathSegment = {
    */
   unrelated?: boolean;
   /**
+   * running only: the effect was ready before its thread was free, so the
+   * path follows the work that kept the thread busy and not this trigger.
+   */
+  skippedTrigger?: CriticalPathSkippedTrigger;
+  /**
    * unknown-cause only, when known: ms between the start of the data recorded
    * for the effect's process (its first sample) and the effect.
    */
@@ -1062,6 +1067,37 @@ export type CriticalPathSegment = {
   busyMs?: number;
   /** wait only: time where the destination thread had no causal work. */
   idleMs?: number;
+};
+
+export type CriticalPathSkippedTrigger = {
+  trigger: CausalMarkerRef;
+  /**
+   * How long the effect was ready before it started. Had the thread been free
+   * this much sooner, the path would go through the trigger instead.
+   */
+  slackMs: number;
+  /**
+   * The task that emitted the trigger is not on the path: the path leaves out
+   * the work that led to the trigger.
+   */
+  diverges: boolean;
+  /**
+   * diverges only: how far back the trigger's own chain of causes goes before
+   * it is back on the path. Following the trigger would replace this much of
+   * the path before the effect.
+   */
+  detourMs?: number;
+  /** diverges only: false if that chain ends without getting back to the path. */
+  rejoins?: boolean;
+};
+
+/** A step where the path left out the work that led to an effect's trigger. */
+export type CriticalPathDetour = CriticalPathSkippedTrigger & {
+  /** 1-based position in the whole path of the effect's running segment. */
+  segmentNumber: number;
+  effect: CausalMarkerRef;
+  /** What the effect ran, as in `topRunning`. */
+  effectLabel: string;
 };
 
 export type CriticalPathStopReason =
@@ -1120,6 +1156,17 @@ export type MarkerCriticalPathResult = {
    * largest first.
    */
   topRunning: Array<{ label: string; running: number; count: number }>;
+  /**
+   * The steps of the whole path where an effect's trigger was skipped for
+   * the work that kept its thread busy.
+   */
+  skippedTriggers: {
+    count: number;
+    /** How many of them have `diverges` set. */
+    divergingCount: number;
+    /** The diverging ones with the largest `detourMs`, largest first. */
+    detours: CriticalPathDetour[];
+  };
   /** Running + wait busy + wait idle, in ms. The root segment adds nothing. */
   totalMs: number;
   totalsByKind: CriticalPathTotals;

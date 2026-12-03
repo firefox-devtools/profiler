@@ -53,30 +53,6 @@ export const causalMarkerSchemas: MarkerSchema[] = [
  * Times are in ms; the profile starts at 0 (an instant "Startup" on t-0).
  */
 export function getProfileWithCausalMarkers(): Profile {
-  const trigger = (
-    name: string,
-    time: number,
-    id: string
-  ): TestDefinedRawMarker => ({
-    name,
-    startTime: time,
-    endTime: null,
-    phase: INSTANT,
-    data: { type: 'CausalTrigger', trigger: id } as any,
-  });
-  const effect = (
-    name: string,
-    start: number,
-    end: number,
-    id: string
-  ): TestDefinedRawMarker => ({
-    name,
-    startTime: start,
-    endTime: end,
-    phase: INTERVAL,
-    data: { type: 'CausalEffect', effect: id } as any,
-  });
-
   const A = '00000000000000a1';
   const B = '00000000000000b2';
   const C = '00000000000000c3';
@@ -105,8 +81,81 @@ export function getProfileWithCausalMarkers(): Profile {
     ],
     [trigger('Request F', 125, F)]
   );
+  return finishCausalProfile(profile);
+}
 
-  // The ids are stored as indexes into the string table, like flow ids.
+/**
+ * A profile where the result of some work has to wait for an unrelated task,
+ * on the same three threads:
+ *
+ *   t-2 "Poll 1" @5 (outside of any causal interval)
+ *     -> t-0 "Answer poll 1" [10,20], which emits "Post work" @12 and
+ *        "Send answer" @18
+ *     -> t-2 "Write answer" [22,24], which emits "Poll 2" @23
+ *     -> t-0 "Answer poll 2" [100,130]
+ *   t-0 "Post work" @12
+ *     -> t-1 "Crunch" [14,115], which emits "Post result" @114
+ *     -> t-0 "Show result" [130,140]
+ *
+ * "Show result" was ready at 114 but t-0 was in "Answer poll 2" until 130.
+ */
+export function getProfileWithBusyHandoff(): Profile {
+  const P1 = '00000000000000a1';
+  const X = '00000000000000b2';
+  const P2 = '00000000000000c3';
+  const W = '00000000000000d4';
+  const R = '00000000000000e5';
+
+  return finishCausalProfile(
+    getProfileWithRawMarkers(
+      [
+        { name: 'Startup', startTime: 0, endTime: null, phase: INSTANT },
+        effect('Answer poll 1', 10, 20, P1),
+        trigger('Post work', 12, W),
+        trigger('Send answer', 18, X),
+        effect('Answer poll 2', 100, 130, P2),
+        effect('Show result', 130, 140, R),
+      ],
+      [effect('Crunch', 14, 115, W), trigger('Post result', 114, R)],
+      [
+        trigger('Poll 1', 5, P1),
+        effect('Write answer', 22, 24, X),
+        trigger('Poll 2', 23, P2),
+      ]
+    )
+  );
+}
+
+const trigger = (
+  name: string,
+  time: number,
+  id: string
+): TestDefinedRawMarker => ({
+  name,
+  startTime: time,
+  endTime: null,
+  phase: INSTANT,
+  data: { type: 'CausalTrigger', trigger: id } as any,
+});
+
+const effect = (
+  name: string,
+  start: number,
+  end: number,
+  id: string
+): TestDefinedRawMarker => ({
+  name,
+  startTime: start,
+  endTime: end,
+  phase: INTERVAL,
+  data: { type: 'CausalEffect', effect: id } as any,
+});
+
+/**
+ * Turns the ids into indexes into the string table, like flow ids, adds the
+ * causal schemas and names the three threads.
+ */
+function finishCausalProfile(profile: Profile): Profile {
   const stringTable = StringTable.withBackingArray(profile.shared.stringArray);
   for (const thread of profile.threads) {
     thread.markers.data.forEach((data) => {

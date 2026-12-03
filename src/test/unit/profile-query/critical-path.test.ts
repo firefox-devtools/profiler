@@ -372,7 +372,7 @@ describe('walkCriticalPath with the work that delayed each effect', () => {
     // Thread 0 runs P, then Q, then E back to back. E is triggered early in P.
     // Q is unrelated work that was already queued.
     const p = b.effect(0, 'P', 0, 50);
-    b.trigger(0, 'E', 10);
+    const triggerE = b.trigger(0, 'E', 10);
     b.trigger(1, 'Q', 20);
     const q = b.effect(0, 'Q', 50, 80);
     b.effect(0, 'E', 80, 90);
@@ -399,6 +399,16 @@ describe('walkCriticalPath with the work that delayed each effect', () => {
       waitBusy: 0,
       waitIdle: 0,
     });
+
+    // The skipped trigger of E is recorded with how long E was ready before
+    // it started. It was emitted by P, which is on the path.
+    expect(walk.segments[3].skippedTrigger).toEqual({
+      triggerMarker: { threadIndex: 0, markerIndex: triggerE },
+      slackMs: 70,
+      diverges: false,
+    });
+    // Q is only on the path as work that delayed E.
+    expect(walk.segments[2].skippedTrigger).toBeUndefined();
 
     // The chain of causes alone reports the same span as time queued behind
     // other work, without saying which.
@@ -600,7 +610,7 @@ describe('walkCriticalPath with the work that delayed each effect', () => {
       b.trigger(0, 'A', 14);
       b.trigger(0, 'long', 16);
       b.effect(1, 'A', 20, 30);
-      b.trigger(1, 'B', 28);
+      const triggerB = b.trigger(1, 'B', 28);
       const long = b.effect(0, 'long', 25, 60);
       b.effect(0, 'B', 60, 70);
 
@@ -617,6 +627,17 @@ describe('walkCriticalPath with the work that delayed each effect', () => {
         markerIndex: long,
       });
       expect(walk.segments[2].unrelated).toBeUndefined();
+      // B's trigger came from A on thread 1, which the path leaves out. B was
+      // ready 32ms before thread 0 was free. The chain of A is back on the
+      // path at 14, in the task of the starting point: following it would
+      // replace the 46ms of the path before B.
+      expect(walk.segments[3].skippedTrigger).toEqual({
+        triggerMarker: { threadIndex: 1, markerIndex: triggerB },
+        slackMs: 32,
+        diverges: true,
+        detourMs: 46,
+        rejoins: true,
+      });
     });
 
     it('continues from the oldest related task of a busy run', () => {

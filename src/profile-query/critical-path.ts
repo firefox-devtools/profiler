@@ -28,7 +28,11 @@
  *                     delayed it. They are added as running segments flagged
  *                     `blocking`, and the walk continues from the oldest of
  *                     them: the entry's own trigger had slack and is not on
- *                     the path. Work before an idle gap did not delay the
+ *                     the path. The entry's running segment records that
+ *                     trigger and the slack (`skippedTrigger`): the thread
+ *                     would have had to be free that much sooner for the
+ *                     trigger to be on the path instead. Work before an idle
+ *                     gap did not delay the
  *                     entry, which would have run in the gap had it been
  *                     ready. When the entry was held back for no longer
  *                     than MIN_DELAY_TO_FOLLOW_MS (0 for now), the work is
@@ -106,6 +110,9 @@ export type CriticalPathRawSegment = {
   // unknown-cause only, when known: how long after the start of the data
   // recorded for its process the effect started.
   msAfterRecordingStart?: number;
+  // running only: the entry was ready before its thread was free, so the walk
+  // followed the work that kept the thread busy and not the entry's trigger.
+  skippedTrigger?: CriticalPathSkippedTrigger;
   // Waits only.
   triggerMarker?: CriticalPathMarkerRef;
   effectMarker?: CriticalPathMarkerRef;
@@ -116,6 +123,22 @@ export type CriticalPathRawSegment = {
   // effect-carrying intervals (queued behind other work), and the rest.
   busyMs?: number;
   idleMs?: number;
+};
+
+export type CriticalPathSkippedTrigger = {
+  triggerMarker: CriticalPathMarkerRef;
+  // How long the entry was ready before it started. Had the thread been free
+  // this much sooner, the trigger would have been on the path.
+  slackMs: number;
+  // The task that emitted the trigger is not on the path: the path has left
+  // out the work that led to the trigger.
+  diverges: boolean;
+  // diverges only: how far back the chain of causes of the trigger goes before
+  // it is back on the path (or ends, or the walk gives up). This much of the
+  // path would be replaced if the trigger were followed.
+  detourMs?: number;
+  // diverges only: whether that chain gets back to the path.
+  rejoins?: boolean;
 };
 
 export type CriticalPathStopReason =
@@ -235,6 +258,56 @@ function getDelayingRun(
   return run;
 }
 
+// How many steps of a skipped trigger's chain are followed to see where it
+// gets back to the path.
+const MAX_DETOUR_STEPS = 20000;
+
+/**
+ * Follows the chain of causes of a trigger that the walk skipped until it
+ * reaches a task that the walk went through (`walked`). Work that is only on
+ * the path because it kept a thread busy does not count: the walk did not
+ * follow what caused it. Returns null if the walk went through the task that
+ * emitted the trigger. Otherwise returns the earliest time the chain got to,
+ * and whether it got back to the path there.
+ */
+function followChainToPath(
+  graph: CausalGraph,
+  trigger: CausalOccurrence,
+  walked: Set<string>,
+  lowerBound: number
+): { reached: number; rejoins: boolean } | null {
+  let entry = findCausalEntry(graph, trigger.threadIndex, trigger.time);
+  if (entry === null) {
+    return null;
+  }
+  let reached = trigger.time;
+  for (let step = 0; entry !== null && step < MAX_DETOUR_STEPS; step++) {
+    if (walked.has(`${entry.threadIndex}:${entry.markerIndex}`)) {
+      return step === 0 ? null : { reached, rejoins: true };
+    }
+    reached = Math.max(lowerBound, Math.min(reached, entry.time));
+    if (entry.time <= lowerBound) {
+      break;
+    }
+    const causes = getCauses(graph, entry);
+    if (causes === undefined || causes.kind === 'unknown') {
+      entry = findEnclosingCausalInterval(graph, entry);
+      continue;
+    }
+    if (causes.previousStep !== undefined) {
+      entry = causes.previousStep;
+      continue;
+    }
+    const cause = causes.primary;
+    if (!(cause.time < entry.time)) {
+      break;
+    }
+    reached = Math.max(lowerBound, Math.min(reached, cause.time));
+    entry = findCausalEntry(graph, cause.threadIndex, cause.time);
+  }
+  return { reached, rejoins: false };
+}
+
 export function walkCriticalPath(
   graph: CausalGraph,
   startThreadIndex: number,
@@ -261,6 +334,10 @@ export function walkCriticalPath(
     positionTime >= descendants.task.time;
   const reversed: CriticalPathRawSegment[] = [];
   const visited = new Set<string>();
+  const skipped: Array<{
+    segment: CriticalPathRawSegment;
+    source: CausalOccurrence;
+  }> = [];
   let threadIndex = startThreadIndex;
   let time = startTime;
   let stopReason: CriticalPathStopReason = 'max-depth';
@@ -309,14 +386,15 @@ export function walkCriticalPath(
       break;
     }
 
-    reversed.push({
+    const entrySegment: CriticalPathRawSegment = {
       kind: 'running',
       threadIndex,
       start: entry.time,
       end: time,
       entryMarker: ref(entry),
       ...(entryIsBlocking ? { blocking: true } : {}),
-    });
+    };
+    reversed.push(entrySegment);
 
     const causes = getCauses(graph, entry);
     if (causes === undefined || causes.kind === 'unknown') {
@@ -411,6 +489,12 @@ export function walkCriticalPath(
         // started when this run of work ended. Follow what made the run start
         // when it did. The trigger had slack and is off the path.
         const target = oldest as CausalOccurrence;
+        entrySegment.skippedTrigger = {
+          triggerMarker: ref(source),
+          slackMs: entry.time - waitStart,
+          diverges: false,
+        };
+        skipped.push({ segment: entrySegment, source });
         nextEntry = target;
         nextEntryIsBlocking = true;
         time = Math.min(target.end as number, entry.time);
@@ -476,6 +560,20 @@ export function walkCriticalPath(
           segment.busyMs = Math.max(0, (segment.busyMs ?? 0) - (cut - idleCut));
         }
         segment.start = from.time;
+      }
+    }
+  }
+
+  if (skipped.length > 0) {
+    const lowerBound = from === undefined ? profileStart : from.time;
+    for (const { segment, source } of skipped) {
+      const detour = followChainToPath(graph, source, visited, lowerBound);
+      if (detour !== null) {
+        Object.assign(segment.skippedTrigger as CriticalPathSkippedTrigger, {
+          diverges: true,
+          detourMs: segment.start - detour.reached,
+          rejoins: detour.rejoins,
+        });
       }
     }
   }

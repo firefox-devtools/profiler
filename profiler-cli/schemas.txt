@@ -361,6 +361,14 @@ profiler-cli marker critical-path <handle> [--from <handle>] [--max-depth N] [--
     omittedSegments,                 // oldest segments left out of `segments` (--max-segments)
     topRunning: [{ label, running, count }],   // running ms of the whole path by what ran,
                                      // largest first (at most 20)
+    skippedTriggers: {               // whole path: steps where an effect was ready before its
+                                     // thread was free, so its trigger was not followed
+      count,
+      divergingCount,                // those where the task that emitted the trigger is not on the path
+      detours: [{ segmentNumber, effect: CausalMarkerRef, effectLabel, trigger: CausalMarkerRef,
+                  slackMs, diverges: true, detourMs, rejoins }]   // diverging ones, largest
+                                     // detourMs first (at most 10)
+    },
     segments: [{                     // chronological; the last ones of the path
       kind: "running" | "wait" | "root" | "unknown-cause",
       threadHandle, friendlyThreadName,   // for a wait: the destination (waiting) thread
@@ -373,6 +381,12 @@ profiler-cli marker critical-path <handle> [--from <handle>] [--max-depth N] [--
                                      // marker, so what caused it was not followed
       nestedUnknownCause?: true,     // running only: entry has no trigger but is nested in the
                                      // previous segment's causal interval (synchronous call)
+      skippedTrigger?: { trigger: CausalMarkerRef, slackMs, diverges, detourMs?, rejoins? },
+                                     // running only: the entry's trigger, not followed because the
+                                     // thread was busy. slackMs = how long the entry was ready
+                                     // before it started. With diverges: detourMs = how much of the
+                                     // path before the entry the trigger's own chain would replace,
+                                     // rejoins = whether that chain gets back to the path
       msAfterRecordingStart?,        // unknown-cause only: ms since the first sample of its process
       triggerMarker?, effectMarker?: CausalMarkerRef,   // wait only
       sourceThreadHandle?, sourceThreadName?,           // wait only

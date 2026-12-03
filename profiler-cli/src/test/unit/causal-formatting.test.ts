@@ -7,7 +7,10 @@ import { serializeProfileToJsonString } from 'firefox-profiler/profile-logic/pro
 import { ProfileQuerier } from 'firefox-profiler/profile-query';
 import { getProfileRootRange } from 'firefox-profiler/selectors/profile';
 import { storeWithProfile } from '../../../../src/test/fixtures/stores';
-import { getProfileWithCausalMarkers } from '../../../../src/test/fixtures/profiles/causal-markers';
+import {
+  getProfileWithBusyHandoff,
+  getProfileWithCausalMarkers,
+} from '../../../../src/test/fixtures/profiles/causal-markers';
 import { getProfileWithMarkers } from '../../../../src/test/fixtures/profiles/processed-profile';
 import {
   formatMarkerCauseResult,
@@ -113,6 +116,27 @@ describe('causal marker formatting', function () {
     );
     expect(orphan).toContain('has no known trigger');
     expect(orphan).toContain('Stopped: the effect at the start of the chain');
+  });
+
+  it('reports the trigger that was skipped for work that kept the thread busy', async function () {
+    const querier = makeQuerier(getProfileWithBusyHandoff());
+    const text = formatMarkerCriticalPathResult(
+      await querier.markerCriticalPath(
+        await handleFor(querier, 't-0', 'Show result')
+      )
+    );
+    // The path goes through the polls, not through the worker.
+    expect(text).toContain('"Answer poll 2" (delayed the next effect');
+    expect(text).not.toContain('in m-2 "Crunch"');
+    expect(text).toMatch(
+      /its trigger m-\d+ "Post result" on t-1 is not followed: it was ready 16ms before the thread was free; the work that led to it is not on the path \(following it would replace the 118ms of the path before this\)/
+    );
+    expect(text).toContain(
+      'At 1 step an effect was ready before its thread was free'
+    );
+    expect(text).toMatch(
+      /\[\d+\] 0\.1300s {2}slack 16ms, replaces 118ms: m-\d+ "Show result" on t-0 \(Parent Process\), trigger m-\d+ "Post result" on t-1 \(DOM Worker\)/
+    );
   });
 
   it('warns when the profile was recorded without causal markers', async function () {

@@ -709,6 +709,16 @@ function formatCriticalPathSegment(
             ? ' (no known trigger; nested in the previous segment, treated as a synchronous call)'
             : '')
       );
+      if (segment.skippedTrigger !== undefined) {
+        const { trigger, slackMs, diverges, detourMs, rejoins } =
+          segment.skippedTrigger;
+        lines.push(
+          `        its trigger ${trigger.markerHandle} "${trigger.name}" on ${trigger.threadHandle} is not followed: it was ready ${formatDuration(slackMs)} before the thread was free` +
+            (diverges
+              ? `; the work that led to it is not on the path (following it would replace the ${formatDuration(detourMs ?? 0)} of the path before this${rejoins ? '' : ', and its chain does not get back to the path'})`
+              : '')
+        );
+      }
       break;
     case 'wait': {
       lines.push(
@@ -794,6 +804,26 @@ export function formatMarkerCriticalPathResult(
     for (const { label, running, count } of result.topRunning) {
       lines.push(
         `  ${formatDuration(running)} (${percentOf(running, total)})  ${label}  x${count}`
+      );
+    }
+  }
+
+  const { count, divergingCount, detours } = result.skippedTriggers;
+  if (count > 0) {
+    lines.push(
+      '',
+      `At ${count} step${count === 1 ? '' : 's'} an effect was ready before its thread was free, so the path follows the work that kept the thread busy and not the effect's trigger.` +
+        (divergingCount > 0
+          ? ` At ${divergingCount} of them the work that led to the trigger is not on the path. Had the thread been free sooner by the slack, the path would follow the trigger, and the part of the path before the effect would be replaced back to where the trigger's own chain of causes rejoins it` +
+            (divergingCount > detours.length
+              ? ` (the ${detours.length} that replace the most):`
+              : ' (largest first):')
+          : ' The work that led to each of those triggers is on the path anyway.')
+    );
+    for (const detour of detours) {
+      const { effect, trigger } = detour;
+      lines.push(
+        `  [${detour.segmentNumber}] ${formatTimestamp(effect.start)}  slack ${formatDuration(detour.slackMs)}, replaces ${formatDuration(detour.detourMs ?? 0)}${detour.rejoins ? '' : ' (its chain does not get back to the path)'}: ${effect.markerHandle} "${detour.effectLabel}" on ${effect.threadHandle} (${effect.friendlyThreadName}), trigger ${trigger.markerHandle} "${trigger.name}" on ${trigger.threadHandle} (${trigger.friendlyThreadName})`
       );
     }
   }

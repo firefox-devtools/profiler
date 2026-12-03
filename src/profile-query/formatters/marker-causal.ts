@@ -38,6 +38,7 @@ import type {
   MarkerCauseOccurrence,
   MarkerCauseResult,
   MarkerCriticalPathResult,
+  CriticalPathDetour,
   CriticalPathSegment,
 } from '../types';
 
@@ -66,6 +67,7 @@ export const DEFAULT_CRITICAL_PATH_MAX_SEGMENTS = 200;
 
 // How many entries the list of top running contributors has.
 export const MAX_TOP_RUNNING = 20;
+export const MAX_DETOURS = 10;
 
 function markerLabel(marker: Marker | undefined): string {
   if (marker === undefined) {
@@ -403,6 +405,42 @@ export function collectMarkerCriticalPath(
     .sort((a, b) => b.running - a.running || a.label.localeCompare(b.label))
     .slice(0, MAX_TOP_RUNNING);
 
+  // The steps where the path left out the work that led to a trigger. Marker
+  // handles are only made for the ones that are listed.
+  let skippedCount = 0;
+  const divergingSegments: number[] = [];
+  walk.segments.forEach((raw, i) => {
+    if (raw.skippedTrigger !== undefined) {
+      skippedCount++;
+      if (raw.skippedTrigger.diverges) {
+        divergingSegments.push(i);
+      }
+    }
+  });
+  const skippedAt = (i: number) => walk.segments[i].skippedTrigger!;
+  const divergingCount = divergingSegments.length;
+  const detours: CriticalPathDetour[] = divergingSegments
+    .sort(
+      (a, b) =>
+        (skippedAt(b).detourMs ?? 0) - (skippedAt(a).detourMs ?? 0) ||
+        skippedAt(a).slackMs - skippedAt(b).slackMs ||
+        a - b
+    )
+    .slice(0, MAX_DETOURS)
+    .map((i) => {
+      const { triggerMarker, ...rest } = skippedAt(i);
+      const entryMarker = walk.segments[i].entryMarker!;
+      return {
+        segmentNumber: i + 1,
+        effect: r.markerRef(entryMarker),
+        effectLabel: markerLabel(
+          data.markerLists[entryMarker.threadIndex]?.[entryMarker.markerIndex]
+        ),
+        trigger: r.markerRef(triggerMarker),
+        ...rest,
+      };
+    });
+
   // Only the most recent segments are listed: the ones closest to the marker.
   const listed =
     maxSegments === 0 ? walk.segments : walk.segments.slice(-maxSegments);
@@ -434,6 +472,10 @@ export function collectMarkerCriticalPath(
     }
     if (raw.nestedUnknownCause) {
       segment.nestedUnknownCause = true;
+    }
+    if (raw.skippedTrigger) {
+      const { triggerMarker, ...rest } = raw.skippedTrigger;
+      segment.skippedTrigger = { trigger: r.markerRef(triggerMarker), ...rest };
     }
     if (raw.kind === 'wait') {
       segment.triggerMarker = r.markerRef(raw.triggerMarker!);
@@ -496,6 +538,7 @@ export function collectMarkerCriticalPath(
     segmentCount: walk.segments.length,
     omittedSegments,
     topRunning,
+    skippedTriggers: { count: skippedCount, divergingCount, detours },
     totalMs: running + waitBusy + waitIdle,
     totalsByKind: { running, waitBusy, waitIdle },
     totalsByThread,

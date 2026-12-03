@@ -378,6 +378,14 @@ CAUSAL MARKERS AND THE CRITICAL PATH
                    segment. "delayed the next effect" marks work that is on the
                    path because the thread was busy with it until a later
                    effect could start, not because it caused that effect.
+                   The effect's own trigger is then listed as "not followed",
+                   with its slack: how much sooner the thread had to be free
+                   for the path to go through the trigger instead. The steps
+                   where the work behind the trigger is not on the path at all
+                   are listed before the segments with how much of the path the
+                   trigger's own chain would replace, largest first. A small
+                   slack and a large replaced part mean the path nearly went a
+                   very different way.
     wait           the effect was waiting for its trigger: time from the trigger
                    to the start of the effect, on the thread that was waiting. It
                    is split into "busy" (the thread was running other causal work)
