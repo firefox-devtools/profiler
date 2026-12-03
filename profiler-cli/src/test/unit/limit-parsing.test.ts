@@ -14,7 +14,7 @@
  *     has to travel as `0` (an unset value means "apply the default").
  */
 
-import { parseLimitArg } from '../../utils/parse';
+import { parseLimitArg } from 'firefox-profiler/profile-query/cli/parse';
 
 describe('parseLimitArg', function () {
   it('maps 0 to "no limit" rather than to a zero-length window', function () {

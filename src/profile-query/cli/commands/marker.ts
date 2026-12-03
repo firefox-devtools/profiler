@@ -8,11 +8,11 @@
 
 import type { Command } from 'commander';
 import { expandMarkerHandleSpecs } from 'firefox-profiler/profile-query/marker-map';
-import { addGlobalOptions, runCommand } from './shared';
+import { addGlobalOptions, type CommandContext } from './shared';
 
 export function registerMarkerCommand(
   program: Command,
-  sessionDir: string
+  ctx: CommandContext
 ): void {
   const marker = program.command('marker').description('Marker-level commands');
 
@@ -32,8 +32,7 @@ export function registerMarkerCommand(
       (spec): spec is string => spec !== undefined
     );
 
-    const result = await runCommand(
-      sessionDir,
+    const result = await ctx.run(
       { command: 'marker', subcommand: 'info', markers: specs },
       opts
     );
@@ -42,7 +41,7 @@ export function registerMarkerCommand(
       result.type === 'marker-info-multi' &&
       (result.errors.length > 0 || result.rangeSpansThreadsWarning)
     ) {
-      process.exitCode = 1;
+      ctx.setFailed();
     }
   });
 
@@ -69,8 +68,7 @@ export function registerMarkerCommand(
       }
       markerHandle = expanded[0];
     }
-    await runCommand(
-      sessionDir,
+    await ctx.run(
       { command: 'marker', subcommand: 'stack', marker: markerHandle },
       opts
     );
