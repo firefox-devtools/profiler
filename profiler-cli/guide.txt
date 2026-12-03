@@ -340,6 +340,7 @@ CAUSAL MARKERS AND THE CRITICAL PATH
     profiler-cli marker critical-path m-1234 --from m-1200     The path from the start of m-1200 (see below)
     profiler-cli marker critical-path m-1234 --max-segments 0  List every segment (default: the last 200)
     profiler-cli marker critical-path m-1234 --causal          The chain of causes instead (see below)
+    profiler-cli marker critical-path m-1234 --min-slack 1     Ignore waits for a busy thread of up to 1 ms (see below)
     profiler-cli marker critical-path m-1234 --max-depth 10    Follow at most 10 steps (default 100000)
 
   Work on a thread starts once it is ready (its trigger has arrived) AND the
@@ -369,6 +370,11 @@ CAUSAL MARKERS AND THE CRITICAL PATH
 
   With --causal the path is only the chain of causes: the same span is reported
   as the "busy" part of the wait, without the work that ran.
+
+  With --min-slack MS an effect that was ready for no more than MS before its
+  thread was free follows its trigger. Use it when the summary before the
+  segments shows a step with a small slack that replaces a large part of the
+  path: a brief wait behind other work sent the path elsewhere.
 
   The output has the path length, the running time grouped by what ran (the
   quickest way to see where the time went), the segments, and totals by thread.

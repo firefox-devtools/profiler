@@ -1143,6 +1143,12 @@ export type MarkerCriticalPathResult = {
    */
   follow: 'blocking' | 'causal';
   /**
+   * With 'blocking': the work that kept a thread busy is only followed when
+   * the effect was ready for longer than this before its thread was free.
+   * Otherwise the path follows the effect's trigger. 0 by default.
+   */
+  minSlackMs: number;
+  /**
    * In chronological order. Only the last `segmentCount - omittedSegments`
    * segments of the path: the ones closest to the marker.
    */

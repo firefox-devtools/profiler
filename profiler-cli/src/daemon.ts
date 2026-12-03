@@ -573,6 +573,7 @@ export class Daemon {
               follow: command.causal ? 'causal' : 'blocking',
               maxSegments: command.maxSegments,
               from: command.from,
+              minSlackMs: command.minSlack,
             });
           case 'select':
             throw new Error('unimplemented');

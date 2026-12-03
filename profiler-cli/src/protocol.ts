@@ -228,6 +228,8 @@ export type ClientCommand =
       maxSegments?: number;
       /** `critical-path`: the handle of the marker the path starts at. */
       from?: string;
+      /** `critical-path`: follow the trigger when the slack is at most this (ms). */
+      minSlack?: number;
       /** Handle specs for `info`, e.g. ["m-42", "m-50..m-53"]. */
       markers?: string[];
     }

@@ -8,7 +8,12 @@
 
 import type { Command } from 'commander';
 import { expandMarkerHandleSpecs } from 'firefox-profiler/profile-query/marker-map';
-import { addGlobalOptions, parseIntArg, runCommand } from './shared';
+import {
+  addGlobalOptions,
+  parseFloatArg,
+  parseIntArg,
+  runCommand,
+} from './shared';
 
 export function registerMarkerCommand(
   program: Command,
@@ -108,6 +113,12 @@ export function registerMarkerCommand(
         'List only the last <n> segments, the ones closest to the marker; ' +
           '0 lists all of them (default: 200)'
       )
+      .option(
+        '--min-slack <ms>',
+        'Follow the trigger of an effect, not the work that kept its thread ' +
+          'busy, when the effect was ready for no more than <ms> ' +
+          'milliseconds before the thread was free (default: 0)'
+      )
   ).action(async (handleArg: string | undefined, opts) => {
     const markerHandle = singleMarkerHandle(
       'critical-path',
@@ -132,6 +143,10 @@ export function registerMarkerCommand(
         maxSegments:
           opts.maxSegments !== undefined
             ? parseIntArg('--max-segments', String(opts.maxSegments), 0)
+            : undefined,
+        minSlack:
+          opts.minSlack !== undefined
+            ? parseFloatArg('--min-slack', String(opts.minSlack), 0)
             : undefined,
       },
       opts

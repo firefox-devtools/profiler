@@ -139,6 +139,25 @@ describe('causal marker formatting', function () {
     );
   });
 
+  it('follows the trigger when the slack is within --min-slack', async function () {
+    const querier = makeQuerier(getProfileWithBusyHandoff());
+    const text = formatMarkerCriticalPathResult(
+      await querier.markerCriticalPath(
+        await handleFor(querier, 't-0', 'Show result'),
+        { minSlackMs: 16 }
+      )
+    );
+    expect(text).toContain(
+      'With --min-slack: where an effect was ready for no more than 16ms'
+    );
+    // The path goes through the worker, and the poll is only work that
+    // delayed the result.
+    expect(text).toMatch(/in m-\d+ "Crunch"/);
+    expect(text).toContain('"Answer poll 2" (delayed the next effect');
+    expect(text).not.toContain('"Write answer"');
+    expect(text).not.toContain('is not followed');
+  });
+
   it('warns when the profile was recorded without causal markers', async function () {
     const querier = makeQuerier(
       getProfileWithMarkers([

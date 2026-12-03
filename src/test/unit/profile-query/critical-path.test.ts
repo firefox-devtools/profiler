@@ -638,6 +638,29 @@ describe('walkCriticalPath with the work that delayed each effect', () => {
         detourMs: 46,
         rejoins: true,
       });
+
+      // With a slack threshold at or above those 32ms, the walk follows B's
+      // trigger through A. The long task is still listed as delaying B.
+      expect(
+        summary(
+          walkCriticalPath(b.graph(), 0, 70, { ...opts, from, minSlackMs: 31 })
+        )
+      ).toEqual(summary(walk));
+      const viaTrigger = walkCriticalPath(b.graph(), 0, 70, {
+        ...opts,
+        from,
+        minSlackMs: 32,
+      });
+      expect(viaTrigger.stopReason).toBe('start-marker');
+      expect(summary(viaTrigger)).toEqual([
+        ['running', 0, 12, 14],
+        ['wait', 1, 14, 20],
+        ['running', 1, 20, 28],
+        ['wait', 0, 28, 60],
+        ['running', 0, 28, 60, 'blocking'],
+        ['running', 0, 60, 70],
+      ]);
+      expect(viaTrigger.segments[5].skippedTrigger).toBeUndefined();
     });
 
     it('continues from the oldest related task of a busy run', () => {

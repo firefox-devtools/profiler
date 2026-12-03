@@ -342,8 +342,12 @@ export function collectMarkerCriticalPath(
   maxDepth: number,
   follow: CriticalPathFollow = 'blocking',
   maxSegments: number = DEFAULT_CRITICAL_PATH_MAX_SEGMENTS,
-  fromMarkerHandle?: string
+  fromMarkerHandle?: string,
+  minSlackMs: number = 0
 ): MarkerCriticalPathResult {
+  if (!(minSlackMs >= 0)) {
+    throw new Error(`min slack must not be negative, got ${minSlackMs}`);
+  }
   if (!Number.isInteger(maxDepth) || maxDepth < 1) {
     throw new Error(`max depth must be a positive integer, got ${maxDepth}`);
   }
@@ -382,6 +386,7 @@ export function collectMarkerCriticalPath(
     profileStart: rootRange.start,
     recordingStartByThread: data.recordingStartByThread,
     follow,
+    minSlackMs,
     ...(from === null
       ? {}
       : { from: { threadIndex: from.threadIndex, time: from.marker.start } }),
@@ -534,6 +539,7 @@ export function collectMarkerCriticalPath(
         }),
     maxDepth,
     follow,
+    minSlackMs,
     segments,
     segmentCount: walk.segments.length,
     omittedSegments,

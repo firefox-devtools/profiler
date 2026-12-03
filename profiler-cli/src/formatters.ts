@@ -786,6 +786,12 @@ export function formatMarkerCriticalPathResult(
       : 'Each step follows the causal trigger. The work that ran on the thread between a trigger and its effect, delaying it, is listed as running segments marked "delayed the next effect".'
   );
 
+  if (result.minSlackMs > 0) {
+    lines.push(
+      `With --min-slack: where an effect was ready for no more than ${formatDuration(result.minSlackMs)} before its thread was free, the path follows its trigger and not the work that kept the thread busy.`
+    );
+  }
+
   for (const warning of result.warnings) {
     lines.push('', `Warning: ${warning}`);
   }

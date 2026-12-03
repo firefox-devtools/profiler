@@ -1886,6 +1886,7 @@ export class ProfileQuerier {
       follow?: 'blocking' | 'causal';
       maxSegments?: number;
       from?: string;
+      minSlackMs?: number;
     } = {}
   ): Promise<WithContext<MarkerCriticalPathResult>> {
     const result = collectMarkerCriticalPath(
@@ -1898,7 +1899,8 @@ export class ProfileQuerier {
       options.maxDepth ?? DEFAULT_CRITICAL_PATH_MAX_DEPTH,
       options.follow,
       options.maxSegments,
-      options.from
+      options.from,
+      options.minSlackMs
     );
     return {
       ...result,

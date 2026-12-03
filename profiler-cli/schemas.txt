@@ -348,7 +348,7 @@ profiler-cli marker cause <handle> --json
     context: SessionContext
   }
 
-profiler-cli marker critical-path <handle> [--from <handle>] [--max-depth N] [--max-segments N] [--causal] --json
+profiler-cli marker critical-path <handle> [--from <handle>] [--max-depth N] [--max-segments N] [--min-slack MS] [--causal] --json
   {
     type: "marker-critical-path",
     threadHandle, friendlyThreadName, markerHandle, markerIndex, markerName,
@@ -357,6 +357,7 @@ profiler-cli marker critical-path <handle> [--from <handle>] [--max-depth N] [--
     from?: CausalMarkerRef,          // --from: the path starts at this marker's start
     maxDepth,
     follow: "blocking" | "causal",   // "causal" with --causal
+    minSlackMs,                      // --min-slack (default 0)
     segmentCount,                    // segments in the whole path
     omittedSegments,                 // oldest segments left out of `segments` (--max-segments)
     topRunning: [{ label, running, count }],   // running ms of the whole path by what ran,

@@ -34,10 +34,9 @@
  *                     trigger to be on the path instead. Work before an idle
  *                     gap did not delay the
  *                     entry, which would have run in the gap had it been
- *                     ready. When the entry was held back for no longer
- *                     than MIN_DELAY_TO_FOLLOW_MS (0 for now), the work is
- *                     added in the same way, but the walk follows the trigger,
- *                     as below.
+ *                     ready. When the slack is no more than `minSlackMs`
+ *                     (0 unless asked for), the work is added in the same
+ *                     way, but the walk follows the trigger, as below.
  *                     The exception is an entry nested in an interval, which
  *                     is delayed by the part of that interval since the
  *                     trigger. That part is a `blocking` segment and the walk
@@ -196,6 +195,12 @@ export type CriticalPathOptions = {
   follow?: CriticalPathFollow;
   // Where the path starts. Without it the walk goes back as far as it can.
   from?: CriticalPathStart;
+  // An entry that was ready for no longer than this before its thread was
+  // free is treated as having started as soon as it was ready, and the walk
+  // follows its trigger. At 0 (the default) every delay is followed, however
+  // short: when other work happened to be running on a thread as a message
+  // arrived, the path goes through that work.
+  minSlackMs?: number;
 };
 
 export type CriticalPathStart = {
@@ -219,13 +224,6 @@ function ref(occurrence: CausalOccurrence): CriticalPathMarkerRef {
 // Consecutive tasks of a busy thread are this close together. A longer gap
 // means that the thread was idle.
 const MAX_GAP_IN_BUSY_RUN_MS = 0.05;
-
-// An entry that was held back for no longer than this is treated as having
-// started as soon as it was ready, and the path stays on the chain of causes.
-// At 0 every delay is followed, however short: when unrelated work happened to
-// be running on a thread as a message arrived, the path goes through that
-// work. Raise this if that turns out to be too noisy.
-const MIN_DELAY_TO_FOLLOW_MS = 0;
 
 /**
  * The work on the entry's thread that ran right up to the start of the entry
@@ -318,6 +316,7 @@ export function walkCriticalPath(
     recordingStartByThread,
     follow = 'blocking',
     from,
+    minSlackMs = 0,
   }: CriticalPathOptions
 ): CriticalPathWalk {
   const descendants =
@@ -460,7 +459,8 @@ export function walkCriticalPath(
       const switchChain =
         oldest !== undefined &&
         (run[0].end as number) <= entry.time &&
-        entry.time - Math.max(oldest.time, waitStart) > MIN_DELAY_TO_FOLLOW_MS;
+        entry.time - Math.max(oldest.time, waitStart) > 0 &&
+        entry.time - waitStart > minSlackMs;
       accountedMs = 0;
       for (const blocker of run) {
         if (switchChain && blocker === oldest) {
