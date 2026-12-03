@@ -496,11 +496,14 @@ export class ProfileQuerier {
         `Invalid range format: "${rangeName}". Expected a marker handle (e.g., "m-1") or two comma-separated values (e.g., "2.7,3.1" or "ts-6,ts-7")`
       );
     }
-    return {
-      start: this._resolveTimeValue(parts[0]),
-      end: this._resolveTimeValue(parts[1]),
-      markerInfo: undefined,
-    };
+    const start = this._resolveTimeValue(parts[0]);
+    const end = this._resolveTimeValue(parts[1]);
+    if (end < start) {
+      throw new Error(
+        `Invalid range "${rangeName}": it ends before it starts. Put the earlier time first.`
+      );
+    }
+    return { start, end, markerInfo: undefined };
   }
 
   /**
