@@ -816,6 +816,36 @@ MenuButtons--publish--source-code-preset-all-files = All files
 # user has edited the file tree so that it no longer matches any of the others.
 MenuButtons--publish--source-code-preset-custom = Custom
 
+## Shown above the file tree of the "Include source code" option, when some
+## source files can't be included because one of the "Include additional data"
+## options is unchecked. Each is followed by a button that checks that option.
+
+# The files ran on web pages or in extensions, so their code could tell which
+# ones, which the unchecked "Include resource URLs and paths" option removes.
+# Variables:
+#   $fileCount (Number) - Number of source files left out
+MenuButtons--publish--source-code-excluded-by-urls =
+    { $fileCount ->
+        [one] { $fileCount } file from web pages or extensions is left out, since resource URLs aren’t included.
+       *[other] { $fileCount } files from web pages or extensions are left out, since resource URLs aren’t included.
+    }
+# The files belong to extensions, so their code could tell which extensions
+# are installed, which the unchecked "Include extension information" option
+# removes.
+# Variables:
+#   $fileCount (Number) - Number of source files left out
+MenuButtons--publish--source-code-excluded-by-extension =
+    { $fileCount ->
+        [one] { $fileCount } extension file is left out, since extension information isn’t included.
+       *[other] { $fileCount } extension files are left out, since extension information isn’t included.
+    }
+# A button that checks the "Include resource URLs and paths" option, so that the
+# source files of web pages and extensions can be included.
+MenuButtons--publish--source-code-include-urls = Include resource URLs
+# A button that checks the "Include extension information" option, so that the
+# source files of extensions can be included.
+MenuButtons--publish--source-code-include-extension = Include extension information
+
 ## Shown in the file tree of the "Include source code" option.
 
 # A badge next to the name of a file, for files that a source map recovered
@@ -833,6 +863,12 @@ MenuButtons--publish--source-code-from-browser = From { -firefox-brand-name }
 MenuButtons--publish--source-code-from-symbol-server = From symbol server
 # For directories whose files would be loaded from different places.
 MenuButtons--publish--source-code-not-loaded = Not loaded yet
+# For files that can't be included while the "Include resource URLs and paths"
+# option is unchecked, and for directories with such files.
+MenuButtons--publish--source-code-needs-urls = Needs resource URLs
+# For files that can't be included while the "Include extension information"
+# option is unchecked, and for directories with such files.
+MenuButtons--publish--source-code-needs-extension = Needs extension information
 # For files that couldn't be loaded during this session.
 MenuButtons--publish--source-code-file-load-failed = Couldn’t load
 # For files that can't be loaded from here, and for directories where none of

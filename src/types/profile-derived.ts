@@ -814,6 +814,15 @@ export type SourceCodeAvailability =
   | 'UNAVAILABLE';
 
 /**
+ * Why the sharing options leave a source file out of the shared profile, since
+ * its contents would give away what they remove:
+ * - URLS: the URL of the page it ran on, while URLs are left out.
+ * - EXTENSION: which extension it belongs to, while extension information is
+ *   left out.
+ */
+export type SourceCodeExclusion = 'URLS' | 'EXTENSION';
+
+/**
  * One source file offered in the publish panel.
  */
 export type SourceCodeSharingFile = {
@@ -825,6 +834,9 @@ export type SourceCodeSharingFile = {
   availability: SourceCodeAvailability;
   // Where a FETCHABLE file would be fetched from, null for the other files.
   fetchSource: SourceCodeFetchSource | null;
+  // Why the sharing options leave this file out, or null when they don't. An
+  // excluded file is listed but can't be picked.
+  excludedBy: SourceCodeExclusion | null;
   // The size of the file contents before the upload is compressed, or null when
   // we don't have them. This is the length in UTF-16 code units, which matches
   // the UTF-8 size for ASCII.
@@ -859,9 +871,10 @@ export type SourceFileTreeNode = {
   // the user having opened them.
   isFromSourceMap: boolean;
   // Every source index at or below this row that can be picked, so downloaded
-  // or fetchable. A file row can hold several when the same path was loaded
-  // with different contents. This is a view into a buffer shared by the whole
-  // tree, so that the indexes aren't copied into every ancestor.
+  // or fetchable, and not excluded by the sharing options. A file row can hold
+  // several when the same path was loaded with different contents. This is a
+  // view into a buffer shared by the whole tree, so that the indexes aren't
+  // copied into every ancestor.
   sourceIndexes: Int32Array;
   // The size of the contents we have for the files at or below this row.
   uncompressedSize: number;
@@ -870,6 +883,10 @@ export type SourceFileTreeNode = {
   // Where the fetchable files at or below this row would be fetched from, or
   // null when there are none, or when they don't all come from one place.
   fetchSource: SourceCodeFetchSource | null;
+  // Why the sharing options leave out the files at or below this row that
+  // could be picked otherwise, or null when there are none. URLS wins when
+  // they disagree.
+  excludedBy: SourceCodeExclusion | null;
   children: SourceFileTreeNode[];
 };
 
@@ -878,10 +895,14 @@ export type SourceFileTreeNode = {
  * of the panel's source code controls are enabled.
  */
 export type SourceCodeSharingStats = {
-  // The listed files that can be picked, so downloaded or fetchable.
+  // The listed files that can be picked, so downloaded or fetchable, and not
+  // excluded by the sharing options.
   shareableFileCount: number;
   // The listed files that nothing reachable from here can serve.
   unavailableFileCount: number;
+  // The listed files that could be picked if the sharing options didn't leave
+  // them out, by the reason they do.
+  excludedFileCounts: Record<SourceCodeExclusion, number>;
 };
 
 /**

@@ -16,9 +16,17 @@ import {
   getDefaultSourceFilesToShare,
   getSourceCodeFetchState,
   getSourceFilesForPresets,
+  getSourceFilesToShare,
+  getHasExcludedWebCodeOnSelectedThreads,
+  getActiveSourceSharingPreset,
+  getPublishState,
+  getShareableSources,
 } from 'firefox-profiler/selectors/publish';
 import { fetchSourceCode } from './code';
-import { findNarrowestNonEmptyPreset } from 'firefox-profiler/profile-logic/source-sharing';
+import {
+  findNarrowestNonEmptyPreset,
+  findNarrowestPresetWithAnyOf,
+} from 'firefox-profiler/profile-logic/source-sharing';
 import {
   getDataSource,
   getProfileNameForStorage,
@@ -37,7 +45,10 @@ import {
   getLocalTracksByPid,
 } from 'firefox-profiler/selectors/profile';
 import { viewProfile } from './receive-profile';
-import { ensureExists } from 'firefox-profiler/utils/types';
+import {
+  assertExhaustiveCheck,
+  ensureExists,
+} from 'firefox-profiler/utils/types';
 import { extractProfileTokenFromJwt } from 'firefox-profiler/utils/jwt';
 import { withHistoryReplaceStateSync } from 'firefox-profiler/app-logic/url-handling';
 import { persistUploadedProfileInformationToDb } from 'firefox-profiler/app-logic/uploaded-profiles-db';
@@ -68,6 +79,7 @@ import type {
   SharingMode,
   IndexIntoSourceTable,
   OfferedSourceSharingPreset,
+  SourceCodeExclusion,
 } from 'firefox-profiler/types';
 import { compress } from 'firefox-profiler/utils/gz';
 import { serializeProfileToJsonString } from 'firefox-profiler/profile-logic/process-profile';
@@ -400,15 +412,93 @@ export function encodeSanitizedProfile(
 /**
  * Turn the "Include source code" option on, starting from the narrowest
  * preset that picks something, so that opting in shares as little as possible.
+ * When `requiredSources` is given, it starts from the narrowest preset that
+ * picks one of them instead, other than "All files", or picks nothing if none
+ * does. Returns whether it picked any file.
  */
-export function turnOnSourceCodeSharing(mode: SharingMode): ThunkAction<void> {
+export function turnOnSourceCodeSharing(
+  mode: SharingMode,
+  requiredSources: ReadonlySet<IndexIntoSourceTable> | null = null
+): ThunkAction<boolean> {
   return (dispatch, getState) => {
     const filesForPresets = getSourceFilesForPresets(getState(), mode);
-    const preset = findNarrowestNonEmptyPreset(filesForPresets);
+    const preset =
+      requiredSources === null
+        ? findNarrowestNonEmptyPreset(filesForPresets)
+        : findNarrowestPresetWithAnyOf(filesForPresets, requiredSources);
     if (preset === null) {
-      return;
+      return false;
+    }
+    // When the sharing options leave out the web code of the selected
+    // threads, the wider presets would pick only the browser's own code,
+    // which is rarely what the user is after. Pick nothing, so that the panel
+    // can say why.
+    if (
+      preset !== 'current-file' &&
+      preset !== 'web-code' &&
+      getHasExcludedWebCodeOnSelectedThreads(getState(), mode)
+    ) {
+      return false;
     }
     dispatch(updateSourceFilesToShare(mode, filesForPresets[preset], preset));
+    dispatch(encodeSanitizedProfile(mode));
+    return true;
+  };
+}
+
+/**
+ * Check the sharing option that leaves out some source files, so that they can
+ * be picked. Getting those files in is what the user is after, so when no file
+ * is picked yet, also turn the "Include source code" option on if that picks
+ * some of them, and when the user picked a preset, pick the files that the
+ * preset now covers. A selection made in the file tree keeps its files.
+ */
+export function includeExcludedSourceCode(
+  mode: SharingMode,
+  exclusion: SourceCodeExclusion
+): ThunkAction<void> {
+  return (dispatch, getState) => {
+    // Only a preset the user picked is widened. One that the selection merely
+    // matches while files are left out isn't.
+    const pickedPreset =
+      getPublishState(getState()).sourceFileSelection[mode]?.preset ?? null;
+    const presetToWiden =
+      getActiveSourceSharingPreset(getState(), mode) === pickedPreset
+        ? pickedPreset
+        : null;
+    const shareableBefore = getShareableSources(getState(), mode);
+    switch (exclusion) {
+      case 'URLS':
+        dispatch(updateSharingOption(mode, 'includeUrls', true));
+        break;
+      case 'EXTENSION':
+        dispatch(updateSharingOption(mode, 'includeExtension', true));
+        break;
+      default:
+        throw assertExhaustiveCheck(exclusion);
+    }
+    if (getSourceFilesToShare(getState(), mode).size === 0) {
+      // The notice counts the files of every thread, but the presets only
+      // cover the selected ones. Don't start sharing unrelated files.
+      const newlyShareable = new Set(
+        Array.from(getShareableSources(getState(), mode)).filter(
+          (sourceIndex) => !shareableBefore.has(sourceIndex)
+        )
+      );
+      if (dispatch(turnOnSourceCodeSharing(mode, newlyShareable))) {
+        // Turning it on already encodes the profile.
+        return;
+      }
+    } else if (presetToWiden !== null) {
+      const filesForPresets = getSourceFilesForPresets(getState(), mode);
+      dispatch(
+        updateSourceFilesToShare(
+          mode,
+          filesForPresets[presetToWiden],
+          presetToWiden
+        )
+      );
+    }
     dispatch(encodeSanitizedProfile(mode));
   };
 }

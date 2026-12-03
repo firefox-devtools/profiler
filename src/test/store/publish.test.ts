@@ -12,6 +12,7 @@ import {
   fetchSourceFilesToShare,
   cancelSourceCodeFetch,
   turnOnSourceCodeSharing,
+  includeExcludedSourceCode,
   revertToPrePublishedState,
 } from '../../actions/publish';
 import {
@@ -37,6 +38,7 @@ import {
   getSourceCodeSharingStats,
   getSourceCodeFetchState,
   getActiveSourceSharingPreset,
+  getSourceFilesForSelectedThreads,
   getSourceFilesForPresets,
   getUploadPhase,
   getUploadError,
@@ -527,8 +529,14 @@ describe('getRemoveProfileInformation', function () {
 
       dispatch(updateSharingOption('upload', 'includeUrls', false));
       expect(
-        getSourceCodeSharingFiles(getState(), 'upload').map(({ path }) => path)
-      ).toEqual([LOCAL_FILE]);
+        getSourceCodeSharingFiles(getState(), 'upload').map(
+          ({ path, excludedBy }) => [path, excludedBy]
+        )
+      ).toEqual([
+        ['https://example.com/app.js', 'URLS'],
+        [LOCAL_FILE, null],
+      ]);
+      expect(getSourceFilesToShare(getState(), 'upload')).toEqual(new Set([1]));
       expect(
         getSanitizedProfile(getState(), 'upload').profile.shared.sources.content
       ).toEqual([null, SOURCE]);
@@ -572,6 +580,161 @@ describe('getRemoveProfileInformation', function () {
       expect(getActiveSourceSharingPreset(getState(), 'upload')).toBe(
         'web-code'
       );
+    });
+
+    describe('in a profile that is sanitized by default', function () {
+      function setupReleaseProfile(...textSamples: string[]) {
+        const { profile } = getProfileFromTextSamples(...textSamples);
+        profile.meta.updateChannel = 'release';
+        profile.shared.sources.content.fill(SOURCE);
+        const store = storeWithProfile(profile);
+        store.dispatch(changeSelectedThreads(new Set([0])));
+        const pathsOf = (sourceIndexes: ReadonlySet<IndexIntoSourceTable>) =>
+          getSourceCodeSharingFiles(store.getState(), 'upload')
+            .filter(({ sourceIndex }) => sourceIndexes.has(sourceIndex))
+            .map(({ path }) => path);
+        return { ...store, pathsOf };
+      }
+
+      it('does not pick the browser’s own code when the web code is left out', function () {
+        const { getState, dispatch } = setupReleaseProfile(`
+          page[file:https://example.com/app.js]
+          internal[file:resource://gre/modules/Foo.sys.mjs]
+          native[file:${LOCAL_FILE}]
+        `);
+        expect(
+          getSourceCodeSharingStats(getState(), 'upload').excludedFileCounts
+        ).toEqual({ URLS: 1, EXTENSION: 0 });
+
+        expect(dispatch(turnOnSourceCodeSharing('upload'))).toBe(false);
+        expect(getSourceFilesToShare(getState(), 'upload')).toEqual(new Set());
+      });
+
+      it('picks the web code once URLs are included from the source code section', function () {
+        const { getState, dispatch, pathsOf } = setupReleaseProfile(`
+          page[file:https://example.com/app.js]
+          internal[file:resource://gre/modules/Foo.sys.mjs]
+        `);
+        dispatch(includeExcludedSourceCode('upload', 'URLS'));
+
+        expect(getCheckedSharingOptions(getState(), 'upload').includeUrls).toBe(
+          true
+        );
+        expect(getActiveSourceSharingPreset(getState(), 'upload')).toBe(
+          'web-code'
+        );
+        expect(pathsOf(getSourceFilesToShare(getState(), 'upload'))).toEqual([
+          'https://example.com/app.js',
+        ]);
+      });
+
+      it('picks the web code once URLs are included while the source view shows browser code', function () {
+        const { getState, dispatch, pathsOf } = setupReleaseProfile(`
+          page[file:https://example.com/app.js]
+          internal[file:resource://gre/modules/Foo.sys.mjs]
+        `);
+        const internalFile = ensureExists(
+          getSourceCodeSharingFiles(getState(), 'upload').find(
+            (file) => file.path === 'resource://gre/modules/Foo.sys.mjs'
+          )
+        );
+        // The source view keeps its file once the bottom box is closed, so the
+        // "Current file" preset still picks it, but nothing is picked by default.
+        dispatch(openSourceView(internalFile.sourceIndex));
+        dispatch(closeBottomBox());
+        dispatch(includeExcludedSourceCode('upload', 'URLS'));
+
+        expect(getActiveSourceSharingPreset(getState(), 'upload')).toBe(
+          'web-code'
+        );
+        expect(pathsOf(getSourceFilesToShare(getState(), 'upload'))).toEqual([
+          'https://example.com/app.js',
+        ]);
+      });
+
+      it('picks the files that the preset covers once URLs are included', function () {
+        const { getState, dispatch, pathsOf } = setupReleaseProfile(`
+          page[file:https://example.com/app.js]
+          native[file:${LOCAL_FILE}]
+        `);
+        dispatch(
+          updateSourceFilesToShare(
+            'upload',
+            getSourceFilesForSelectedThreads(getState(), 'upload'),
+            'selected-threads'
+          )
+        );
+        dispatch(includeExcludedSourceCode('upload', 'URLS'));
+        expect(getActiveSourceSharingPreset(getState(), 'upload')).toBe(
+          'selected-threads'
+        );
+        expect(pathsOf(getSourceFilesToShare(getState(), 'upload'))).toEqual([
+          'https://example.com/app.js',
+          LOCAL_FILE,
+        ]);
+      });
+
+      it('keeps the files picked in the tree when URLs are included', function () {
+        const { getState, dispatch, pathsOf } = setupReleaseProfile(`
+          a[file:https://example.com/a.js]
+          b[file:https://example.com/b.js]
+          native[file:${LOCAL_FILE}]
+        `);
+        dispatch(updateSharingOption('upload', 'includeUrls', true));
+        const sourceIndexOf = (path: string) =>
+          ensureExists(
+            getSourceCodeSharingFiles(getState(), 'upload').find(
+              (file) => file.path === path
+            )
+          ).sourceIndex;
+        dispatch(
+          updateSourceFilesToShare(
+            'upload',
+            new Set([
+              sourceIndexOf('https://example.com/a.js'),
+              sourceIndexOf(LOCAL_FILE),
+            ])
+          )
+        );
+        // Without URLs, what's left of the selection matches the selected
+        // threads preset, which the user didn't pick.
+        dispatch(updateSharingOption('upload', 'includeUrls', false));
+        dispatch(includeExcludedSourceCode('upload', 'URLS'));
+        expect(pathsOf(getSourceFilesToShare(getState(), 'upload'))).toEqual([
+          'https://example.com/a.js',
+          LOCAL_FILE,
+        ]);
+      });
+
+      it('does not start sharing unrelated files when URLs are included', function () {
+        const { getState, dispatch } = setupReleaseProfile(
+          `native[file:${LOCAL_FILE}]`,
+          `page[file:https://example.com/app.js]`
+        );
+        expect(
+          getSourceCodeSharingStats(getState(), 'upload').excludedFileCounts
+            .URLS
+        ).toBe(1);
+        // The web file is on a thread that isn't selected, so the presets
+        // would only pick the local file.
+        dispatch(includeExcludedSourceCode('upload', 'URLS'));
+        expect(getSourceFilesToShare(getState(), 'upload')).toEqual(new Set());
+      });
+
+      it('picks the browser’s own code when the threads ran no web code', function () {
+        const { getState, dispatch, pathsOf } = setupReleaseProfile(`
+          internal[file:resource://gre/modules/Foo.sys.mjs]
+          native[file:${LOCAL_FILE}]
+        `);
+        expect(dispatch(turnOnSourceCodeSharing('upload'))).toBe(true);
+        expect(getActiveSourceSharingPreset(getState(), 'upload')).toBe(
+          'selected-threads'
+        );
+        expect(pathsOf(getSourceFilesToShare(getState(), 'upload'))).toEqual([
+          'resource://gre/modules/Foo.sys.mjs',
+          LOCAL_FILE,
+        ]);
+      });
     });
   });
 });

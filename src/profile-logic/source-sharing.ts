@@ -28,6 +28,7 @@ import type {
   Profile,
   RawThread,
   SourceCodeAvailability,
+  SourceCodeExclusion,
   SourceCodeFetchSource,
   SourceCodeSharingCandidate,
   SourceCodeSharingFile,
@@ -289,33 +290,23 @@ export function computeFetchableSources(
 }
 
 /**
- * The shareable source files anywhere on the given threads' stacks, not only in
- * the leaf frames.
+ * The source files anywhere on the given threads' stacks, not only in the leaf
+ * frames.
  */
 export function computeSourcesForThreads(
   profile: Profile,
-  threadIndexes: ReadonlySet<ThreadIndex>,
-  shareableSources: ReadonlySet<IndexIntoSourceTable>
+  threadIndexes: ReadonlySet<ThreadIndex>
 ): Set<IndexIntoSourceTable> {
-  const sources = new Set<IndexIntoSourceTable>();
-  if (threadIndexes.size === 0 || shareableSources.size === 0) {
-    return sources;
+  if (threadIndexes.size === 0) {
+    return new Set();
   }
-
   const threads = Array.from(threadIndexes, (threadIndex) =>
     ensureExists(
       profile.threads[threadIndex],
       'The selected thread index is out of range.'
     )
   );
-
-  const sourcesOnStacks = _computeSourcesOnStacks(profile, threads);
-  for (const source of sourcesOnStacks) {
-    if (shareableSources.has(source)) {
-      sources.add(source);
-    }
-  }
-  return sources;
+  return _computeSourcesOnStacks(profile, threads);
 }
 
 /**
@@ -368,26 +359,34 @@ export function computeSourceCodeSharingCandidates(
 /**
  * The candidates that make it into the shared profile. Sanitizing drops the
  * files that only the removed threads, tabs or time ranges used, which
- * `oldSourceToNewSourcePlusOne` tells, or null when it dropped none. The
- * sharing options also leave out the files whose contents would give away
- * what they remove: the URL of the page a file ran on, or which extension it
- * belongs to.
+ * `oldSourceToNewSourcePlusOne` tells, or null when it dropped none.
  */
 export function filterSourceCodeSharingCandidates(
   candidates: SourceCodeSharingCandidate[],
-  { includeUrls, includeExtension }: CheckedSharingOptions,
   oldSourceToNewSourcePlusOne: Int32Array | null
 ): SourceCodeSharingCandidate[] {
-  if (includeUrls && includeExtension && oldSourceToNewSourcePlusOne === null) {
+  if (oldSourceToNewSourcePlusOne === null) {
     return candidates;
   }
   return candidates.filter(
-    (candidate) =>
-      (includeUrls || !candidate.hasRemovableUrl) &&
-      (includeExtension || !candidate.isFromExtension) &&
-      (oldSourceToNewSourcePlusOne === null ||
-        oldSourceToNewSourcePlusOne[candidate.sourceIndex] !== 0)
+    (candidate) => oldSourceToNewSourcePlusOne[candidate.sourceIndex] !== 0
   );
+}
+
+// Why the sharing options leave out a file, whose contents would give away
+// what they remove: the URL of the page it ran on, or which extension it
+// belongs to.
+function _exclusionForCandidate(
+  candidate: SourceCodeSharingCandidate,
+  { includeUrls, includeExtension }: CheckedSharingOptions
+): SourceCodeExclusion | null {
+  if (!includeUrls && candidate.hasRemovableUrl) {
+    return 'URLS';
+  }
+  if (!includeExtension && candidate.isFromExtension) {
+    return 'EXTENSION';
+  }
+  return null;
 }
 
 /**
@@ -460,6 +459,7 @@ export function computeSourceTreeRootWeights(
  */
 export function computeSourceCodeSharingFiles(
   candidates: SourceCodeSharingCandidate[],
+  sharingOptions: CheckedSharingOptions,
   contents: Map<IndexIntoSourceTable, string>,
   fetchableSources: Map<IndexIntoSourceTable, SourceCodeFetchSource>,
   failedSources: ReadonlySet<IndexIntoSourceTable>
@@ -487,6 +487,7 @@ export function computeSourceCodeSharingFiles(
       isFromSourceMap: candidate.isFromSourceMap,
       availability,
       fetchSource,
+      excludedBy: _exclusionForCandidate(candidate, sharingOptions),
       uncompressedSize: fileContents !== undefined ? fileContents.length : null,
     };
   });
@@ -495,30 +496,23 @@ export function computeSourceCodeSharingFiles(
 export function computeSourceCodeSharingStats(
   files: SourceCodeSharingFile[]
 ): SourceCodeSharingStats {
-  let downloadedFileCount = 0;
-  let fetchableFileCount = 0;
+  let shareableFileCount = 0;
   let unavailableFileCount = 0;
+  const excludedFileCounts = { URLS: 0, EXTENSION: 0 };
   for (const file of files) {
-    switch (file.availability) {
-      case 'DOWNLOADED':
-        downloadedFileCount++;
-        break;
-      case 'FETCHABLE':
-        fetchableFileCount++;
-        break;
-      case 'UNAVAILABLE':
-        unavailableFileCount++;
-        break;
-      case 'FAILED':
-        break;
-      default:
-        throw assertExhaustiveCheck(file.availability);
+    if (file.availability === 'UNAVAILABLE') {
+      unavailableFileCount++;
+    }
+    if (!_isShareable(file.availability)) {
+      continue;
+    }
+    if (file.excludedBy === null) {
+      shareableFileCount++;
+    } else {
+      excludedFileCounts[file.excludedBy]++;
     }
   }
-  return {
-    shareableFileCount: downloadedFileCount + fetchableFileCount,
-    unavailableFileCount,
-  };
+  return { shareableFileCount, unavailableFileCount, excludedFileCounts };
 }
 
 function _isShareable(availability: SourceCodeAvailability): boolean {
@@ -534,20 +528,41 @@ function _isShareable(availability: SourceCodeAvailability): boolean {
   }
 }
 
+// Whether the user can pick the file: it's downloaded or will be fetched when
+// sharing, and the sharing options don't leave it out.
+function _isPickable(file: SourceCodeSharingFile): boolean {
+  return _isShareable(file.availability) && file.excludedBy === null;
+}
+
 /**
  * The files the user can pick: the downloaded ones and the ones that will be
- * fetched when sharing.
+ * fetched when sharing, unless the sharing options leave them out.
  */
 export function computeShareableSources(
   files: SourceCodeSharingFile[]
 ): Set<IndexIntoSourceTable> {
   const shareable = new Set<IndexIntoSourceTable>();
   for (const file of files) {
-    if (_isShareable(file.availability)) {
+    if (_isPickable(file)) {
       shareable.add(file.sourceIndex);
     }
   }
   return shareable;
+}
+
+/**
+ * The files the user could pick if the sharing options didn't leave them out.
+ */
+export function computeExcludedSources(
+  files: SourceCodeSharingFile[]
+): Set<IndexIntoSourceTable> {
+  const excluded = new Set<IndexIntoSourceTable>();
+  for (const file of files) {
+    if (file.excludedBy !== null && _isShareable(file.availability)) {
+      excluded.add(file.sourceIndex);
+    }
+  }
+  return excluded;
 }
 
 // A directory or file while the tree is still being built.
@@ -603,7 +618,7 @@ export function buildSourceFileTree(
 
   let shareableCount = 0;
   for (const file of files) {
-    if (_isShareable(file.availability)) {
+    if (_isPickable(file)) {
       shareableCount++;
     }
   }
@@ -694,6 +709,12 @@ function _finishTreeNode(
     fetchSource =
       fetchSource === undefined || fetchSource === source ? source : null;
   };
+  let excludedBy: SourceCodeExclusion | null = null;
+  const mergeExcludedBy = (exclusion: SourceCodeExclusion | null) => {
+    if (exclusion !== null && excludedBy !== 'URLS') {
+      excludedBy = exclusion;
+    }
+  };
   for (const file of files) {
     if (
       availability === null ||
@@ -701,9 +722,13 @@ function _finishTreeNode(
     ) {
       availability = file.availability;
     }
-    if (_isShareable(file.availability)) {
-      sourceIndexes.buffer[sourceIndexes.length++] = file.sourceIndex;
+    if (!_isPickable(file)) {
+      if (_isShareable(file.availability)) {
+        mergeExcludedBy(file.excludedBy);
+      }
+      continue;
     }
+    sourceIndexes.buffer[sourceIndexes.length++] = file.sourceIndex;
     switch (file.availability) {
       case 'DOWNLOADED':
         uncompressedSize += file.uncompressedSize ?? 0;
@@ -740,6 +765,7 @@ function _finishTreeNode(
     if (child.fetchableFileCount > 0) {
       mergeFetchSource(child.fetchSource);
     }
+    mergeExcludedBy(child.excludedBy);
   }
 
   return {
@@ -754,6 +780,7 @@ function _finishTreeNode(
     downloadedFileCount,
     fetchableFileCount,
     fetchSource: fetchSource ?? null,
+    excludedBy,
     children,
   };
 }
@@ -812,6 +839,26 @@ export function findNarrowestNonEmptyPreset(
   return (
     OFFERED_SOURCE_SHARING_PRESETS.find(
       (preset) => filesForPresets[preset].size > 0
+    ) ?? null
+  );
+}
+
+// The narrowest preset that picks any of `sourceIndexes`, or null if none does.
+// "All files" never counts, since it isn't limited to the selected threads.
+export function findNarrowestPresetWithAnyOf(
+  filesForPresets: Record<
+    OfferedSourceSharingPreset,
+    ReadonlySet<IndexIntoSourceTable>
+  >,
+  sourceIndexes: ReadonlySet<IndexIntoSourceTable>
+): OfferedSourceSharingPreset | null {
+  return (
+    OFFERED_SOURCE_SHARING_PRESETS.find(
+      (preset) =>
+        preset !== 'all-files' &&
+        Array.from(sourceIndexes).some((sourceIndex) =>
+          filesForPresets[preset].has(sourceIndex)
+        )
     ) ?? null
   );
 }
