@@ -82,6 +82,7 @@ export function permalinkViewForCommand(command: ClientCommand): PermalinkView {
     case 'function':
       return { tab: 'calltree', strategy: command.strategy };
     case 'counter':
+    case 'screenshot':
     case 'sample':
     case 'strategy':
     case 'zoom':

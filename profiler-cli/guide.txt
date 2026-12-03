@@ -112,6 +112,10 @@ CORE WORKFLOW
     profiler-cli marker info m-1234 m-1240   Several markers in one call (one record per handle)
     profiler-cli marker info m-1234..m-1240  Inclusive range of handles, e.g. consecutive list rows
     profiler-cli marker stack m-1234         Full stack trace at the time of a marker
+    profiler-cli screenshot list             Screenshot frames of the view (m-N handles), by window
+    profiler-cli screenshot save m-88 -o dir           Save a frame as an image file you can look at
+    profiler-cli screenshot save --range m-500 -o dir  Every frame on screen during jank m-500
+    profiler-cli screenshot save --at 2.5 -o dir       The frame on screen at 2.5s, one per window
     profiler-cli function info f-12          Function details (source location, library)
     profiler-cli function expand f-12        Show full untruncated function name
     profiler-cli function annotate f-12      Annotated source with per-line self/total timing

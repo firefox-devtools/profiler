@@ -55,11 +55,17 @@ import type {
   SourceMapSourcesResult,
   ApplySourceMapResult,
   ProfileSaveResult,
+  ScreenshotListResult,
+  ScreenshotSaveResult,
+  ScreenshotSize,
+  ScreenshotWindow,
 } from './protocol';
+import { dirname } from 'path';
 import type { StartEndRange } from 'firefox-profiler/types';
 import { assertExhaustiveCheck } from 'firefox-profiler/utils/types';
 import { truncateFunctionName } from '../../src/profile-query/function-list';
 import { describeSpec } from '../../src/profile-query/filter-stack';
+import { NO_SCREENSHOTS_IN_PROFILE_MESSAGE } from '../../src/profile-query/screenshots';
 import {
   formatTimestamp as formatDuration,
   formatSeconds,
@@ -2677,4 +2683,105 @@ export function formatProfileSaveResult(
     'jslb-gz': 'gzipped JSON slabs',
   };
   return `Saved profile to ${result.path} (${FORMAT_NAMES[result.format]}, ${formatBytes(result.bytes)}).`;
+}
+
+function formatScreenshotSize(size: ScreenshotSize | undefined): string {
+  return size === undefined ? '' : `${size.width}×${size.height}`;
+}
+
+function formatScreenshotWindow(window: ScreenshotWindow): string {
+  return `"${window.name}" on ${window.threadHandle} (${window.threadName})`;
+}
+
+export function formatScreenshotListResult(
+  result: WithContext<ScreenshotListResult>
+): string {
+  const formatTimestamp = createTimestampFormatter(result.context);
+  const lines = [formatContextHeader(result.context), ''];
+
+  if (result.windows.length === 0) {
+    lines.push(
+      result.profileHasScreenshots
+        ? 'No screenshots matched in the current view.'
+        : NO_SCREENSHOTS_IN_PROFILE_MESSAGE
+    );
+    return lines.join('\n');
+  }
+
+  if (result.at !== undefined) {
+    lines.push(`Screenshots on screen at ${formatTimestamp(result.at)}:`);
+  } else if (result.range !== undefined) {
+    lines.push(
+      `Screenshots from ${formatTimestamp(result.range.start)} to ${formatTimestamp(result.range.end)}:`
+    );
+  } else {
+    lines.push('Screenshots in the current view:');
+  }
+
+  for (const { window, frames } of result.windows) {
+    const windowSize = formatScreenshotSize(window.size);
+    lines.push(
+      '',
+      `${formatScreenshotWindow(window)}: ${window.frameCount} ${window.frameCount === 1 ? 'frame' : 'frames'}` +
+        `${windowSize ? `, ${windowSize}` : ''}, ${formatTimestamp(window.start)} - ${formatTimestamp(window.end)}`
+    );
+    for (const frame of frames) {
+      const startStr = `t=${formatTimestamp(frame.start)}`;
+      const durationStr =
+        frame.duration === null ? 'instant' : formatDuration(frame.duration);
+      const frameSize = formatScreenshotSize(frame.size);
+      // The size only changes when the window is resized, so only show it then.
+      const sizeSuffix =
+        frameSize && frameSize !== windowSize ? `  ${frameSize}` : '';
+      lines.push(
+        `  ${frame.markerHandle.padEnd(8)}  ${startStr.padEnd(14)}  ${durationStr}${sizeSuffix}`
+      );
+    }
+    const omitted = window.frameCount - frames.length;
+    if (omitted > 0) {
+      lines.push(
+        `  ... (${omitted} more frames: showing the first ${frames.length} of ${window.frameCount}. Use --limit 0 to list all of them.)`
+      );
+    }
+  }
+
+  lines.push(
+    '',
+    "Save frames as images with 'profiler-cli screenshot save <m-N> -o <dir>'."
+  );
+  return lines.join('\n');
+}
+
+// Saving a range can write hundreds of files, all in the same directory.
+const MAX_LISTED_SAVED_SCREENSHOTS = 10;
+
+export function formatScreenshotSaveResult(
+  result: WithContext<ScreenshotSaveResult>
+): string {
+  let fileCount = 0;
+  let totalBytes = 0;
+  for (const { files } of result.windows) {
+    for (const file of files) {
+      fileCount++;
+      totalBytes += file.bytes;
+    }
+  }
+
+  const lines = [
+    `Saved ${fileCount} ${fileCount === 1 ? 'screenshot' : 'screenshots'} (${formatBytes(totalBytes)}):`,
+  ];
+  for (const { window, files } of result.windows) {
+    lines.push(`${formatScreenshotWindow(window)}:`);
+    for (const file of files.slice(0, MAX_LISTED_SAVED_SCREENSHOTS)) {
+      const size = formatScreenshotSize(file.size);
+      lines.push(`  ${file.path}${size ? `  ${size}` : ''}`);
+    }
+    const omitted = files.length - MAX_LISTED_SAVED_SCREENSHOTS;
+    if (omitted > 0) {
+      lines.push(
+        `  ... and ${omitted} more in ${dirname(files[files.length - 1].path)} (--json lists them all)`
+      );
+    }
+  }
+  return lines.join('\n');
 }
