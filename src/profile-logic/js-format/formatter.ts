@@ -864,12 +864,19 @@ const PARTIAL_TREE_MARGIN = 500;
 // The minimum time to parse before reporting progress, in milliseconds.
 const MIN_STEP_DURATION = 50;
 
+// How many times as long as the last walk each step parses for. Each walk
+// starts from the beginning of the code, and each step makes the main thread
+// apply the edits to the whole code. So a lower factor means more steps and
+// more work that is done again.
+const STEP_DURATION_PER_WALK_DURATION = 16;
+
 /**
  * Formats the code in steps, and calls onProgress after each step. The code
  * is parsed incrementally. After each step, the format edits are computed by
  * walking the partial syntax tree from the start, because the formatting
  * state depends on all the code before it. To keep this overhead low, each
- * step parses for at least four times as long as the last walk took.
+ * step parses for at least STEP_DURATION_PER_WALK_DURATION times as long as
+ * the last walk took.
  *
  * The edits of a step can differ from the edits of the previous step, if the
  * partial syntax tree of the previous step was wrong. So onProgress gets the
@@ -912,7 +919,10 @@ export function formatJsCodeIncrementally(
       const walkStart = performance.now();
       const edits = computeFormatEdits(code, tree, rangeEnd);
       const walkDuration = performance.now() - walkStart;
-      stepDuration = Math.max(MIN_STEP_DURATION, walkDuration * 4);
+      stepDuration = Math.max(
+        MIN_STEP_DURATION,
+        walkDuration * STEP_DURATION_PER_WALK_DURATION
+      );
       const keptEditCount = countCommonFormatEdits(prevEdits, edits);
       formattedUpTo = Math.min(rangeEnd, code.length);
       onProgress(
