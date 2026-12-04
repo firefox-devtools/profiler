@@ -33,6 +33,7 @@ import {
   getSanitizedProfile,
   getSanitizedProfileEncodingState,
   getSourceFilesToShare,
+  getSourceFilesToFetch,
   getSourceCodeSharingFiles,
   getHasSourceCodeToShare,
   getSourceCodeSharingStats,
@@ -1085,6 +1086,57 @@ describe('attemptToPublish', function () {
           getSanitizedProfile(getState(), 'download').profile.shared.sources
             .content
         ).toEqual([NATIVE_SOURCE]);
+      });
+
+      it('also downloads the files picked while downloading', async function () {
+        const OTHER_FILE = '/home/user/moz/mozilla-central/dom/base/Other.cpp';
+        const resolvers = new Map<string, (source: string) => void>();
+        const { profile } = getProfileFromTextSamples(
+          `A[file:${LOCAL_FILE}][lib:xul][address:1234]  B[file:${OTHER_FILE}][lib:xul][address:5678]`
+        );
+        const { sources, stringArray } = profile.shared;
+        const sourceIndexFor = (file: string) =>
+          sources.filename.findIndex((index) => stringArray[index] === file);
+        const store = storeWithProfile(profile);
+        connectFakeBrowser(
+          store,
+          (requestJson) =>
+            new Promise((resolve) =>
+              resolvers.set(JSON.parse(requestJson).file, resolve)
+            )
+        );
+        // Resolves once the browser got asked for the file.
+        const waitForRequest = async (file: string) => {
+          while (!resolvers.has(file)) {
+            await new Promise((resolve) => setTimeout(resolve, 0));
+          }
+          return ensureExists(resolvers.get(file));
+        };
+        const { dispatch, getState } = store;
+        const localSourceIndex = sourceIndexFor(LOCAL_FILE);
+        const otherSourceIndex = sourceIndexFor(OTHER_FILE);
+
+        dispatch(
+          updateSourceFilesToShare('download', new Set([localSourceIndex]))
+        );
+        const fetchResult = dispatch(fetchSourceFilesToShare('download'));
+        const resolveLocalFetch = await waitForRequest(LOCAL_FILE);
+        dispatch(
+          updateSourceFilesToShare(
+            'download',
+            new Set([localSourceIndex, otherSourceIndex])
+          )
+        );
+        resolveLocalFetch('void Local() {}');
+        (await waitForRequest(OTHER_FILE))('void Other() {}');
+
+        expect(await fetchResult).toEqual({ wasCancelled: false });
+        expect(getSourceFilesToFetch(getState(), 'download').size).toBe(0);
+        expect(
+          getSanitizedProfile(getState(), 'download').profile.shared.sources
+            .content
+        ).toEqual(['void Local() {}', 'void Other() {}']);
+        await waitForEncodings(getState());
       });
 
       it('downloads the picked files before uploading', async function () {

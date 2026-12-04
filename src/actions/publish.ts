@@ -525,46 +525,62 @@ export function fetchSourceFilesToShare(
   mode: SharingMode
 ): ThunkAction<Promise<SourceCodeFetchResult>> {
   return async (dispatch, getState) => {
-    const state = getState();
-    const sourceIndexes = Array.from(getSourceFilesToFetch(state, mode));
-    if (sourceIndexes.length === 0) {
+    if (getSourceFilesToFetch(getState(), mode).size === 0) {
       return { wasCancelled: false };
     }
 
-    const { generation } = getSourceCodeFetchState(state, mode);
+    const { generation } = getSourceCodeFetchState(getState(), mode);
     const isCancelled = () =>
       getSourceCodeFetchState(getState(), mode).generation !== generation;
     const archiveCache = new Map<string, Promise<Uint8Array>>();
+    const attempted = new Set<IndexIntoSourceTable>();
 
-    dispatch({
-      type: 'SOURCE_CODE_FETCH_STARTED',
-      mode,
-      totalCount: sourceIndexes.length,
-    });
-
-    let completedCount = 0;
-    let nextIndex = 0;
-
-    const fetchOne = async (sourceIndex: IndexIntoSourceTable) => {
-      // The outcome goes into the cache even after a cancellation, so that
-      // the source view doesn't show the file as loading forever.
-      await dispatch(fetchSourceCode(sourceIndex, archiveCache));
-      if (!isCancelled()) {
-        completedCount++;
-        dispatch({ type: 'SOURCE_CODE_FETCH_PROGRESS', mode, completedCount });
+    // The panel stays editable meanwhile, so the files picked during a round
+    // get fetched in another one. A file is only tried once.
+    let sourceIndexes = Array.from(getSourceFilesToFetch(getState(), mode));
+    while (sourceIndexes.length > 0 && !isCancelled()) {
+      const roundSourceIndexes = sourceIndexes;
+      for (const sourceIndex of roundSourceIndexes) {
+        attempted.add(sourceIndex);
       }
-    };
+      dispatch({
+        type: 'SOURCE_CODE_FETCH_STARTED',
+        mode,
+        totalCount: roundSourceIndexes.length,
+      });
 
-    const worker = async () => {
-      while (nextIndex < sourceIndexes.length && !isCancelled()) {
-        await fetchOne(sourceIndexes[nextIndex++]);
-      }
-    };
-    const workerCount = Math.min(
-      SOURCE_CODE_FETCH_CONCURRENCY,
-      sourceIndexes.length
-    );
-    await Promise.all(Array.from({ length: workerCount }, worker));
+      let completedCount = 0;
+      let nextIndex = 0;
+
+      const fetchOne = async (sourceIndex: IndexIntoSourceTable) => {
+        // The outcome goes into the cache even after a cancellation, so that
+        // the source view doesn't show the file as loading forever.
+        await dispatch(fetchSourceCode(sourceIndex, archiveCache));
+        if (!isCancelled()) {
+          completedCount++;
+          dispatch({
+            type: 'SOURCE_CODE_FETCH_PROGRESS',
+            mode,
+            completedCount,
+          });
+        }
+      };
+
+      const worker = async () => {
+        while (nextIndex < roundSourceIndexes.length && !isCancelled()) {
+          await fetchOne(roundSourceIndexes[nextIndex++]);
+        }
+      };
+      const workerCount = Math.min(
+        SOURCE_CODE_FETCH_CONCURRENCY,
+        roundSourceIndexes.length
+      );
+      await Promise.all(Array.from({ length: workerCount }, worker));
+
+      sourceIndexes = Array.from(
+        getSourceFilesToFetch(getState(), mode)
+      ).filter((sourceIndex) => !attempted.has(sourceIndex));
+    }
 
     // The profile to share has changed, even after a cancellation since the
     // fetches that were in flight still landed in the cache.
