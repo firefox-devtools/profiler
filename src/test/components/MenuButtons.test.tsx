@@ -1045,6 +1045,37 @@ describe('app/MenuButtons', function () {
         ]);
       });
 
+      it('saves a picked file that finished loading in the source view', async () => {
+        const source = 'void nsFoo::Bar() {}';
+        const getJSSource = jest.fn(async () => source);
+        const { dispatch, getState, waitForEncoding } =
+          await setupForSaving(getJSSource);
+
+        act(() => {
+          dispatch(
+            finishLoadingSourceCode(
+              1,
+              source,
+              getSourceCodeCacheGeneration(getState())
+            )
+          );
+        });
+        await waitForEncoding();
+
+        const encodingState = getSanitizedProfileEncodingState(
+          getState(),
+          'download'
+        );
+        if (encodingState.phase !== 'DONE') {
+          throw new Error('Expected the profile to be encoded.');
+        }
+        // The Save link carries the blob encoded from this profile.
+        expect(encodingState.sanitizedProfile.shared.sources.content).toContain(
+          source
+        );
+        expect(getJSSource).not.toHaveBeenCalled();
+      });
+
       it('saves the rest when a picked file cannot be loaded', async () => {
         const { getSourceCodeSummaryLines, clickDownloadLink } =
           await setupForSaving(async () => {

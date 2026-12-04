@@ -104,6 +104,15 @@ class PublishPanelImpl extends React.PureComponent<PublishProps, {}> {
     this.props.encodeSanitizedProfile(this.props.mode);
   }
 
+  override componentDidUpdate(prevProps: PublishProps): void {
+    // The last picked files can finish loading outside of this panel, like in
+    // the source view. The download button then saves the encoded profile,
+    // which has to carry them.
+    if (prevProps.hasSourceFilesToFetch && !this.props.hasSourceFilesToFetch) {
+      this.props.encodeSanitizedProfile(this.props.mode);
+    }
+  }
+
   override componentWillUnmount(): void {
     this._isMounted = false;
     this._revokeSavedProfileBlobUrl();
