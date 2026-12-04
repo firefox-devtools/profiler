@@ -446,6 +446,7 @@ function collectCounterOverTime(
   const state = store.getState();
   const meta = getMeta(state);
   const viewRange = getCommittedRange(state);
+  const zeroAt = getZeroAt(state);
   const { kind, format, countRange, totalSum, buckets } = counterBuckets;
 
   return buckets.map((bucket): CounterTimeBucket => {
@@ -478,13 +479,13 @@ function collectCounterOverTime(
       percentage !== undefined ? formatPercent(percentage) : undefined;
 
     return {
-      startTime: bucket.startTime,
+      startTime: bucket.startTime - zeroAt,
       startTimeName: timestampManager.nameForTimestamp(bucket.startTime),
       startTimeStr: timestampManager.timestampString(
         bucket.startTime,
         viewRange
       ),
-      endTime: bucket.endTime,
+      endTime: bucket.endTime - zeroAt,
       endTimeName: timestampManager.nameForTimestamp(bucket.endTime),
       endTimeStr: timestampManager.timestampString(bucket.endTime, viewRange),
       value: bucket.value,
