@@ -43,6 +43,7 @@ import type {
   IndexIntoStackTable,
   MarkerSchemaByName,
   MarkerFormatType,
+  Milliseconds,
 } from 'firefox-profiler/types';
 import type { StringTable } from 'firefox-profiler/utils/string-table';
 import type {
@@ -894,7 +895,8 @@ export function collectThreadMarkers(
           marker,
           markerSchemaByName,
           stringIndexFieldsByDataType,
-          stringTable
+          stringTable,
+          zeroAt
         );
         flatMarkers.push({
           handle,
@@ -909,7 +911,8 @@ export function collectThreadMarkers(
             marker,
             markerSchemaByName,
             stringIndexFieldsByDataType,
-            stringTable
+            stringTable,
+            zeroAt
           ),
           data,
         });
@@ -1066,13 +1069,15 @@ export function collectProfileMarkers(
             marker,
             markerSchemaByName,
             stringIndexFieldsByDataType,
-            stringTable
+            stringTable,
+            zeroAt
           ),
           data: collectMarkerData(
             marker,
             markerSchemaByName,
             stringIndexFieldsByDataType,
-            stringTable
+            stringTable,
+            zeroAt
           ),
           threadHandle,
           threadName,
@@ -1271,7 +1276,8 @@ function collectMarkerFields(
   marker: Marker,
   markerSchemaByName: MarkerSchemaByName,
   stringIndexFieldsByDataType: Map<string, string[]>,
-  stringTable: StringTable
+  stringTable: StringTable,
+  zeroAt: Milliseconds
 ): MarkerFieldValue[] | undefined {
   const data = marker.data;
   if (!data) {
@@ -1288,7 +1294,11 @@ function collectMarkerFields(
       continue;
     }
 
-    const rawValue = (data as any)[field.key];
+    const rawValue = rebaseTimeValue(
+      (data as any)[field.key],
+      field.format,
+      zeroAt
+    );
     if (rawValue !== undefined && rawValue !== null) {
       const formattedValue = formatFromMarkerSchema(
         data.type,
@@ -1342,11 +1352,26 @@ function truncateScreenshotDataUrl(
   return resolvedValue;
 }
 
+/**
+ * Payload values with the `time` format are raw profile timestamps. Make them
+ * relative to the profile start.
+ */
+function rebaseTimeValue(
+  value: unknown,
+  format: MarkerFormatType | undefined,
+  zeroAt: Milliseconds
+): unknown {
+  return format === 'time' && typeof value === 'number'
+    ? value - zeroAt
+    : value;
+}
+
 function collectMarkerData(
   marker: Marker,
   markerSchemaByName: MarkerSchemaByName,
   stringIndexFieldsByDataType: Map<string, string[]>,
-  stringTable: StringTable
+  stringTable: StringTable,
+  zeroAt: Milliseconds
 ): { [key: string]: any } | undefined {
   const payload = marker.data;
   if (!payload) {
@@ -1360,14 +1385,12 @@ function collectMarkerData(
     if (OMITTED_PAYLOAD_KEYS.has(key) || value === undefined) {
       continue;
     }
+    const format = schema?.fields.find((field) => field.key === key)?.format;
     const resolved =
       stringIndexFields?.includes(key) && typeof value === 'number'
         ? stringTable.getString(value, '(empty)')
-        : value;
-    data[key] = truncateScreenshotDataUrl(
-      resolved,
-      schema?.fields.find((field) => field.key === key)?.format
-    );
+        : rebaseTimeValue(value, format, zeroAt);
+    data[key] = truncateScreenshotDataUrl(resolved, format);
   }
 
   // A payload of only `type` yields no keys here; report nothing.
@@ -1412,7 +1435,8 @@ export function collectMarkerInfo(
     marker,
     markerSchemaByName,
     computeStringIndexMarkerFieldsByDataType(getMarkerSchema(state)),
-    stringTable
+    stringTable,
+    zeroAt
   );
   let schemaInfo: MarkerInfoResult['schema'];
 
@@ -1645,6 +1669,7 @@ export function collectThreadNetwork(
       : sortedRecords;
 
   // Build per-request entries
+  const zeroAt = getZeroAt(state);
   const requests: NetworkRequestEntry[] = limitedRecords.map((record) => {
     const data = record.data;
     const duration = clampedDurationMs(record, range);
@@ -1659,7 +1684,7 @@ export function collectThreadNetwork(
       httpVersion: data.httpVersion,
       cacheStatus: data.cache,
       transferSizeKB: data.count !== undefined ? data.count / 1024 : undefined,
-      startTime: record.start,
+      startTime: record.start - zeroAt,
       duration,
       status: data.status,
       incomplete: record.incomplete,
