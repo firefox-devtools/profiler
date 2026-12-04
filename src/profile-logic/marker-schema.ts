@@ -172,6 +172,11 @@ const markerSchemaFrontEndOnlyWithoutPII: MarkerSchema[] = [
       { key: 'sendThreadName', label: 'From', format: 'string' },
       { key: 'recvThreadName', label: 'To', format: 'string' },
       { key: 'otherPid', label: 'Other Pid', format: 'pid' },
+      { key: 'startTime', format: 'time', hidden: true },
+      { key: 'sendStartTime', format: 'time', hidden: true },
+      { key: 'sendEndTime', format: 'time', hidden: true },
+      { key: 'recvEndTime', format: 'time', hidden: true },
+      { key: 'endTime', format: 'time', hidden: true },
     ],
   },
   {
@@ -206,6 +211,18 @@ const markerSchemaFrontEndOnlyWithoutPII: MarkerSchema[] = [
         label: 'Delivery Type',
         hidden: true,
       },
+      { key: 'startTime', format: 'time', hidden: true },
+      { key: 'fetchStart', format: 'time', hidden: true },
+      { key: 'domainLookupStart', format: 'time', hidden: true },
+      { key: 'domainLookupEnd', format: 'time', hidden: true },
+      { key: 'connectStart', format: 'time', hidden: true },
+      { key: 'tcpConnectEnd', format: 'time', hidden: true },
+      { key: 'secureConnectionStart', format: 'time', hidden: true },
+      { key: 'connectEnd', format: 'time', hidden: true },
+      { key: 'requestStart', format: 'time', hidden: true },
+      { key: 'responseStart', format: 'time', hidden: true },
+      { key: 'responseEnd', format: 'time', hidden: true },
+      { key: 'endTime', format: 'time', hidden: true },
     ],
   },
 ];
@@ -756,6 +773,10 @@ export function markerPayloadMatchesSearch(
     const { format } = payloadField;
     if (typeof format === 'object' && format.type === 'screenshot-data-url') {
       // Searching a base64-encoded image isn't useful.
+      continue;
+    }
+    if (format === 'time') {
+      // A raw timestamp would match any search for a number.
       continue;
     }
     if (format === 'screenshot-size') {
