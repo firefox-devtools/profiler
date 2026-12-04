@@ -27,6 +27,7 @@ describe('SourceViewEditor syntax highlighting', () => {
       timings,
       null,
       1,
+      null,
       container,
       () => {}
     );
