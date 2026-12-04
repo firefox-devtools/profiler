@@ -24,6 +24,7 @@ import type {
   IsOpenPerPanelState,
   TabID,
   SelectedMarkersPerThread,
+  CriticalPathTarget,
   SelectedFunctionsPerThread,
 } from 'firefox-profiler/types';
 
@@ -183,6 +184,45 @@ const callTreeSearchString: Reducer<string> = (state = '', action) => {
   switch (action.type) {
     case 'CHANGE_CALL_TREE_SEARCH_STRING':
       return action.searchString;
+    default:
+      return state;
+  }
+};
+
+const criticalPathTarget: Reducer<CriticalPathTarget | null> = (
+  state = null,
+  action
+) => {
+  switch (action.type) {
+    case 'CHANGE_CRITICAL_PATH_TARGET':
+      return action.target;
+    default:
+      return state;
+  }
+};
+
+const criticalPathStart: Reducer<CriticalPathTarget | null> = (
+  state = null,
+  action
+) => {
+  switch (action.type) {
+    case 'CHANGE_CRITICAL_PATH_START':
+      return action.start;
+    case 'CHANGE_CRITICAL_PATH_TARGET':
+      // The start belongs to one path: it goes away when the path is hidden.
+      return action.target === null ? null : state;
+    default:
+      return state;
+  }
+};
+
+const criticalPathFocus: Reducer<boolean> = (state = false, action) => {
+  switch (action.type) {
+    case 'CHANGE_CRITICAL_PATH_FOCUS':
+      return action.isFocused;
+    case 'CHANGE_CRITICAL_PATH_TARGET':
+      // The focus is on one path: it ends when the path is hidden.
+      return action.target === null ? false : state;
     default:
       return state;
   }
@@ -881,6 +921,9 @@ const profileSpecific = combineReducers({
   callTreeSearchString,
   markersSearchString,
   networkSearchString,
+  criticalPathTarget,
+  criticalPathStart,
+  criticalPathFocus,
   transforms,
   sourceView,
   assemblyView,

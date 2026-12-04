@@ -25,6 +25,9 @@ import {
   changeSelectedMarker,
   changeMarkerTableSort,
   changeFunctionListSort,
+  changeCriticalPathStart,
+  changeCriticalPathTarget,
+  changeCriticalPathFocus,
 } from '../actions/profile-view';
 import { changeSelectedTab, changeProfilesToCompare } from '../actions/app';
 import {
@@ -628,6 +631,64 @@ describe('selected function', function () {
     expect(
       selectedThreadSelectors.getSelectedFunctionIndex(getState())
     ).toBeNull();
+  });
+});
+
+describe('critical path target', function () {
+  it('is not in the URL by default', function () {
+    const { getState } = _getStoreWithURL();
+    expect(urlStateSelectors.getCriticalPathTarget(getState())).toBeNull();
+    expect(getQueryStringFromState(getState())).not.toContain('criticalPath');
+  });
+
+  it('survives a URL roundtrip', function () {
+    const { getState, dispatch } = _getStoreWithURL();
+    dispatch(changeCriticalPathTarget({ threadIndex: 2, markerIndex: 37 }));
+    expect(getQueryStringFromState(getState())).toContain('criticalPath=2-37');
+
+    const newStore = _getStoreFromStateAfterUrlRoundtrip(getState());
+    expect(
+      urlStateSelectors.getCriticalPathTarget(newStore.getState())
+    ).toEqual({ threadIndex: 2, markerIndex: 37 });
+  });
+
+  it('keeps the focus on the path in the URL', function () {
+    const { getState, dispatch } = _getStoreWithURL();
+    expect(urlStateSelectors.getCriticalPathFocus(getState())).toBe(false);
+    dispatch(changeCriticalPathTarget({ threadIndex: 0, markerIndex: 1 }));
+    dispatch(changeCriticalPathFocus(true));
+    expect(getQueryStringFromState(getState())).toContain('criticalPathFocus');
+
+    const newStore = _getStoreFromStateAfterUrlRoundtrip(getState());
+    expect(urlStateSelectors.getCriticalPathFocus(newStore.getState())).toBe(
+      true
+    );
+  });
+
+  it('keeps the start marker of the path in the URL', function () {
+    const { getState, dispatch } = _getStoreWithURL();
+    dispatch(changeCriticalPathTarget({ threadIndex: 2, markerIndex: 37 }));
+    dispatch(changeCriticalPathStart({ threadIndex: 1, markerIndex: 4 }));
+    expect(getQueryStringFromState(getState())).toContain(
+      'criticalPathStart=1-4'
+    );
+
+    const newStore = _getStoreFromStateAfterUrlRoundtrip(getState());
+    expect(urlStateSelectors.getCriticalPathStart(newStore.getState())).toEqual(
+      { threadIndex: 1, markerIndex: 4 }
+    );
+  });
+
+  it('ignores a start marker without a target', function () {
+    const { getState } = _getStoreWithURL({
+      search: '?criticalPathStart=1-4',
+    });
+    expect(urlStateSelectors.getCriticalPathStart(getState())).toBeNull();
+  });
+
+  it('ignores a malformed value', function () {
+    const { getState } = _getStoreWithURL({ search: '?criticalPath=abc' });
+    expect(urlStateSelectors.getCriticalPathTarget(getState())).toBeNull();
   });
 });
 

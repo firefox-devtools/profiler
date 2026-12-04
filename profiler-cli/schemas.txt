@@ -324,6 +324,91 @@ profiler-cli marker info <handle>... --json
     context: SessionContext
   }
 
+CausalMarkerRef:
+  { markerHandle, threadHandle, friendlyThreadName, name,
+    start, end: number | null }      // ms since profile start
+
+CausalLinkEnd:
+  { marker: CausalMarkerRef, fieldKey, role: "trigger" | "effect" | "shared-effect" }
+
+profiler-cli marker cause <handle> --json
+  {
+    type: "marker-cause",
+    threadHandle, friendlyThreadName, markerHandle, markerIndex, markerName,
+    start, end: number | null,
+    hasCausalSchema,                 // false: profile recorded without causal markers
+    occurrences: [{                  // one per causal field of the marker
+      fieldKey, role, id,            // id: 16-digit hex string
+      causes?: { kind: "unknown" }   // effects only
+             | { kind: "known", primary: CausalLinkEnd, alternates: [CausalLinkEnd] },
+      effects?: [CausalLinkEnd & { isPrimary }],   // triggers only (at most 50)
+      effectCount?                   // triggers only, set when effects was cut short
+    }],
+    enclosing: CausalLinkEnd | null, // innermost effect-carrying interval containing the marker
+    context: SessionContext
+  }
+
+profiler-cli marker critical-path <handle> [--from <handle>] [--max-depth N] [--max-segments N] [--min-slack MS] [--causal] --json
+  {
+    type: "marker-critical-path",
+    threadHandle, friendlyThreadName, markerHandle, markerIndex, markerName,
+    start, end: number | null,       // the marker
+    walkStart,                       // where the backward walk began (marker end)
+    from?: CausalMarkerRef,          // --from: the path starts at this marker's start
+    maxDepth,
+    follow: "blocking" | "causal",   // "causal" with --causal
+    minSlackMs,                      // --min-slack (default 0)
+    segmentCount,                    // segments in the whole path
+    omittedSegments,                 // oldest segments left out of `segments` (--max-segments)
+    topRunning: [{ label, running, count }],   // running ms of the whole path by what ran,
+                                     // largest first (at most 20)
+    skippedTriggers: {               // whole path: steps where an effect was ready before its
+                                     // thread was free, so its trigger was not followed
+      count,
+      divergingCount,                // those where the task that emitted the trigger is not on the path
+      detours: [{ segmentNumber, effect: CausalMarkerRef, effectLabel, trigger: CausalMarkerRef,
+                  slackMs, diverges: true, detourMs, rejoins }]   // diverging ones, largest
+                                     // detourMs first (at most 10)
+    },
+    segments: [{                     // chronological; the last ones of the path
+      kind: "running" | "wait" | "root" | "unknown-cause",
+      threadHandle, friendlyThreadName,   // for a wait: the destination (waiting) thread
+      start, end, duration,          // ms
+      startName, endName,            // timestamp names, usable with "zoom push"
+      entryMarker?: CausalMarkerRef, // running, unknown-cause, wait: the entry effect
+      blocking?: true,               // running only: the thread was busy with this until a
+                                     // later effect on the path could start
+      unrelated?: true,              // blocking only, with --from: not caused by the start
+                                     // marker, so what caused it was not followed
+      nestedUnknownCause?: true,     // running only: entry has no trigger but is nested in the
+                                     // previous segment's causal interval (synchronous call)
+      skippedTrigger?: { trigger: CausalMarkerRef, slackMs, diverges, detourMs?, rejoins? },
+                                     // running only: the entry's trigger, not followed because the
+                                     // thread was busy. slackMs = how long the entry was ready
+                                     // before it started. With diverges: detourMs = how much of the
+                                     // path before the entry the trigger's own chain would replace,
+                                     // rejoins = whether that chain gets back to the path
+      msAfterRecordingStart?,        // unknown-cause only: ms since the first sample of its process
+      triggerMarker?, effectMarker?: CausalMarkerRef,   // wait only
+      sourceThreadHandle?, sourceThreadName?,           // wait only
+      alternateCauseCount?,          // wait only: other triggers, not followed
+      busyMs?, idleMs?,              // wait only: busy = inside other top-level causal intervals
+      enclosingMarkers?: [CausalMarkerRef]   // root only (zero length): up to 3 interval markers
+                                     // of any type on the thread containing the root time,
+                                     // innermost first; [] if none
+    }],
+    totalMs,                         // running + waitBusy + waitIdle
+    totalsByKind: { running, waitBusy, waitIdle },
+    totalsByThread: [{ threadHandle, friendlyThreadName, running, waitBusy,
+                       waitIdle, total }],
+    stopReason: "root" | "unknown-cause" | "recording-start" | "max-depth" | "profile-start" |
+                "non-decreasing-time" | "revisited-marker" | "start-marker" |
+                "start-not-reached",  // the last two only with --from
+    hasCausalSchema,
+    warnings: [string],              // e.g. the profile has no causal schema
+    context: SessionContext
+  }
+
 profiler-cli status --json
   {
     type: "status",

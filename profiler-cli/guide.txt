@@ -112,6 +112,8 @@ CORE WORKFLOW
     profiler-cli marker info m-1234 m-1240   Several markers in one call (one record per handle)
     profiler-cli marker info m-1234..m-1240  Inclusive range of handles, e.g. consecutive list rows
     profiler-cli marker stack m-1234         Full stack trace at the time of a marker
+    profiler-cli marker cause m-1234         Causal links of a marker: what triggered it, what it triggered
+    profiler-cli marker critical-path m-1234 What the marker was waiting for, back across threads (see CAUSAL MARKERS)
     profiler-cli function info f-12          Function details (source location, library)
     profiler-cli function expand f-12        Show full untruncated function name
     profiler-cli function annotate f-12      Annotated source with per-line self/total timing
@@ -320,6 +322,102 @@ DATA SOURCES
 
   Asking for a source the thread has no data for is an error, so byte-free output
   never gets mistaken for allocation data.
+
+
+CAUSAL MARKERS AND THE CRITICAL PATH
+
+  Profiles recorded with causal markers carry explicit cause/effect links between
+  markers, across threads and processes: a trigger marker (a task was dispatched, a
+  timer armed, a message sent) and an effect marker (the work that ran because of
+  it). Their schema fields are flow ids with the formats causal-flow-id (trigger),
+  causal-flow-terminating-id (effect) and causal-flow-nonterminating-id (an effect
+  that leaves the flow open); "marker info" shows them as hex ids.
+
+    profiler-cli marker cause m-1234                One hop: the trigger(s) that caused this
+                                                    marker, the effects it caused, and the
+                                                    causal interval it is nested in
+    profiler-cli marker critical-path m-1234        Walk backward from the END of the marker
+    profiler-cli marker critical-path m-1234 --from m-1200     The path from the start of m-1200 (see below)
+    profiler-cli marker critical-path m-1234 --max-segments 0  List every segment (default: the last 200)
+    profiler-cli marker critical-path m-1234 --causal          The chain of causes instead (see below)
+    profiler-cli marker critical-path m-1234 --min-slack 1     Ignore waits for a busy thread of up to 1 ms (see below)
+    profiler-cli marker critical-path m-1234 --max-depth 10    Follow at most 10 steps (default 100000)
+
+  Work on a thread starts once it is ready (its trigger has arrived) AND the
+  thread is free. The path follows whichever came last, since that is what a
+  marginal speedup would have to improve:
+    - The thread was idle just before the effect: follow the trigger back to
+      the work that emitted it. The time in between is a wait segment.
+    - The thread was busy right up to the effect: that back-to-back run of
+      tasks is on the path, marked "delayed the next effect", and the walk
+      continues from what caused the oldest of them. The effect's own trigger
+      had slack and is NOT on the path. Work before an idle gap is not either.
+      This holds however short the delay: the path can leave the chain of
+      causes for unrelated work that was running as a message arrived.
+    - The effect is nested in the task that emitted its trigger (a microtask):
+      the rest of that task up to the effect is marked the same way, and the
+      walk follows the trigger.
+  A flow can have a step between trigger and effect (a nonterminating effect:
+  the timer thread posting a timer). The walk goes through that step.
+
+  With --from the path starts at a marker (the start of a user action, a
+  performance.mark). Work that kept a thread busy is only followed when the
+  start marker caused it. Other work is still listed, marked "not caused by
+  the start marker", and the walk follows the trigger. Prefer --from when
+  there is a start: without it the path goes back as far as it can and can end
+  in unrelated work. "Stopped" says whether the start marker was reached. If
+  not, no chain of causal markers connects the two.
+
+  With --causal the path is only the chain of causes: the same span is reported
+  as the "busy" part of the wait, without the work that ran.
+
+  With --min-slack MS an effect that was ready for no more than MS before its
+  thread was free follows its trigger. Use it when the summary before the
+  segments shows a step with a small slack that replaces a large part of the
+  path: a brief wait behind other work sent the path elsewhere.
+
+  The output has the path length, the running time grouped by what ran (the
+  quickest way to see where the time went), the segments, and totals by thread.
+
+  "marker critical-path" prints chronological segments:
+    running        the thread was executing the causal interval named in the
+                   segment. "delayed the next effect" marks work that is on the
+                   path because the thread was busy with it until a later
+                   effect could start, not because it caused that effect.
+                   The effect's own trigger is then listed as "not followed",
+                   with its slack: how much sooner the thread had to be free
+                   for the path to go through the trigger instead. The steps
+                   where the work behind the trigger is not on the path at all
+                   are listed before the segments with how much of the path the
+                   trigger's own chain would replace, largest first. A small
+                   slack and a large replaced part mean the path nearly went a
+                   very different way.
+    wait           the effect was waiting for its trigger: time from the trigger
+                   to the start of the effect, on the thread that was waiting. It
+                   is split into "busy" (the thread was running other causal work)
+                   and "idle". Busy is 0 unless --causal is used. CPU scheduling delay
+                   cannot be told apart from waiting.
+    root           zero length: the chain starts here because no causal effect
+                   marker covers this point. It adds nothing to the totals (we do
+                   not know the path waited since the profile start). Lists up to
+                   3 enclosing markers of any type on that thread, innermost
+                   first: a hint at where to instrument next.
+    unknown-cause  the effect has no matching trigger (zero length)
+                   and is not nested in another causal interval. An effect with
+                   no trigger that IS nested in one (work run synchronously, such
+                   as a script runner) does not stop the walk: its running
+                   segment is flagged and the walk continues in the enclosing
+                   interval.
+  Each segment gives marker handles (entry effect; for waits the trigger and effect
+  and both threads) and a time range printed as "zoom push ts-a,ts-b", ready to paste.
+  Path length is running + wait busy + wait idle. After the segments come totals by thread and the reason the walk stopped (root,
+  unknown cause, start of the recorded data, --max-depth, profile start, non-decreasing time, revisited marker).
+
+  Where several triggers were coalesced into one effect (fan-in), the earliest is
+  followed and the others are only counted ("alternate causes"); use "marker cause"
+  to list them. Handles must come from a single-thread marker listing. If the
+  profile has no causal marker schema, the command says so: it was recorded without
+  causal markers.
 
 
 JSON OUTPUT
