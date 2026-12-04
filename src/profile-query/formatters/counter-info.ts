@@ -443,7 +443,9 @@ function collectCounterOverTime(
   if (counterBuckets === null) {
     return [];
   }
-  const meta = getMeta(store.getState());
+  const state = store.getState();
+  const meta = getMeta(state);
+  const viewRange = getCommittedRange(state);
   const { kind, format, countRange, totalSum, buckets } = counterBuckets;
 
   return buckets.map((bucket): CounterTimeBucket => {
@@ -478,10 +480,13 @@ function collectCounterOverTime(
     return {
       startTime: bucket.startTime,
       startTimeName: timestampManager.nameForTimestamp(bucket.startTime),
-      startTimeStr: timestampManager.timestampString(bucket.startTime),
+      startTimeStr: timestampManager.timestampString(
+        bucket.startTime,
+        viewRange
+      ),
       endTime: bucket.endTime,
       endTimeName: timestampManager.nameForTimestamp(bucket.endTime),
-      endTimeStr: timestampManager.timestampString(bucket.endTime),
+      endTimeStr: timestampManager.timestampString(bucket.endTime, viewRange),
       value: bucket.value,
       formattedValue,
       delta: bucket.delta,
