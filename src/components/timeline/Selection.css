@@ -31,6 +31,10 @@
   flex: 1;
   flex-direction: column;
   margin-left: var(--thread-label-column-width);
+
+  /* A horizontal drag with a finger selects a range, a vertical one scrolls
+   * the tracks. */
+  touch-action: pan-y;
   -moz-user-focus: ignore;
 }
 
@@ -106,6 +110,7 @@
   height: 20px;
   flex-flow: row nowrap;
   pointer-events: auto;
+  touch-action: none;
 }
 
 .timelineSelectionGrippyRangeStart,
