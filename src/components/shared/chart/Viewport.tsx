@@ -569,12 +569,31 @@ class ChartViewportImpl<OwnProps> extends React.PureComponent<
     if (this._container) {
       this._container.focus();
     }
-
-    window.addEventListener('mousemove', this._mouseMoveListener, true);
-    window.addEventListener('mouseup', this._mouseUpListener, true);
   };
 
-  _mouseMoveListener = (event: MouseEvent) => {
+  // The pointerdown event isn't canceled, because this would prevent the mouse
+  // events that the chart relies on.
+  _pointerDownListener = (event: React.PointerEvent<HTMLElement>) => {
+    if (!event.isPrimary) {
+      return;
+    }
+
+    window.addEventListener('pointermove', this._pointerMoveListener, true);
+    window.addEventListener('pointerup', this._pointerUpListener, true);
+    window.addEventListener('pointercancel', this._pointerUpListener, true);
+  };
+
+  _removePointerListeners() {
+    window.removeEventListener('pointermove', this._pointerMoveListener, true);
+    window.removeEventListener('pointerup', this._pointerUpListener, true);
+    window.removeEventListener('pointercancel', this._pointerUpListener, true);
+  }
+
+  _pointerMoveListener = (event: PointerEvent) => {
+    if (!event.isPrimary) {
+      // With several fingers on the screen, only the first one drags.
+      return;
+    }
     event.preventDefault();
 
     let { _dragX: dragX, _dragY: dragY } = this;
@@ -770,10 +789,12 @@ class ChartViewportImpl<OwnProps> extends React.PureComponent<
     }
   };
 
-  _mouseUpListener = (event: MouseEvent) => {
+  _pointerUpListener = (event: PointerEvent) => {
+    if (!event.isPrimary) {
+      return;
+    }
     event.preventDefault();
-    window.removeEventListener('mousemove', this._mouseMoveListener, true);
-    window.removeEventListener('mouseup', this._mouseUpListener, true);
+    this._removePointerListeners();
     this.setState({
       isDragging: false,
     });
@@ -796,8 +817,7 @@ class ChartViewportImpl<OwnProps> extends React.PureComponent<
 
   override componentWillUnmount() {
     window.removeEventListener('resize', this._setSizeNextFrame, false);
-    window.removeEventListener('mousemove', this._mouseMoveListener, true);
-    window.removeEventListener('mouseup', this._mouseUpListener, true);
+    this._removePointerListeners();
     const container = this._container;
     if (container) {
       getResizeObserverWrapper().unsubscribe(container, this._setSize);
@@ -858,6 +878,7 @@ class ChartViewportImpl<OwnProps> extends React.PureComponent<
       <div
         className={viewportClassName}
         onMouseDown={this._mouseDownListener}
+        onPointerDown={this._pointerDownListener}
         onMouseMove={this._onMouseMove}
         onMouseLeave={this._onMouseLeave}
         onKeyDown={this._keyDownListener}

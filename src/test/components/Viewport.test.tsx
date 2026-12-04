@@ -25,6 +25,7 @@ import {
   autoMockElementSize,
   setMockedElementSize,
 } from '../fixtures/mocks/element-size';
+import { autoMockPointerEvent } from '../fixtures/mocks/pointer-event';
 import { triggerResizeObservers } from '../fixtures/mocks/resize-observer';
 import { mockRaf } from '../fixtures/mocks/request-animation-frame';
 import { storeWithProfile } from '../fixtures/stores';
@@ -65,6 +66,7 @@ const SMALL_MAX_VIEWPORT_HEIGHT = BOUNDING_BOX_HEIGHT * 0.2;
 describe('Viewport', function () {
   autoMockCanvasContext();
   autoMockElementSize(INITIAL_ELEMENT_SIZE);
+  autoMockPointerEvent();
 
   it('matches the component snapshot', () => {
     const { container, unmount } = setup();
@@ -357,6 +359,15 @@ describe('Viewport', function () {
         viewportRight: 1,
         viewportTop: 50,
         viewportBottom: BOUNDING_BOX_HEIGHT + 50,
+      });
+    });
+
+    it('ignores the pointers that are not primary', function () {
+      const { getChartViewport, clickAndDrag } = setup();
+      clickAndDrag(middleX, middleY, middleX, middleY - 50, false);
+      expect(getChartViewport()).toMatchObject({
+        viewportTop: 0,
+        viewportBottom: BOUNDING_BOX_HEIGHT,
       });
     });
 
@@ -782,15 +793,16 @@ function setup(profileOverrides: MixedObject = {}) {
     fromX: number,
     fromY: number,
     toX: number,
-    toY: number
+    toY: number,
+    isPrimary: boolean = true
   ) {
-    const from = { clientX: fromX, clientY: fromY };
-    const to = { clientX: toX, clientY: toY };
+    const from = { clientX: fromX, clientY: fromY, isPrimary };
+    const to = { clientX: toX, clientY: toY, isPrimary };
 
-    fireEvent.mouseDown(viewportContainer(), from);
-    fireEvent.mouseMove(viewportContainer(), from);
-    fireEvent.mouseMove(viewportContainer(), to);
-    fireEvent.mouseUp(viewportContainer(), to);
+    fireEvent.pointerDown(viewportContainer(), from);
+    fireEvent.pointerMove(viewportContainer(), from);
+    fireEvent.pointerMove(viewportContainer(), to);
+    fireEvent.pointerUp(viewportContainer(), to);
     // Flush any batched updates.
     flushRafCalls();
   }
