@@ -259,7 +259,7 @@ class MenuButtonsImpl extends React.PureComponent<Props, State> {
 
     let shareLabelId = 'MenuButtons--index--share';
     if (isRepublish) {
-      shareLabelId = 'MenuButtons--index--reshare';
+      shareLabelId = 'MenuButtons--index--reupload';
     }
     if (isError) {
       shareLabelId = 'MenuButtons--index--share-error-uploading';

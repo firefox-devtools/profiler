@@ -350,7 +350,7 @@ export function encodeSanitizedProfile(
 /**
  * This function starts the profile sharing process.
  *
- * There are two share buttons: one for the first upload, and one to re-share
+ * There are two share buttons: one for the first upload, and one to re-upload
  * afterwards, which lets people add or remove the profile's URLs between
  * attempts.
  *
