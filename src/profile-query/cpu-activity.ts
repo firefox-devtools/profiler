@@ -19,7 +19,8 @@ export interface CpuActivityEntry {
 export function collectSliceTree(
   { slices, time }: SliceTree,
   tsManager: TimestampManager,
-  viewRange: StartEndRange
+  viewRange: StartEndRange,
+  zeroAt: number
 ): CpuActivityEntry[] {
   if (slices.length === 0) {
     return [];
@@ -59,7 +60,8 @@ export function collectSliceTree(
     time,
     result,
     tsManager,
-    viewRange
+    viewRange,
+    zeroAt
   );
 
   return result;
@@ -75,7 +77,8 @@ function collectSliceSubtree(
   time: Float64Array<ArrayBuffer>,
   result: CpuActivityEntry[],
   tsManager: TimestampManager,
-  viewRange: StartEndRange
+  viewRange: StartEndRange,
+  zeroAt: number
 ) {
   for (let i = startIndex; i < slices.length; i++) {
     if (!interestingSliceIndexes.has(i)) {
@@ -94,10 +97,10 @@ function collectSliceSubtree(
     const cpuMs = duration * avg;
 
     result.push({
-      startTime,
+      startTime: startTime - zeroAt,
       startTimeName: tsManager.nameForTimestamp(startTime),
       startTimeStr: tsManager.timestampString(startTime, viewRange),
-      endTime,
+      endTime: endTime - zeroAt,
       endTimeName: tsManager.nameForTimestamp(endTime),
       endTimeStr: tsManager.timestampString(endTime, viewRange),
       cpuMs,
@@ -116,7 +119,8 @@ function collectSliceSubtree(
         time,
         result,
         tsManager,
-        viewRange
+        viewRange,
+        zeroAt
       );
     }
   }
