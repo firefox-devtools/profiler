@@ -8,6 +8,7 @@
   flex: 1;
   margin-top: 0;
   outline: none; /* hide focus outline */
+  touch-action: none; /* dragging with a finger moves the viewport */
 }
 
 .chartViewport.expanded {

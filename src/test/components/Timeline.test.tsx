@@ -23,6 +23,7 @@ import {
   getLocalTracksByPid,
   getSelectedThreadIndexes,
   getSelectedTab,
+  getPreviewSelection,
 } from 'firefox-profiler/selectors';
 import { FULL_TRACK_SCREENSHOT_HEIGHT } from 'firefox-profiler/app-logic/constants';
 import { ensureExists } from 'firefox-profiler/utils/types';
@@ -30,6 +31,7 @@ import {
   showLocalTrack,
   hideLocalTrack,
   hideGlobalTrack,
+  updatePreviewSelection,
 } from 'firefox-profiler/actions/profile-view';
 
 import { storeWithProfile } from '../fixtures/stores';
@@ -44,6 +46,7 @@ import { mockRaf } from '../fixtures/mocks/request-animation-frame';
 import { autoMockElementSize } from '../fixtures/mocks/element-size';
 import {
   getMouseEvent,
+  getPointerEvent,
   fireFullClick,
   fireFullKeyPress,
   fireFullContextMenu,
@@ -1568,6 +1571,7 @@ describe('TimelineSelection', () => {
     const flushRafCalls = mockRaf();
     // Default to 10 samples in the profile.
     profileLength = profileLength ?? 10;
+    const sampleWidth = TRACK_WIDTH / profileLength;
     let profile;
     if (profileLength === 0) {
       // Create an empty profile with a single thread since
@@ -1608,6 +1612,26 @@ describe('TimelineSelection', () => {
       fireEvent(threadCanvas, getMouseEvent('mousemove', mouseEventOptions));
     }
 
+    function threadCanvas() {
+      return ensureExists(
+        document.querySelector('.threadActivityGraphCanvas'),
+        'Expected that a thread activity graph canvas is present.'
+      );
+    }
+
+    // The positions are sample positions.
+    function touchThreadCanvas(type: string, samplePosition: number) {
+      fireEvent(
+        threadCanvas(),
+        getPointerEvent(type, {
+          pageX: LEFT + sampleWidth * samplePosition,
+          pageY: TOP + 1,
+          buttons: 1,
+          pointerType: 'touch',
+        })
+      );
+    }
+
     function getTimePositionLinePosition() {
       const positionLine = ensureExists(
         document.querySelector('.timelineSelectionHoverLine'),
@@ -1621,9 +1645,93 @@ describe('TimelineSelection', () => {
       profileLength,
       flushRafCalls,
       moveMouseOnThreadCanvas,
+      touchThreadCanvas,
       getTimePositionLinePosition,
     };
   }
+
+  it('selects a range when dragging horizontally with a finger', () => {
+    const { touchThreadCanvas, getState } = setup();
+
+    touchThreadCanvas('pointerdown', 2);
+    touchThreadCanvas('pointermove', 5);
+    expect(getPreviewSelection(getState())).toEqual({
+      isModifying: true,
+      selectionStart: 2,
+      selectionEnd: 5,
+    });
+
+    touchThreadCanvas('pointerup', 6);
+    expect(getPreviewSelection(getState())).toEqual({
+      isModifying: false,
+      selectionStart: 2,
+      selectionEnd: 6,
+    });
+
+    // The gesture is over.
+    touchThreadCanvas('pointermove', 8);
+    expect(getPreviewSelection(getState())).toMatchObject({ selectionEnd: 6 });
+  });
+
+  it('keeps the range when the browser cancels a finger drag', () => {
+    const { touchThreadCanvas, getState } = setup();
+
+    touchThreadCanvas('pointerdown', 2);
+    touchThreadCanvas('pointermove', 5);
+    touchThreadCanvas('pointercancel', 0);
+    expect(getPreviewSelection(getState())).toEqual({
+      isModifying: false,
+      selectionStart: 2,
+      selectionEnd: 5,
+    });
+  });
+
+  it('moves the end of the range when dragging its handle', () => {
+    const { dispatch, getState } = setup();
+    act(() => {
+      dispatch(
+        updatePreviewSelection({
+          isModifying: false,
+          selectionStart: 2,
+          selectionEnd: 5,
+        })
+      );
+    });
+
+    const handle = ensureExists(
+      document.querySelector('.timelineSelectionGrippyRangeEnd'),
+      'Expected that the handle for the end of the range is present.'
+    );
+    const drag = (type: string, pageX: number) =>
+      fireEvent(handle, getPointerEvent(type, { pageX, pointerType: 'touch' }));
+
+    // One sample is 40px wide.
+    drag('pointerdown', 300);
+    drag('pointermove', 380);
+    expect(getPreviewSelection(getState())).toMatchObject({
+      isModifying: true,
+      selectionStart: 2,
+      selectionEnd: 7,
+    });
+
+    // The drag ends at the last position when the browser cancels it.
+    drag('pointercancel', 0);
+    expect(getPreviewSelection(getState())).toMatchObject({
+      isModifying: false,
+      selectionStart: 2,
+      selectionEnd: 7,
+    });
+  });
+
+  it('does not select a range when a finger barely moves', () => {
+    const { touchThreadCanvas, getState } = setup();
+
+    // One sample is 40px wide.
+    touchThreadCanvas('pointerdown', 2);
+    touchThreadCanvas('pointermove', 2.2);
+    touchThreadCanvas('pointerup', 2.2);
+    expect(getPreviewSelection(getState())).toBe(null);
+  });
 
   it('renders the vertical line indicating the time position from the mouse cursor', () => {
     const {
