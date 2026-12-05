@@ -16,12 +16,14 @@ import {
 } from 'firefox-profiler/components/shared/WithSize';
 import { updatePreviewSelection } from 'firefox-profiler/actions/profile-view';
 import { createPortal } from 'react-dom';
-import { computeScreenshotSize } from 'firefox-profiler/profile-logic/marker-data';
-import { getSchemaFromMarker } from 'firefox-profiler/profile-logic/marker-schema';
+import {
+  computeScreenshotSize,
+  findScreenshotAtTime,
+} from 'firefox-profiler/profile-logic/marker-data';
+import { getScreenshotImageData } from 'firefox-profiler/profile-logic/marker-schema';
 import { FULL_TRACK_SCREENSHOT_HEIGHT } from 'firefox-profiler/app-logic/constants';
 
 import type {
-  IndexIntoStringTable,
   MarkerPayload,
   MarkerSchemaByName,
   ThreadIndex,
@@ -69,20 +71,7 @@ class Screenshots extends PureComponent<Props, State> {
     const { width, rangeStart, rangeEnd, screenshots } = this.props;
     const rangeLength = rangeEnd - rangeStart;
     const mouseTime = (offsetX / width) * rangeLength + rangeStart;
-
-    // Loop backwards to find the latest screenshot that has a time less
-    // than the current time at the mouse position.
-    for (let i = screenshots.length - 1; i >= 0; i--) {
-      const screenshotTime = screenshots[i].start;
-      if (mouseTime >= screenshotTime) {
-        if (mouseTime > (screenshots[i].end || Infinity)) {
-          // The window is already closed at this point.
-          return null;
-        }
-        return i;
-      }
-    }
-    return null;
+    return findScreenshotAtTime(screenshots, mouseTime);
   }
 
   _handleMouseLeave = () => {
@@ -228,29 +217,6 @@ type HoverPreviewProps = {
   readonly trackHeight: number;
   readonly payload: MarkerPayload;
 };
-
-function getScreenshotImageData(
-  payload: MarkerPayload | null,
-  markerSchemaByName: MarkerSchemaByName
-): {
-  url: IndexIntoStringTable;
-  size: { width: number; height: number };
-} | null {
-  const schema = getSchemaFromMarker(markerSchemaByName, payload);
-  if (!payload || !schema) {
-    return null;
-  }
-  for (const { key, format } of schema.fields) {
-    if (typeof format === 'object' && format.type === 'screenshot-data-url') {
-      const url = (payload as any)[key] as IndexIntoStringTable | undefined;
-      const size = (payload as any)[format.sizeFieldForAspectRatio] as
-        | { width: number; height: number }
-        | undefined;
-      return url === undefined || size === undefined ? null : { url, size };
-    }
-  }
-  return null;
-}
 
 const MAXIMUM_HOVER_SIZE = 350;
 const MAXIMUM_HOVER_SIZE_WHEN_SELECTING_RANGE = 100;

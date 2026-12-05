@@ -254,6 +254,7 @@ function makeMarkerInfo(
     category: { index: 0, name: 'DOM' },
     start: 100,
     end: null,
+    isScreenshot: false,
     ...overrides,
   };
 }

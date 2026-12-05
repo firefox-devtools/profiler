@@ -17,6 +17,7 @@ import {
 import { ensureExists } from '../utils/types';
 import type {
   CategoryList,
+  IndexIntoStringTable,
   MarkerFormatType,
   MarkerSchema,
   MarkerSchemaByName,
@@ -224,6 +225,35 @@ export function getSchemaFromMarker(
 ): MarkerSchema | null {
   const schemaName = markerData ? markerData.type : null;
   return schemaName ? (markerSchemaByName[schemaName] ?? null) : null;
+}
+
+/**
+ * Find the image of a screenshot marker through its schema: the field with a
+ * `screenshot-data-url` format holds the image, and the field it names in
+ * `sizeFieldForAspectRatio` holds its size. Returns null for markers without
+ * such a field, and for the end markers that only close a screenshot.
+ */
+export function getScreenshotImageData(
+  payload: MarkerPayload | null,
+  markerSchemaByName: MarkerSchemaByName
+): {
+  url: IndexIntoStringTable;
+  size: { width: number; height: number };
+} | null {
+  const schema = getSchemaFromMarker(markerSchemaByName, payload);
+  if (!payload || !schema) {
+    return null;
+  }
+  for (const { key, format } of schema.fields) {
+    if (typeof format === 'object' && format.type === 'screenshot-data-url') {
+      const url = (payload as any)[key] as IndexIntoStringTable | undefined;
+      const size = (payload as any)[format.sizeFieldForAspectRatio] as
+        | { width: number; height: number }
+        | undefined;
+      return url === undefined || size === undefined ? null : { url, size };
+    }
+  }
+  return null;
 }
 
 // Matches ternary expressions inside marker labels, ie {marker.data.field ? 'truthy' : 'falsy'}
