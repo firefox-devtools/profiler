@@ -150,7 +150,7 @@
     "browserslist-to-esbuild": "^2.1.1",
     "caniuse-lite": "^1.0.30001814",
     "cross-env": "^10.1.0",
-    "cross-spawn": "^7.1.2",
+    "cross-spawn": "^8.0.0",
     "devtools-license-check": "^0.9.0",
     "esbuild": "^0.28.2",
     "esbuild-plugin-copy": "^2.1.1",
