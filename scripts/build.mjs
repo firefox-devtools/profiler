@@ -11,6 +11,7 @@ import {
   getFormatWorkerPath,
 } from './lib/esbuild-configs.mjs';
 import { cleanDist, saveMetafile } from './lib/build-utils.mjs';
+import { buildServiceWorker } from './lib/build-service-worker.mjs';
 
 async function build() {
   cleanDist();
@@ -40,6 +41,13 @@ async function build() {
 
   saveMetafile(buildResult);
   console.log('✅ Main browser build and workers completed');
+
+  if (process.env.NODE_ENV === 'production') {
+    await buildServiceWorker(buildResult, mainBundleConfig.entryPoints[0]);
+  }
 }
 
-build().catch(console.error);
+build().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

@@ -93,6 +93,40 @@ export function circularDependencyPlugin() {
   };
 }
 
+/**
+ * Returns the output paths that are loaded on startup for an entry point: the
+ * entry chunk, its CSS bundle, and all chunks it imports statically, directly
+ * or indirectly. Paths are relative to esbuild's working directory.
+ */
+export function getStartupOutputs(metafile, entryPoint) {
+  const entry = Object.entries(metafile.outputs).find(
+    ([_path, output]) => output.entryPoint === entryPoint
+  );
+  if (!entry) {
+    throw new Error(`Entry point ${entryPoint} not found in outputs`);
+  }
+  const [mainBundlePath, mainBundle] = entry;
+  const startupChunkPaths = new Set();
+  const pending = [mainBundle];
+  while (pending.length > 0) {
+    for (const { path, kind, external } of pending.pop().imports) {
+      if (
+        kind === 'import-statement' &&
+        !external &&
+        !startupChunkPaths.has(path)
+      ) {
+        startupChunkPaths.add(path);
+        pending.push(metafile.outputs[path]);
+      }
+    }
+  }
+  return {
+    mainBundlePath,
+    cssBundlePath: mainBundle.cssBundle,
+    startupChunkPaths: [...startupChunkPaths],
+  };
+}
+
 // Plugin to generate HTML file with script/style tags
 export function generateHtmlPlugin(options) {
   return {
@@ -108,13 +142,8 @@ export function generateHtmlPlugin(options) {
           throw new Error('No outputs detected');
         }
 
-        const [mainBundlePath, mainBundle] = Object.entries(
-          metafile.outputs
-        ).find(([_path, bundle]) => bundle.entryPoint === entryPoint);
-
-        if (!mainBundle) {
-          throw new Error(`Entry point ${entryPoint} not found in outputs`);
-        }
+        const { mainBundlePath, cssBundlePath, startupChunkPaths } =
+          getStartupOutputs(metafile, entryPoint);
 
         function convertPath(absolutePath) {
           const prefix = outdir + '/';
@@ -131,18 +160,15 @@ export function generateHtmlPlugin(options) {
           `<script src="${convertPath(mainBundlePath)}" type="module"></script>`
         );
 
-        if (mainBundle.cssBundle) {
+        if (cssBundlePath) {
           headTags.push(
-            `<link rel="stylesheet" href="${convertPath(mainBundle.cssBundle)}">`
+            `<link rel="stylesheet" href="${convertPath(cssBundlePath)}">`
           );
         }
 
-        const startupChunks = mainBundle.imports.filter(
-          (imp) => imp.kind === 'import-statement'
-        );
-        for (const chunk of startupChunks) {
+        for (const chunkPath of startupChunkPaths) {
           headTags.push(
-            `<link rel="modulepreload" href="${convertPath(chunk.path)}">`
+            `<link rel="modulepreload" href="${convertPath(chunkPath)}">`
           );
         }
 
