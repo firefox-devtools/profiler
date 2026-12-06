@@ -748,6 +748,7 @@ ServiceWorkerManager--pending-button = Aplicar y recargar
 ServiceWorkerManager--installed-button = Recargar la aplicación
 ServiceWorkerManager--updated-while-not-ready = Una nueva versión de la aplicación se aplicó antes de que esta página terminara de cargar. Puede que se produzcan fallos.
 ServiceWorkerManager--new-version-is-ready = Una nueva versión de la aplicación ha sido descargada y está lista para usarse.
+ServiceWorkerManager--updating-after-error = Una nueva versión de la aplicación está siendo instalada. La página se volverá a cargar automáticamente cuando esté lista.
 ServiceWorkerManager--hide-notice-button =
     .aria-label = Ocultar el aviso de volver a cargar
     .title = Ocultar el aviso de volver a cargar
@@ -1139,6 +1140,27 @@ BottomBox--show-fullscreen =
 SourceView--close-button =
     .title = Cerrar la vista de fuente
 
+## Find bar
+## The find bar is opened with Ctrl+F or Cmd+F in the source view and in the
+## assembly view.
+
+CodeFindBar--search-field =
+    .aria-label = Buscar
+    .placeholder = Buscar
+CodeFindBar--previous-button = Anterior
+    .title = Encuentra la coincidencia anterior (Shift+Enter)
+CodeFindBar--next-button = Siguiente
+    .title = Encuentra la siguiente coincidencia (Enter)
+# Checkbox label. If checked, only matches with the same uppercase and lowercase
+# letters are found.
+CodeFindBar--match-case = Coincidir mayús./minús.
+# Checkbox label. If checked, the search text is a regular expression.
+CodeFindBar--regexp = Expresión regular
+# Checkbox label. If checked, only matches that are whole words are found.
+CodeFindBar--whole-word = Palabras completas
+CodeFindBar--close-button =
+    .title = Cerrar la barra de búsqueda
+
 ## Code loading errors
 ## These are displayed both in the source view and in the assembly view.
 ## The string IDs here currently all start with SourceView for historical reasons.
@@ -1202,6 +1224,14 @@ SourceView--not-in-browser-error-when-obtaining-js-source = El navegador no pudo
 
 ## Toggle buttons in the top right corner of the bottom box
 
+# The {} toggle button for pretty-printing the JavaScript code in the source
+# view, while the code is shown as it is. Pretty-printing adds line breaks and
+# indentation to make minified code easier to read.
+SourceView--pretty-print-show-button =
+    .title = Imprime el código de forma legible
+# The {} toggle button for pretty-printing, while the code is pretty-printed.
+SourceView--pretty-print-hide-button =
+    .title = Muestra el código sin formato legible
 # The toggle button for the assembly view, while the assembly view is hidden.
 # Assembly refers to the low-level programming language.
 AssemblyView--show-button =
