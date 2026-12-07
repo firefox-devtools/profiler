@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import classNames from 'classnames';
 
 import { SourceView } from '../shared/SourceView';
@@ -12,9 +12,9 @@ import { ResizableWithSplitter } from '../shared/ResizableWithSplitter';
 import { AssemblyViewToggleButton } from './AssemblyViewToggleButton';
 import { PrettyPrintToggleButton } from './PrettyPrintToggleButton';
 import { AssemblyViewNativeSymbolNavigator } from './AssemblyViewNativeSymbolNavigator';
-import { IonGraphView } from '../shared/IonGraphView';
 import { CodeLoadingOverlay } from './CodeLoadingOverlay';
 import { CodeErrorOverlay } from './CodeErrorOverlay';
+import { LocalizedErrorBoundary } from './ErrorBoundary';
 import {
   getSourceViewScrollGeneration,
   getSourceViewScrollToLineNumber,
@@ -67,6 +67,12 @@ import type { CodeErrorOverlayProps } from './CodeErrorOverlay';
 import { Localized } from '@fluent/react';
 
 import './BottomBox.css';
+
+const IonGraphView = lazy(() =>
+  import('../shared/IonGraphView').then((module) => ({
+    default: module.IonGraphView,
+  }))
+);
 
 type StateProps = {
   readonly isFullscreen: boolean;
@@ -349,10 +355,22 @@ class BottomBoxImpl extends React.PureComponent<Props> {
           </div>
           <div className="bottom-sourceview-wrapper">
             {displayIonGraph ? (
-              <IonGraphView
-                timings={globalLineTimings}
-                sourceCode={sourceCode}
-              />
+              <Localized
+                id="BottomBox--ion-graph-error-boundary-message"
+                attrs={{ message: true }}
+              >
+                <LocalizedErrorBoundary
+                  key={sourceViewFile}
+                  message="Uh oh, some unknown error happened while displaying the IonGraph."
+                >
+                  <Suspense fallback={null}>
+                    <IonGraphView
+                      timings={globalLineTimings}
+                      sourceCode={sourceCode}
+                    />
+                  </Suspense>
+                </LocalizedErrorBoundary>
+              </Localized>
             ) : null}
             {displaySourceView ? (
               <SourceView
