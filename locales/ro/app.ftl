@@ -839,6 +839,7 @@ ServiceWorkerManager--updated-while-not-ready =
     A fost aplicată o versiune nouă a aplicației înainte ca această pagină
     să se fi încărcat complet. Este posibil să observi defecțiuni.
 ServiceWorkerManager--new-version-is-ready = A fost descărcată o versiune nouă a aplicației și este gata de utilizare.
+ServiceWorkerManager--updating-after-error = Se instalează o versiune nouă a aplicației. Pagina se va reîncărca automat după finalizarea instalării.
 ServiceWorkerManager--hide-notice-button =
     .aria-label = Ascunde notificarea de reîncărcare
     .title = Ascunde notificarea de reîncărcare
@@ -1230,6 +1231,27 @@ BottomBox--show-fullscreen =
 SourceView--close-button =
     .title = Închide vizualizarea sursei
 
+## Find bar
+## The find bar is opened with Ctrl+F or Cmd+F in the source view and in the
+## assembly view.
+
+CodeFindBar--search-field =
+    .aria-label = Caută
+    .placeholder = Caută
+CodeFindBar--previous-button = Înapoi
+    .title = Găsește potrivirea anterioară (Shift+Enter)
+CodeFindBar--next-button = Înainte
+    .title = Găsește potrivirea următoare (Enter)
+# Checkbox label. If checked, only matches with the same uppercase and lowercase
+# letters are found.
+CodeFindBar--match-case = Ține cont de majuscule și minuscule
+# Checkbox label. If checked, the search text is a regular expression.
+CodeFindBar--regexp = Expresie obișnuită
+# Checkbox label. If checked, only matches that are whole words are found.
+CodeFindBar--whole-word = Cuvinte întregi
+CodeFindBar--close-button =
+    .title = Închide bara de căutare
+
 ## Code loading errors
 ## These are displayed both in the source view and in the assembly view.
 ## The string IDs here currently all start with SourceView for historical reasons.
@@ -1293,6 +1315,14 @@ SourceView--not-in-browser-error-when-obtaining-js-source = Browserul nu a putut
 
 ## Toggle buttons in the top right corner of the bottom box
 
+# The {} toggle button for pretty-printing the JavaScript code in the source
+# view, while the code is shown as it is. Pretty-printing adds line breaks and
+# indentation to make minified code easier to read.
+SourceView--pretty-print-show-button =
+    .title = Reformatează codul
+# The {} toggle button for pretty-printing, while the code is pretty-printed.
+SourceView--pretty-print-hide-button =
+    .title = Afișează codul fără formatare
 # The toggle button for the assembly view, while the assembly view is hidden.
 # Assembly refers to the low-level programming language.
 AssemblyView--show-button =
