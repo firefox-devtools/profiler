@@ -14,11 +14,10 @@
   },
   "scripts": {
     "build": "cross-env NODE_ENV=development node scripts/build.mjs",
-    "build-prod": "cross-env NODE_ENV=production node scripts/build.mjs && yarn build-sw && yarn build-photon",
+    "build-prod": "cross-env NODE_ENV=production node scripts/build.mjs && yarn build-photon",
     "build-l10n": "cross-env NODE_ENV=development L10N=1 node scripts/build.mjs",
-    "build-l10n-prod": "cross-env NODE_ENV=production L10N=1 node scripts/build.mjs && yarn build-sw && yarn build-photon",
+    "build-l10n-prod": "cross-env NODE_ENV=production L10N=1 node scripts/build.mjs && yarn build-photon",
     "build-photon": "cross-env NODE_ENV=production node scripts/build-photon.mjs",
-    "build-sw": "workbox generateSW workbox-config.js",
     "build-prod:quiet": "yarn build-prod",
     "build-node-tools": "cross-env NODE_ENV=production node scripts/build-node-tools.mjs",
     "build-profile-query": "cross-env NODE_ENV=production node scripts/build-profile-query.mjs",
@@ -183,7 +182,6 @@
     "stylelint-config-idiomatic-order": "^10.0.0",
     "stylelint-config-standard": "^41.1.0",
     "typescript": "7.0.2",
-    "workbox-cli": "^7.4.1",
     "yargs": "^18.2.0"
   },
   "resolutions": {

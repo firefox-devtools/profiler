@@ -104,8 +104,8 @@ class ServiceWorkerManagerImpl extends PureComponent<Props, State> {
       // requested bypassing HTTP cache, to determine if an update is needed.
       // The default is to bypass cache only for the serviceworker script but
       // otherwise use the cache for the imported scripts, this property changes
-      // this behavior. We do this so that we can simply copy the imported file
-      // service-worker-compat.js without adding a hash to the file name.
+      // this behavior. sw.js doesn't import scripts at the moment, but this
+      // keeps it safe if it starts importing files without hashed names.
       // For more information and background, see:
       // - discussion in https://github.com/w3c/ServiceWorker/issues/106
       // - chrome update in https://developer.chrome.com/blog/fresher-sw/
@@ -118,16 +118,20 @@ class ServiceWorkerManagerImpl extends PureComponent<Props, State> {
       }
     });
 
-    wb.addEventListener('installed', () => {
-      // We cached all assets.
-      console.log('[ServiceWorker] App is ready for offline usage!');
+    navigator.serviceWorker.ready.then((registration) => {
+      // The service worker only caches the startup files when installing. Now
+      // that the app has started, ask it to cache the remaining files so that
+      // the app works offline later.
+      registration.active?.postMessage({ type: 'CACHE_ASSETS' });
     });
 
-    wb.addEventListener('waiting', () => {
+    wb.addEventListener('waiting', (event) => {
       // Update is ready to be applied.
       console.log(
         '[ServiceWorker] We have downloaded the new assets and we are ready to go.'
       );
+      // Applying it might only happen once we're offline.
+      event.sw?.postMessage({ type: 'CACHE_ASSETS' });
       this.setState({
         installStatus: 'pending',
         isNoticeDisplayed: true,
