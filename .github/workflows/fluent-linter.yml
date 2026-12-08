@@ -10,7 +10,7 @@ on:
   pull_request:
     paths:
       - 'locales/en-US/*.ftl'
-      - '.github/workflows/fluent_linter.yml'
+      - '.github/workflows/fluent-linter.yml'
       - '.github/fluent/*'
     branches:
       - main
