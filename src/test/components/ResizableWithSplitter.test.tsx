@@ -7,27 +7,9 @@ import { fireEvent } from '@testing-library/react';
 import { render } from 'firefox-profiler/test/fixtures/testing-library';
 import { ResizableWithSplitter } from 'firefox-profiler/components/shared/ResizableWithSplitter';
 import { getBoundingBox } from 'firefox-profiler/test/fixtures/mocks/element-size';
+import { autoMockPointerEvent } from 'firefox-profiler/test/fixtures/mocks/pointer-event';
 
-// JSDOM 26 doesn't implement PointerEvent or the pointer-capture methods.
-// Polyfill the minimum needed for the ResizableWithSplitter behavior that
-// this file is testing.
-beforeAll(() => {
-  if (!('PointerEvent' in window)) {
-    class PointerEventPolyfill extends MouseEvent {
-      pointerId: number;
-      constructor(type: string, init: PointerEventInit = {}) {
-        super(type, init);
-        this.pointerId = init.pointerId ?? 0;
-      }
-    }
-    (window as any).PointerEvent = PointerEventPolyfill;
-  }
-  if (!Element.prototype.setPointerCapture) {
-    Element.prototype.setPointerCapture = () => {};
-    Element.prototype.releasePointerCapture = () => {};
-    Element.prototype.hasPointerCapture = () => false;
-  }
-});
+autoMockPointerEvent();
 
 // The drag math reads getBoundingClientRect on the outer (the splitter's
 // parent) and on the outer's parent. Stub both based on a className check.

@@ -74,6 +74,11 @@ export type FakeMouseEventInit = Partial<{
   x: number;
   y: number;
 
+  // From PointerEventInit
+  isPrimary: boolean;
+  pointerId: number;
+  pointerType: 'mouse' | 'pen' | 'touch';
+
   // From UIEventInit
   detail: number;
 
@@ -85,10 +90,33 @@ export type FakeMouseEventInit = Partial<{
 
 class FakeMouseEvent extends MouseEvent {
   constructor(type: string, values: FakeMouseEventInit) {
-    const { pageX, pageY, offsetX, offsetY, x, y, ...mouseValues } = values;
+    const {
+      pageX,
+      pageY,
+      offsetX,
+      offsetY,
+      x,
+      y,
+      isPrimary,
+      pointerId,
+      pointerType,
+      ...mouseValues
+    } = values;
     super(type, mouseValues as any);
 
     Object.defineProperties(this, {
+      isPrimary: {
+        value: isPrimary ?? true,
+        writable: false,
+      },
+      pointerId: {
+        value: pointerId ?? 1,
+        writable: false,
+      },
+      pointerType: {
+        value: pointerType ?? 'mouse',
+        writable: false,
+      },
       offsetX: {
         value: offsetX || 0,
         writable: false,
@@ -140,6 +168,22 @@ export function getMouseEvent(
     ...values,
   };
   return new FakeMouseEvent(type, values);
+}
+
+/**
+ * Use this function to retrieve a fake PointerEvent instance, because jsdom
+ * doesn't implement PointerEvent. This is to be used directly by `fireEvent`,
+ * eg:
+ *
+ *   fireEvent(target, getPointerEvent('pointermove', { pageX: 5 });
+ *
+ * The event comes from the primary mouse pointer by default.
+ */
+export function getPointerEvent(
+  type: string,
+  values: FakeMouseEventInit = {}
+): FakeMouseEvent {
+  return getMouseEvent(type, values);
 }
 
 export function computeThreadFromRawThread(
@@ -534,11 +578,15 @@ export function fireFullClick(
   options?: FakeMouseEventInit,
   dblClick?: boolean
 ) {
+  fireEvent(element, getPointerEvent('pointerdown', options));
   fireEvent(element, getMouseEvent('mousedown', options));
+  fireEvent(element, getPointerEvent('pointerup', options));
   fireEvent(element, getMouseEvent('mouseup', options));
   fireEvent(element, getMouseEvent('click', options));
   if (dblClick) {
+    fireEvent(element, getPointerEvent('pointerdown', options));
     fireEvent(element, getMouseEvent('mousedown', options));
+    fireEvent(element, getPointerEvent('pointerup', options));
     fireEvent(element, getMouseEvent('mouseup', options));
     fireEvent(element, getMouseEvent('click', options));
     fireEvent(element, getMouseEvent('dblclick', options));
