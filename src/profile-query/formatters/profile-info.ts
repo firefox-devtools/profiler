@@ -15,6 +15,11 @@ import {
 import { collectSliceTree } from '../cpu-activity';
 import { collectCounterSummary, getSortedCounterIndexes } from './counter-info';
 import { computeProfileNetworkSummary } from '../network-summary';
+import {
+  getScreenshotTracks,
+  selectScreenshotFrames,
+  summarizeScreenshotTrack,
+} from '../screenshots';
 import type { Store } from '../../types/store';
 import type { ThreadInfo, ProcessListItem } from '../process-thread-list';
 import type { TimestampManager } from '../timestamps';
@@ -192,5 +197,10 @@ export function collectProfileInfo(
       search !== undefined ? undefined : result.remainingProcesses,
     cpuActivity,
     networkActivity,
+    screenshots: selectScreenshotFrames(
+      store,
+      getScreenshotTracks(store, threadMap),
+      {}
+    ).map((track) => summarizeScreenshotTrack(store, track)),
   };
 }

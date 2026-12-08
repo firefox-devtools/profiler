@@ -44,6 +44,7 @@ import { registerThreadCommand } from './commands/thread';
 import { registerMarkerCommand } from './commands/marker';
 import { registerFunctionCommand } from './commands/function';
 import { registerCounterCommand } from './commands/counter';
+import { registerScreenshotCommand } from './commands/screenshot';
 import { registerStrategyCommand } from './commands/strategy';
 import { registerZoomCommand } from './commands/zoom';
 import { registerFilterCommand } from './commands/filter';
@@ -174,6 +175,8 @@ Examples:
   profiler-cli profile markers --search CompositorScreenshot
   profiler-cli counter list
   profiler-cli counter info c-0
+  profiler-cli screenshot list
+  profiler-cli screenshot save --range m-158 -o ./frames
   profiler-cli zoom push 2.7,3.1
   profiler-cli filter push --excludes-function f-184
   profiler-cli sourcemap sources
@@ -335,6 +338,7 @@ Examples:
   registerMarkerCommand(program, SESSION_DIR);
   registerFunctionCommand(program, SESSION_DIR);
   registerCounterCommand(program, SESSION_DIR);
+  registerScreenshotCommand(program, SESSION_DIR);
   registerStrategyCommand(program, SESSION_DIR);
   registerZoomCommand(program, SESSION_DIR);
   registerFilterCommand(program, SESSION_DIR);
