@@ -224,13 +224,13 @@ class ZipFileViewerImpl extends React.PureComponent<Props> {
 
   _renderBackButton() {
     return (
-      <Localized id="ZipFileViewer--back-to-archive-list" key="backButton">
+      <Localized id="ZipFileViewer--back-to-profile-list" key="backButton">
         <button
           type="button"
           className="homeSectionInstallButton"
           onClick={this.props.returnToZipFileList}
         >
-          ← Back to archive list
+          ← Back to the list of profiles
         </button>
       </Localized>
     );
@@ -338,7 +338,7 @@ class ZipFileViewerImpl extends React.PureComponent<Props> {
             elems={{ path: untrustedFilePath }}
           >
             <p>
-              Failed to find a file in the zip at the following path:{' '}
+              No file in the zip matches the following path:{' '}
               <span className="zipFileViewerUntrustedFilePath">
                 {displayedPath}
               </span>

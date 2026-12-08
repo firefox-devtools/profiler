@@ -106,9 +106,7 @@ describe('calltree/ZipFileTree', function () {
       );
     });
 
-    expect(
-      screen.getByText(/Failed to find a file in the zip/)
-    ).toBeInTheDocument();
+    expect(screen.getByText(/No file in the zip matches/)).toBeInTheDocument();
     const pathElement = ensureExists(
       container.querySelector('.zipFileViewerUntrustedFilePath')
     );

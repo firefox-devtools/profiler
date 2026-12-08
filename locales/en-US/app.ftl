@@ -1494,7 +1494,7 @@ UploadedRecordingsHome--title = Uploaded Recordings
 ZipFileViewer--choose-profile = Choose a profile from this archive
 # Button shown below an error message. It goes back to the list of profiles
 # found in the zip archive, where the user can choose another one.
-ZipFileViewer--back-to-archive-list = ← Back to archive list
+ZipFileViewer--back-to-profile-list = ← Back to the list of profiles
 ZipFileViewer--error-no-archive = Error: No archive file was found.
 ZipFileViewer--loading-profile = Loading the profile from the archive…
 # Error shown when the file was found in the zip archive, but it couldn't be
@@ -1506,4 +1506,4 @@ ZipFileViewer--error-unable-to-load = Unable to load the profile at this path: <
 # archive contains no file at that path.
 # Variables:
 #   $path (String) - Path of the file inside the archive, for example "/profile.json".
-ZipFileViewer--error-file-not-found = Failed to find a file in the zip at the following path: <path>{ $path }</path>
+ZipFileViewer--error-file-not-found = No file in the zip matches the following path: <path>{ $path }</path>
