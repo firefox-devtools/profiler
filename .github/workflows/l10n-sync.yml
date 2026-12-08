@@ -6,12 +6,18 @@ on:
     - cron: '0 8 * * *'
   workflow_dispatch:
 
+# The l10n-sync job pushes with the deploy key, not with GITHUB_TOKEN.
+permissions:
+  contents: read
+
 jobs:
   tests:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js and install dependencies
         uses: ./.github/actions/setup-node-and-install
