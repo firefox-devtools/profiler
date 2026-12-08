@@ -1,0 +1,13 @@
+version: 2
+updates:
+  # npm dependencies are updated by Depfu.
+  - package-ecosystem: 'github-actions'
+    directories:
+      - '/'
+      - '/.github/actions/*'
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns:
+          - '*'
