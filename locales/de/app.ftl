@@ -1195,6 +1195,11 @@ BottomBox--show-fullscreen =
     .title = Vollbild
 SourceView--close-button =
     .title = Quelltextansicht schließen
+# Displayed in the bottom box when the IonGraph view fails to load or render.
+# IonGraph is the name of a visualization of the IonMonkey JIT compiler graph and
+# shouldn't be translated.
+BottomBox--ion-graph-error-boundary-message =
+    .message = Hoppla, beim Anzeigen des IonGraph ist ein unbekannter Fehler aufgetreten.
 
 ## Find bar
 ## The find bar is opened with Ctrl+F or Cmd+F in the source view and in the
