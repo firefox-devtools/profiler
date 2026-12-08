@@ -738,11 +738,6 @@ NetworkSettings--panel-search =
 #   $date (Date) - The date to display in a shorter way
 NumberFormat--short-date = { SHORTDATE($date) }
 
-## PanelSearch
-## The component that is used for all the search input hints in the application.
-
-PanelSearch--search-field-hint = Visste du att du kan använda komma (,) för att söka med flera termer?
-
 ## Profile Name Button
 
 ProfileName--edit-profile-name-button =
@@ -828,6 +823,7 @@ ServiceWorkerManager--updated-while-not-ready =
     En ny version av applikationen tillämpades innan den här sidan
     var helt laddad. Du kan se fel.
 ServiceWorkerManager--new-version-is-ready = En ny version av applikationen har laddats ner och är redo att användas.
+ServiceWorkerManager--updating-after-error = En ny version av appen installeras. Sidan laddas om automatiskt när installationen är klar.
 ServiceWorkerManager--hide-notice-button =
     .aria-label = Dölj omladdningsmeddelandet
     .title = Dölj omladdningsmeddelandet
@@ -1219,6 +1215,27 @@ BottomBox--show-fullscreen =
 SourceView--close-button =
     .title = Stäng källvyn
 
+## Find bar
+## The find bar is opened with Ctrl+F or Cmd+F in the source view and in the
+## assembly view.
+
+CodeFindBar--search-field =
+    .aria-label = Sök
+    .placeholder = Sök
+CodeFindBar--previous-button = Föregående
+    .title = Hitta föregående matchning (Shift+Enter)
+CodeFindBar--next-button = Nästa
+    .title = Hitta nästa matchning (Enter)
+# Checkbox label. If checked, only matches with the same uppercase and lowercase
+# letters are found.
+CodeFindBar--match-case = Skiftlägeskänslig
+# Checkbox label. If checked, the search text is a regular expression.
+CodeFindBar--regexp = Reguljärt uttryck
+# Checkbox label. If checked, only matches that are whole words are found.
+CodeFindBar--whole-word = Hela ord
+CodeFindBar--close-button =
+    .title = Stäng sökfältet
+
 ## Code loading errors
 ## These are displayed both in the source view and in the assembly view.
 ## The string IDs here currently all start with SourceView for historical reasons.
@@ -1282,6 +1299,14 @@ SourceView--not-in-browser-error-when-obtaining-js-source = Webbläsaren kunde i
 
 ## Toggle buttons in the top right corner of the bottom box
 
+# The {} toggle button for pretty-printing the JavaScript code in the source
+# view, while the code is shown as it is. Pretty-printing adds line breaks and
+# indentation to make minified code easier to read.
+SourceView--pretty-print-show-button =
+    .title = Formatera koden för bättre läsbarhet
+# The {} toggle button for pretty-printing, while the code is pretty-printed.
+SourceView--pretty-print-hide-button =
+    .title = Visa koden utan formatering
 # The toggle button for the assembly view, while the assembly view is hidden.
 # Assembly refers to the low-level programming language.
 AssemblyView--show-button =

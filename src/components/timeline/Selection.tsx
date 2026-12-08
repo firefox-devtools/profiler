@@ -33,6 +33,7 @@ import type {
 import type { ConnectedProps } from 'firefox-profiler/utils/connect';
 
 type MouseHandler = (event: MouseEvent) => void;
+type PointerHandler = (event: PointerEvent) => void;
 
 type OwnProps = {
   readonly width: number;
@@ -58,7 +59,8 @@ type Props = ConnectedProps<OwnProps, StateProps, DispatchProps>;
 
 class TimelineRulerAndSelection extends React.PureComponent<Props> {
   _handlers: {
-    mouseMoveHandler: MouseHandler;
+    pointerMoveHandler: PointerHandler;
+    pointerUpHandler: PointerHandler;
     mouseClickHandler: MouseHandler;
   } | null = null;
 
@@ -68,7 +70,13 @@ class TimelineRulerAndSelection extends React.PureComponent<Props> {
     this._container = element;
   };
 
-  _onMouseDown = (event: React.MouseEvent<HTMLElement>) => {
+  /**
+   * Returns the content rect of the container if this event can start a
+   * selection, and null otherwise.
+   */
+  _getRectIfEventStartsSelection(
+    event: React.MouseEvent<HTMLElement>
+  ): DOMRect | null {
     if (
       !this._container ||
       event.button !== 0 ||
@@ -80,7 +88,7 @@ class TimelineRulerAndSelection extends React.PureComponent<Props> {
       // Do not start a selection if the user doesn't press with the left button
       // or if they uses a keyboard modifier. Especially on MacOS ctrl+click can
       // be used to display the context menu.
-      return;
+      return null;
     }
 
     const rect = getContentRect(this._container);
@@ -90,16 +98,36 @@ class TimelineRulerAndSelection extends React.PureComponent<Props> {
       event.pageY < rect.top ||
       event.pageY >= rect.bottom
     ) {
+      return null;
+    }
+    return rect;
+  }
+
+  _onMouseDown = (event: React.MouseEvent<HTMLElement>) => {
+    if (this._getRectIfEventStartsSelection(event)) {
+      // Don't steal focus. The -moz-user-focus: ignore declaration achieves
+      // this more reliably in Gecko, so this preventDefault is mostly for other
+      // browsers.
+      event.preventDefault();
+    }
+  };
+
+  // The pointerdown event isn't canceled, because this would prevent the mouse
+  // events that the tracks rely on.
+  _onPointerDown = (event: React.PointerEvent<HTMLElement>) => {
+    if (!event.isPrimary) {
+      return;
+    }
+    const rect = this._getRectIfEventStartsSelection(event);
+    if (!rect) {
       return;
     }
 
-    // Don't steal focus. The -moz-user-focus: ignore declaration achieves
-    // this more reliably in Gecko, so this preventDefault is mostly for other
-    // browsers.
-    event.preventDefault();
-
     const { committedRange } = this.props;
-    const minSelectionStartWidth: CssPixels = 3;
+    // A finger moves more than a mouse during a tap.
+    const minSelectionStartWidth: CssPixels =
+      event.pointerType === 'touch' ? 10 : 3;
+    const pointerId = event.pointerId;
     const mouseDownX = event.pageX;
     const mouseDownTime =
       ((mouseDownX - rect.left) / rect.width) *
@@ -127,10 +155,13 @@ class TimelineRulerAndSelection extends React.PureComponent<Props> {
       return { selectionStart, selectionEnd };
     };
 
-    const mouseMoveHandler = (event: MouseEvent) => {
+    const pointerMoveHandler = (event: PointerEvent) => {
+      if (event.pointerId !== pointerId) {
+        return;
+      }
       const isLeftButtonUsed = (event.buttons & 1) > 0;
       if (!isLeftButtonUsed) {
-        // Oops, the mouseMove handler is still registered but the left button
+        // Oops, the pointerMove handler is still registered but the left button
         // isn't pressed, this means we missed the "click" event for some reason.
         // Maybe the user moved the cursor in some place where we didn't get the
         // click event because of Firefox issues such as bug 1755746 and bug 1755498.
@@ -207,26 +238,79 @@ class TimelineRulerAndSelection extends React.PureComponent<Props> {
       this._uninstallMoveAndClickHandlers();
     };
 
-    this._installMoveAndClickHandlers(mouseMoveHandler, clickHandler);
+    // A touch drag isn't followed by a click event, so it ends here. This also
+    // handles a canceled gesture, for example when the browser takes over to
+    // scroll the tracks.
+    const pointerUpHandler = (event: PointerEvent) => {
+      if (event.pointerId !== pointerId) {
+        return;
+      }
+      if (event.type === 'pointerup' && event.pointerType !== 'touch') {
+        return;
+      }
+      if (!isRangeSelecting) {
+        if (event.type === 'pointercancel') {
+          this._uninstallMoveAndClickHandlers();
+        }
+        // Otherwise this is a tap, which is followed by a click event.
+        return;
+      }
+
+      if (event.type === 'pointerup') {
+        const { selectionStart, selectionEnd } = getSelectionFromEvent(event);
+        this.props.updatePreviewSelection({
+          selectionStart,
+          selectionEnd,
+          isModifying: false,
+        });
+      } else {
+        const { previewSelection } = this.props;
+        if (previewSelection) {
+          const { selectionStart, selectionEnd } = previewSelection;
+          this.props.updatePreviewSelection({
+            selectionStart,
+            selectionEnd,
+            isModifying: false,
+          });
+        }
+      }
+      this._uninstallMoveAndClickHandlers();
+    };
+
+    this._installMoveAndClickHandlers(
+      pointerMoveHandler,
+      pointerUpHandler,
+      clickHandler
+    );
   };
 
   _installMoveAndClickHandlers(
-    mouseMoveHandler: MouseHandler,
+    pointerMoveHandler: PointerHandler,
+    pointerUpHandler: PointerHandler,
     mouseClickHandler: MouseHandler
   ) {
     // Unregister any leftover old handlers, in case we didn't get a click for the previous
     // drag (e.g. when tab switching during a drag, or when ctrl+clicking on macOS).
     this._uninstallMoveAndClickHandlers();
 
-    this._handlers = { mouseMoveHandler, mouseClickHandler };
-    window.addEventListener('mousemove', mouseMoveHandler, true);
+    this._handlers = {
+      pointerMoveHandler,
+      pointerUpHandler,
+      mouseClickHandler,
+    };
+    window.addEventListener('pointermove', pointerMoveHandler, true);
+    window.addEventListener('pointerup', pointerUpHandler, true);
+    window.addEventListener('pointercancel', pointerUpHandler, true);
     window.addEventListener('click', mouseClickHandler, true);
   }
 
   _uninstallMoveAndClickHandlers() {
     if (this._handlers) {
-      const { mouseMoveHandler, mouseClickHandler } = this._handlers;
-      window.removeEventListener('mousemove', mouseMoveHandler, true);
+      const { pointerMoveHandler, pointerUpHandler, mouseClickHandler } =
+        this._handlers;
+      window.removeEventListener('pointermove', pointerMoveHandler, true);
+      window.removeEventListener('pointerup', pointerUpHandler, true);
+      window.removeEventListener('pointercancel', pointerUpHandler, true);
       window.removeEventListener('click', mouseClickHandler, true);
       this._handlers = null;
     }
@@ -329,7 +413,7 @@ class TimelineRulerAndSelection extends React.PureComponent<Props> {
     endDelta: delta,
   }));
 
-  _zoomButtonOnMouseDown = (e: React.MouseEvent<HTMLElement>) => {
+  _zoomButtonOnPointerOrMouseDown = (e: React.MouseEvent<HTMLElement>) => {
     e.stopPropagation();
   };
 
@@ -410,7 +494,8 @@ class TimelineRulerAndSelection extends React.PureComponent<Props> {
                 hidden: previewSelection.isModifying,
               })}
               type="button"
-              onMouseDown={this._zoomButtonOnMouseDown}
+              onPointerDown={this._zoomButtonOnPointerOrMouseDown}
+              onMouseDown={this._zoomButtonOnPointerOrMouseDown}
               onClick={this._zoomButtonOnClick}
             />
           </div>
@@ -457,6 +542,7 @@ class TimelineRulerAndSelection extends React.PureComponent<Props> {
       <div
         className={classNames('timelineSelection', className)}
         ref={this._containerCreated}
+        onPointerDown={this._onPointerDown}
         onMouseDown={this._onMouseDown}
         onMouseMove={this._onMouseMove}
         onMouseLeave={this._onMouseLeave}

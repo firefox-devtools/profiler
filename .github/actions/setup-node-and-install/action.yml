@@ -6,7 +6,7 @@ runs:
     - name: Setup Node.js
       uses: actions/setup-node@v6
       with:
-        node-version: '24.14'
+        node-version: '24.23'
         cache: 'yarn'
 
     - name: Install dependencies

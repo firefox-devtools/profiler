@@ -653,11 +653,6 @@ NetworkSettings--panel-search =
 #   $date (Date) - The date to display in a shorter way
 NumberFormat--short-date = { SHORTDATE($date) }
 
-## PanelSearch
-## The component that is used for all the search input hints in the application.
-
-PanelSearch--search-field-hint = Lo sapevi che è possibile utilizzare una virgola per separare più termini di ricerca?
-
 ## Profile Name Button
 
 ProfileName--edit-profile-name-button =
@@ -739,6 +734,7 @@ ServiceWorkerManager--pending-button = Applica e ricarica
 ServiceWorkerManager--installed-button = Ricarica l’applicazione
 ServiceWorkerManager--updated-while-not-ready = È stata applicata una nuova versione dell’applicazione prima che la pagina fosse completamente caricata. Potrebbero verificarsi dei malfunzionamenti.
 ServiceWorkerManager--new-version-is-ready = È stata scaricata una nuova versione dell’applicazione ed è pronta per l’uso.
+ServiceWorkerManager--updating-after-error = Installazione di una nuova versione dell’applicazione in corso. La pagina verrà ricaricata automaticamente non appena sarà pronta.
 ServiceWorkerManager--hide-notice-button =
     .aria-label = Nascondi l’avviso di ricarica
     .title = Nascondi l’avviso di ricarica
@@ -1130,6 +1126,27 @@ BottomBox--show-fullscreen =
 SourceView--close-button =
     .title = Chiudi la vista sorgente
 
+## Find bar
+## The find bar is opened with Ctrl+F or Cmd+F in the source view and in the
+## assembly view.
+
+CodeFindBar--search-field =
+    .aria-label = Trova
+    .placeholder = Trova
+CodeFindBar--previous-button = Precedente
+    .title = Trova la corrispondenza precedente (Shift+Invio)
+CodeFindBar--next-button = Successivo
+    .title = Trova la corrispondenza successiva (Invio)
+# Checkbox label. If checked, only matches with the same uppercase and lowercase
+# letters are found.
+CodeFindBar--match-case = Maiuscole/minuscole
+# Checkbox label. If checked, the search text is a regular expression.
+CodeFindBar--regexp = Espressione regolare
+# Checkbox label. If checked, only matches that are whole words are found.
+CodeFindBar--whole-word = Parole intere
+CodeFindBar--close-button =
+    .title = Chiudi la barra di ricerca
+
 ## Code loading errors
 ## These are displayed both in the source view and in the assembly view.
 ## The string IDs here currently all start with SourceView for historical reasons.
@@ -1193,6 +1210,14 @@ SourceView--not-in-browser-error-when-obtaining-js-source = Il browser non è ri
 
 ## Toggle buttons in the top right corner of the bottom box
 
+# The {} toggle button for pretty-printing the JavaScript code in the source
+# view, while the code is shown as it is. Pretty-printing adds line breaks and
+# indentation to make minified code easier to read.
+SourceView--pretty-print-show-button =
+    .title = Formatta il codice
+# The {} toggle button for pretty-printing, while the code is pretty-printed.
+SourceView--pretty-print-hide-button =
+    .title = Mostra il codice senza formattazione automatica
 # The toggle button for the assembly view, while the assembly view is hidden.
 # Assembly refers to the low-level programming language.
 AssemblyView--show-button =

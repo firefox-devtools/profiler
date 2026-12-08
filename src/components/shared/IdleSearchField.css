@@ -30,6 +30,7 @@
 
 .idleSearchFieldInput {
   position: relative;
+  min-width: 0; /* This allows the input to shrink below its default width */
   flex: 1;
   margin: 0;
   background: var(--internal-search-icon) 3px center no-repeat;

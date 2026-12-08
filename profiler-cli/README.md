@@ -18,7 +18,7 @@ Requires Node.js >= 24.
 profiler-cli self-update
 ```
 
-npm installs are updated with npm. Copies installed by `./mach bootstrap` are replaced with the latest profiler-cli toolchain build from Firefox CI, which only changes when Firefox updates its pinned profiler revision. Running sessions keep using the old version until they are restarted.
+npm installs are updated with npm. Copies installed by `./mach bootstrap` are replaced with the newest profiler-cli toolchain build on autoland or mozilla-central in Firefox CI, which only changes when Firefox updates its pinned profiler revision. Running sessions keep using the old version until they are restarted.
 
 ## Quick Start
 
@@ -32,6 +32,17 @@ profiler-cli stop                         # Stop the daemon
 ```
 
 `profiler-cli` is also available as `pq` for shorter invocations (e.g. `pq thread samples`).
+
+For manual exploration, `profiler-cli -i` starts an interactive prompt. Each line is a command without the `profiler-cli` prefix. A command after `-i` runs first:
+
+```bash
+profiler-cli -i load https://share.firefox.dev/XXXXXX
+> thread select t-0
+> thread samples
+> exit
+```
+
+The prompt keeps using the session it loaded, even if you load other profiles elsewhere. It stops that session when you exit with `exit` or Ctrl-D. Without a command, `profiler-cli -i` uses the current session and leaves it running.
 
 Run `profiler-cli guide` for a detailed usage guide with patterns and tips.
 Run `profiler-cli --help` for the full options reference.

@@ -215,13 +215,11 @@ export class GlobalDataCollector {
     let host;
     try {
       const url = new URL(scriptURI);
-      if (
-        !(
-          url.protocol === 'http:' ||
-          url.protocol === 'https:' ||
-          url.protocol === 'moz-extension:'
-        )
-      ) {
+      if (!(
+        url.protocol === 'http:' ||
+        url.protocol === 'https:' ||
+        url.protocol === 'moz-extension:'
+      )) {
         throw new Error('not a webhost or extension protocol');
       }
       origin = url.origin;

@@ -27,6 +27,7 @@ import { mockRaf } from '../fixtures/mocks/request-animation-frame';
 import { storeWithProfile } from '../fixtures/stores';
 import {
   getMouseEvent,
+  getPointerEvent,
   addScreenshotHoverlement,
   removeScreenshotHoverElement,
   fireFullClick,
@@ -195,6 +196,10 @@ describe('timeline/TrackScreenshots', function () {
     expect(selectionOverlay).toThrow();
 
     // Mousedown then Mousemove will do a selection.
+    fireEvent(
+      track,
+      getPointerEvent('pointerdown', { pageX: LEFT, pageY: TOP })
+    );
     fireEvent(track, getMouseEvent('mousedown', { pageX: LEFT, pageY: TOP }));
     const screenShotSize = moveMouseAndGetImageSize(LEFT + 200);
 
@@ -205,6 +210,10 @@ describe('timeline/TrackScreenshots', function () {
 
     // click should keep this existing selection
     const previouslySelectedPreviewSelection = getPreviewSelection(getState());
+    fireEvent(
+      track,
+      getPointerEvent('pointerup', { pageX: LEFT + 200, pageY: TOP })
+    );
     fireEvent(
       track,
       getMouseEvent('mouseup', { pageX: LEFT + 200, pageY: TOP })
@@ -437,6 +446,10 @@ function setup(
   }
 
   function moveMouse(pageX: number) {
+    fireEvent(
+      screenshotTrack(),
+      getPointerEvent('pointermove', { pageX, pageY: TOP, buttons: 1 })
+    );
     fireEvent(
       screenshotTrack(),
       getMouseEvent('mousemove', { pageX, pageY: TOP, buttons: 1 })

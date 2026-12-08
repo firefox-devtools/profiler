@@ -25,6 +25,7 @@ import {
   autoMockElementSize,
   setMockedElementSize,
 } from '../fixtures/mocks/element-size';
+import { autoMockPointerEvent } from '../fixtures/mocks/pointer-event';
 import { triggerResizeObservers } from '../fixtures/mocks/resize-observer';
 import { mockRaf } from '../fixtures/mocks/request-animation-frame';
 import { storeWithProfile } from '../fixtures/stores';
@@ -65,6 +66,7 @@ const SMALL_MAX_VIEWPORT_HEIGHT = BOUNDING_BOX_HEIGHT * 0.2;
 describe('Viewport', function () {
   autoMockCanvasContext();
   autoMockElementSize(INITIAL_ELEMENT_SIZE);
+  autoMockPointerEvent();
 
   it('matches the component snapshot', () => {
     const { container, unmount } = setup();
@@ -360,6 +362,48 @@ describe('Viewport', function () {
       });
     });
 
+    it('ignores the pointers that are not primary', function () {
+      const { getChartViewport, clickAndDrag } = setup();
+      clickAndDrag(middleX, middleY, middleX, middleY - 50, false);
+      expect(getChartViewport()).toMatchObject({
+        viewportTop: 0,
+        viewportBottom: BOUNDING_BOX_HEIGHT,
+      });
+    });
+
+    it('ignores the other pointers during a drag', function () {
+      const { getChartViewport, viewportContainer, flushRafCalls } = setup();
+      const finger = { pointerId: 1, isPrimary: true, clientX: middleX };
+      const mouse = { pointerId: 2, isPrimary: true, clientX: middleX };
+
+      fireEvent.pointerDown(viewportContainer(), {
+        ...finger,
+        clientY: middleY,
+      });
+      fireEvent.pointerMove(viewportContainer(), {
+        ...finger,
+        clientY: middleY,
+      });
+      fireEvent.pointerMove(viewportContainer(), {
+        ...mouse,
+        clientY: middleY - 50,
+      });
+      fireEvent.pointerUp(viewportContainer(), {
+        ...mouse,
+        clientY: middleY - 50,
+      });
+      fireEvent.pointerMove(viewportContainer(), {
+        ...finger,
+        clientY: middleY - 20,
+      });
+      flushRafCalls();
+
+      expect(getChartViewport()).toMatchObject({
+        viewportTop: 20,
+        viewportBottom: BOUNDING_BOX_HEIGHT + 20,
+      });
+    });
+
     it('can click and drag up', function () {
       const { getChartViewport, clickAndDrag } = setup();
       const middleX = BOUNDING_BOX_WIDTH * 0.5;
@@ -534,6 +578,36 @@ describe('Viewport', function () {
       expect(getChartViewport().viewportLeft).toBeLessThan(viewportLeft);
       expect(getChartViewport().viewportRight).toBeGreaterThan(viewportRight);
       // Assert we're still in the middle.
+      expect(1 - getChartViewport().viewportRight).toBeCloseTo(
+        getChartViewport().viewportLeft,
+        7
+      );
+    });
+
+    it('zooms in at the mouse position', () => {
+      const { getChartViewport, depressKey, viewportContainer } = setup();
+
+      fireEvent.mouseMove(viewportContainer(), {
+        clientX: BOUNDING_BOX_LEFT + BOUNDING_BOX_WIDTH * 0.25,
+      });
+      depressKey('KeyQ', 500);
+      const { viewportLeft, viewportRight } = getChartViewport();
+      expect(viewportLeft).toBeGreaterThan(0);
+      expect(viewportRight).toBeLessThan(1);
+      // The point under the mouse stays at the same relative position.
+      expect(
+        (0.25 - viewportLeft) / (viewportRight - viewportLeft)
+      ).toBeCloseTo(0.25, 7);
+    });
+
+    it('zooms in at center after the mouse leaves', () => {
+      const { getChartViewport, depressKey, viewportContainer } = setup();
+
+      fireEvent.mouseMove(viewportContainer(), {
+        clientX: BOUNDING_BOX_LEFT + BOUNDING_BOX_WIDTH * 0.25,
+      });
+      fireEvent.mouseLeave(viewportContainer());
+      depressKey('KeyQ', 500);
       expect(1 - getChartViewport().viewportRight).toBeCloseTo(
         getChartViewport().viewportLeft,
         7
@@ -752,15 +826,16 @@ function setup(profileOverrides: MixedObject = {}) {
     fromX: number,
     fromY: number,
     toX: number,
-    toY: number
+    toY: number,
+    isPrimary: boolean = true
   ) {
-    const from = { clientX: fromX, clientY: fromY };
-    const to = { clientX: toX, clientY: toY };
+    const from = { clientX: fromX, clientY: fromY, isPrimary };
+    const to = { clientX: toX, clientY: toY, isPrimary };
 
-    fireEvent.mouseDown(viewportContainer(), from);
-    fireEvent.mouseMove(viewportContainer(), from);
-    fireEvent.mouseMove(viewportContainer(), to);
-    fireEvent.mouseUp(viewportContainer(), to);
+    fireEvent.pointerDown(viewportContainer(), from);
+    fireEvent.pointerMove(viewportContainer(), from);
+    fireEvent.pointerMove(viewportContainer(), to);
+    fireEvent.pointerUp(viewportContainer(), to);
     // Flush any batched updates.
     flushRafCalls();
   }

@@ -410,7 +410,7 @@ JsTracerSettings--show-only-self-time = Показывать только соб
 # Variables:
 #   $smallProfileName (String) - Shortened name for the published Profile.
 ListOfPublishedProfiles--published-profiles-link =
-    .title = Щёлкните здесь, чтобы загрузить профиль { $smallProfileName }
+    .title = Щёлкните здесь, чтобы загрузить профиль «{ $smallProfileName }»
 ListOfPublishedProfiles--published-profiles-delete-button-disabled = Удалить
     .title = Этот профиль невозможно удалить, поскольку у нас нет информации для авторизации.
 ListOfPublishedProfiles--uploaded-profile-information-list-empty = Профиль ещё не загружен!
@@ -744,11 +744,6 @@ NetworkSettings--panel-search =
 #   $date (Date) - The date to display in a shorter way
 NumberFormat--short-date = { SHORTDATE($date) }
 
-## PanelSearch
-## The component that is used for all the search input hints in the application.
-
-PanelSearch--search-field-hint = Знаете ли вы, что можно использовать запятую (,) для поиска по нескольким фильтрам?
-
 ## Profile Name Button
 
 ProfileName--edit-profile-name-button =
@@ -834,6 +829,7 @@ ServiceWorkerManager--updated-while-not-ready =
     Перед полной загрузки это страницы была применена новая
     версия приложения. Вы можете столкнуться с неисправностями.
 ServiceWorkerManager--new-version-is-ready = Новая версия приложения скачана и готова к использованию.
+ServiceWorkerManager--updating-after-error = Устанавливается новая версия приложения. Страница будет перезагружена автоматически по завершении установки.
 ServiceWorkerManager--hide-notice-button =
     .aria-label = Скрыть уведомление о перезагрузке
     .title = Скрыть уведомление о перезагрузке
@@ -1225,6 +1221,27 @@ BottomBox--show-fullscreen =
 SourceView--close-button =
     .title = Закрыть исходный вид
 
+## Find bar
+## The find bar is opened with Ctrl+F or Cmd+F in the source view and in the
+## assembly view.
+
+CodeFindBar--search-field =
+    .aria-label = Найти
+    .placeholder = Найти
+CodeFindBar--previous-button = Предыдущее
+    .title = Найти предыдущее совпадение (Shift+Enter)
+CodeFindBar--next-button = Следующее
+    .title = Найти следующее совпадение (Enter)
+# Checkbox label. If checked, only matches with the same uppercase and lowercase
+# letters are found.
+CodeFindBar--match-case = С учётом регистра
+# Checkbox label. If checked, the search text is a regular expression.
+CodeFindBar--regexp = Регулярное выражение
+# Checkbox label. If checked, only matches that are whole words are found.
+CodeFindBar--whole-word = Слова целиком
+CodeFindBar--close-button =
+    .title = Закрыть панель поиска
+
 ## Code loading errors
 ## These are displayed both in the source view and in the assembly view.
 ## The string IDs here currently all start with SourceView for historical reasons.
@@ -1288,6 +1305,14 @@ SourceView--not-in-browser-error-when-obtaining-js-source = Браузер не 
 
 ## Toggle buttons in the top right corner of the bottom box
 
+# The {} toggle button for pretty-printing the JavaScript code in the source
+# view, while the code is shown as it is. Pretty-printing adds line breaks and
+# indentation to make minified code easier to read.
+SourceView--pretty-print-show-button =
+    .title = Форматировать код
+# The {} toggle button for pretty-printing, while the code is pretty-printed.
+SourceView--pretty-print-hide-button =
+    .title = Показать код без форматирования
 # The toggle button for the assembly view, while the assembly view is hidden.
 # Assembly refers to the low-level programming language.
 AssemblyView--show-button =

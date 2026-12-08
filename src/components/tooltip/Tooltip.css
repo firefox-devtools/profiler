@@ -25,6 +25,14 @@
   transition: opacity 250ms;
 }
 
+@media (max-width: 599px) {
+  .tooltip {
+    /* This leaves room for VISUAL_MARGIN on both sides. */
+    max-width: calc(100vw - 16px);
+    box-sizing: border-box;
+  }
+}
+
 :root.dark-mode {
   .tooltip {
     --internal-border-color: var(--grey-60);
