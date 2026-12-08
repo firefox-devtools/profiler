@@ -286,8 +286,9 @@
   * line is selected. */
   margin: -1px 0;
   background: var(--internal-highlighting-background-color);
-  box-shadow: 0 0 0 0.5px var(--internal-highlighting-shadow-color1) 0 1px 1px
-    var(--internal-highlighting-shadow-color2);
+  box-shadow:
+    0 0 0 0.5px var(--internal-highlighting-shadow-color1),
+    0 1px 1px var(--internal-highlighting-shadow-color2);
   color: var(--internal-highlighting-foreground-color);
 }
 
