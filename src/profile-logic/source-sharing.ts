@@ -15,13 +15,11 @@ import { checkBit, makeBitSet, setBit } from 'firefox-profiler/utils/bitset';
 import { removeURLs } from 'firefox-profiler/utils/string';
 import { getOriginalPositionForFrame } from 'firefox-profiler/profile-logic/profile-data';
 
-import { FrameFlag, FuncFlag } from 'firefox-profiler/types';
+import { FuncFlag } from 'firefox-profiler/types';
 import type {
   AddressProof,
   CheckedSharingOptions,
   IndexIntoCategoryList,
-  IndexIntoFuncTable,
-  IndexIntoSourceLocationTable,
   IndexIntoSourceTable,
   IndexIntoStackTable,
   OfferedSourceSharingPreset,
@@ -158,47 +156,6 @@ function _siteOrigin(url: string | null): string | null {
   return match !== null && match[2] !== '' ? `${match[1]}://${match[2]}` : null;
 }
 
-/**
- * For each file that a source map produced, the generated file it was mapped
- * from. Original files are only reachable through funcs and frames, so this
- * is a pass over both tables.
- */
-function _computeOriginalToGeneratedSource(
-  profile: Profile
-): Map<IndexIntoSourceTable, IndexIntoSourceTable> {
-  const { funcTable, frameTable, sourceLocationTable } = profile.shared;
-  const originalToGenerated = new Map<
-    IndexIntoSourceTable,
-    IndexIntoSourceTable
-  >();
-  const record = (
-    locationIndex: IndexIntoSourceLocationTable,
-    funcIndex: IndexIntoFuncTable
-  ) => {
-    if ((funcTable.flags[funcIndex] & FuncFlag.HasSource) === 0) {
-      return;
-    }
-    const original = sourceLocationTable.source[locationIndex];
-    if (!originalToGenerated.has(original)) {
-      originalToGenerated.set(original, funcTable.source[funcIndex]);
-    }
-  };
-  for (let funcIndex = 0; funcIndex < funcTable.length; funcIndex++) {
-    if ((funcTable.flags[funcIndex] & FuncFlag.HasOriginalLocation) !== 0) {
-      record(funcTable.originalLocation[funcIndex], funcIndex);
-    }
-  }
-  for (let frameIndex = 0; frameIndex < frameTable.length; frameIndex++) {
-    if ((frameTable.flags[frameIndex] & FrameFlag.HasOriginalLocation) !== 0) {
-      record(
-        frameTable.originalLocation[frameIndex],
-        frameTable.func[frameIndex]
-      );
-    }
-  }
-  return originalToGenerated;
-}
-
 // The sources of the funcs anywhere on the threads' sample and allocation
 // stacks, not only in the leaf frames. Source-mapped funcs count for both their
 // original file and their bundle.
@@ -319,7 +276,6 @@ export function computeSourceCodeSharingCandidates(
   const { sources, stringArray } = profile.shared;
   const productName = profile.meta.product || 'Firefox';
   const sourcesOnStacks = _computeSourcesOnStacks(profile, profile.threads);
-  const originalToGenerated = _computeOriginalToGeneratedSource(profile);
 
   const sourceIndexes = Array.from(sourcesOnStacks).sort((a, b) => a - b);
   const candidates = [];
@@ -334,9 +290,9 @@ export function computeSourceCodeSharingCandidates(
     ) {
       continue;
     }
-    const generated = originalToGenerated.get(sourceIndex);
+    const generated = sources.generatedSource[sourceIndex];
     const bundleFilename =
-      generated !== undefined ? stringArray[sources.filename[generated]] : null;
+      generated !== null ? stringArray[sources.filename[generated]] : null;
     const bundleUrl =
       bundleFilename !== null
         ? parseFileNameFromSymbolication(bundleFilename).path
@@ -347,7 +303,7 @@ export function computeSourceCodeSharingCandidates(
       sourceIndex,
       path: parsedFile.path,
       ..._pathSegmentsForFilename(parsedFile, productName, bundleUrl),
-      isFromSourceMap: generated !== undefined,
+      isFromSourceMap: generated !== null,
       hasRemovableUrl: names.some((name) => removeURLs(name) !== name),
       isFromExtension: names.some((name) => EXTENSION_URL_REGEX.test(name)),
       isWebCode: names.some((name) => WEB_CODE_URL_REGEX.test(name)),

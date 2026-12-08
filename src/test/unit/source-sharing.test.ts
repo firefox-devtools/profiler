@@ -98,6 +98,7 @@ function addOriginalFiles(
     sources.startColumn.push(1);
     sources.sourceMapURL.push(null);
     sources.content.push(null);
+    sources.generatedSource.push(funcTable.source[funcIndex]);
     sourceLocationTable.source.push(sourceIndex);
     sourceLocationTable.line.push(1);
     sourceLocationTable.column.push(1);
@@ -279,6 +280,7 @@ describe('computeSourceCodeSharingCandidates', function () {
     sources.startColumn.push(1);
     sources.sourceMapURL.push(null);
     sources.content.push('int unused() {}');
+    sources.generatedSource.push(null);
     sources.length++;
 
     const candidates = computeSourceCodeSharingCandidates(profile);
@@ -384,6 +386,7 @@ describe('computeSourceCodeSharingCandidates', function () {
       sources.startColumn.push(1);
       sources.sourceMapURL.push(null);
       sources.content.push(null);
+      sources.generatedSource.push(funcTable.source[funcIndex]);
       const table = ensureExists(profile.shared.sourceLocationTable);
       table.source.push(sourceIndex);
       table.line.push(1);
