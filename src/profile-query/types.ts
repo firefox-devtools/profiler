@@ -941,6 +941,253 @@ export type MarkerStackResult = {
   stack: StackTraceData | null;
 };
 
+/** A marker named in a causal result, with enough to find it again. */
+export type CausalMarkerRef = {
+  markerHandle: string;
+  threadHandle: string;
+  friendlyThreadName: string;
+  name: string;
+  start: number; // Ms since the profile start, as in `MarkerInfoResult`
+  end: number | null;
+};
+
+/** One end of a causal link: a marker and the field that carries the id. */
+export type CausalLinkEnd = {
+  marker: CausalMarkerRef;
+  fieldKey: string;
+  role: 'trigger' | 'effect' | 'shared-effect';
+};
+
+/** What `marker cause` reports about one causal field of a marker. */
+export type MarkerCauseOccurrence = {
+  fieldKey: string;
+  role: 'trigger' | 'effect' | 'shared-effect';
+  /** The id, a 16-digit hex string. */
+  id: string;
+  /**
+   * Effects only: the triggers that made this effect necessary. `unknown` when
+   * no trigger of the id was open (a dropped marker or an uninstrumented
+   * source).
+   */
+  causes?:
+    | { kind: 'unknown' }
+    | {
+        kind: 'known';
+        primary: CausalLinkEnd;
+        alternates: CausalLinkEnd[];
+      };
+  /** Triggers only: the effects this trigger caused, in time order. */
+  effects?: Array<CausalLinkEnd & { isPrimary: boolean }>;
+  /** Triggers only: set when `effects` was cut short. */
+  effectCount?: number;
+};
+
+export type MarkerCauseResult = {
+  type: 'marker-cause';
+  threadHandle: string;
+  friendlyThreadName: string;
+  markerHandle: string;
+  markerIndex: number;
+  markerName: string;
+  start: number;
+  end: number | null;
+  /** False when no marker schema of the profile has a causal field. */
+  hasCausalSchema: boolean;
+  /** One entry per causal field of the marker. Empty if it has none. */
+  occurrences: MarkerCauseOccurrence[];
+  /**
+   * The innermost interval marker on the same thread that contains this marker's
+   * start and carries an effect field, i.e. the work that emitted this marker
+   * if it is a trigger. null if there is none, or if it is the marker itself.
+   */
+  enclosing: CausalLinkEnd | null;
+};
+
+export type CriticalPathSegmentKind =
+  | 'running'
+  | 'wait'
+  | 'root'
+  | 'unknown-cause';
+
+export type CriticalPathSegment = {
+  kind: CriticalPathSegmentKind;
+  /** For a wait, the destination thread: the one that was waiting. */
+  threadHandle: string;
+  friendlyThreadName: string;
+  /** Ms since the profile start. */
+  start: number;
+  end: number;
+  duration: number;
+  /** Timestamp names for `start` and `end`, usable with `zoom push`. */
+  startName: string;
+  endName: string;
+  /** running and unknown-cause: the entry effect marker. */
+  entryMarker?: CausalMarkerRef;
+  /**
+   * running only: the entry has no known trigger but is nested in another
+   * causal interval on the thread (a synchronous call). The walk continues in
+   * that interval, which is the previous segment.
+   */
+  nestedUnknownCause?: boolean;
+  /**
+   * running only: the thread was busy with this work until a later effect on
+   * the path could start, and so delayed it.
+   */
+  blocking?: boolean;
+  /**
+   * blocking only, with a start marker: the work is not downstream of the
+   * start marker, so the path does not follow what caused it.
+   */
+  unrelated?: boolean;
+  /**
+   * running only: the effect was ready before its thread was free, so the
+   * path follows the work that kept the thread busy and not this trigger.
+   */
+  skippedTrigger?: CriticalPathSkippedTrigger;
+  /**
+   * unknown-cause only, when known: ms between the start of the data recorded
+   * for the effect's process (its first sample) and the effect.
+   */
+  msAfterRecordingStart?: number;
+  /**
+   * root only: up to 3 interval markers of any type on the segment's thread
+   * that contain the root time, innermost first (latest start, then shortest).
+   * Empty if there is none. A hint at what to instrument.
+   */
+  enclosingMarkers?: CausalMarkerRef[];
+  /** wait only. */
+  triggerMarker?: CausalMarkerRef;
+  effectMarker?: CausalMarkerRef;
+  sourceThreadHandle?: string;
+  sourceThreadName?: string;
+  /** wait only: other triggers coalesced into the effect (not walked). */
+  alternateCauseCount?: number;
+  /** wait only: time spent inside other top-level causal intervals. */
+  busyMs?: number;
+  /** wait only: time where the destination thread had no causal work. */
+  idleMs?: number;
+};
+
+export type CriticalPathSkippedTrigger = {
+  trigger: CausalMarkerRef;
+  /**
+   * How long the effect was ready before it started. Had the thread been free
+   * this much sooner, the path would go through the trigger instead.
+   */
+  slackMs: number;
+  /**
+   * The task that emitted the trigger is not on the path: the path leaves out
+   * the work that led to the trigger.
+   */
+  diverges: boolean;
+  /**
+   * diverges only: how far back the trigger's own chain of causes goes before
+   * it is back on the path. Following the trigger would replace this much of
+   * the path before the effect.
+   */
+  detourMs?: number;
+  /** diverges only: false if that chain ends without getting back to the path. */
+  rejoins?: boolean;
+};
+
+/** A step where the path left out the work that led to an effect's trigger. */
+export type CriticalPathDetour = CriticalPathSkippedTrigger & {
+  /** 1-based position in the whole path of the effect's running segment. */
+  segmentNumber: number;
+  effect: CausalMarkerRef;
+  /** What the effect ran, as in `topRunning`. */
+  effectLabel: string;
+};
+
+export type CriticalPathStopReason =
+  | 'root'
+  | 'unknown-cause'
+  | 'recording-start'
+  | 'max-depth'
+  | 'profile-start'
+  | 'non-decreasing-time'
+  | 'revisited-marker'
+  | 'start-marker'
+  | 'start-not-reached';
+
+export type CriticalPathTotals = {
+  running: number;
+  waitBusy: number;
+  waitIdle: number;
+};
+
+export type MarkerCriticalPathResult = {
+  type: 'marker-critical-path';
+  threadHandle: string;
+  friendlyThreadName: string;
+  markerHandle: string;
+  markerIndex: number;
+  markerName: string;
+  /** The marker's start and end (or start again, for an instant marker). */
+  start: number;
+  end: number | null;
+  /** Ms since the profile start: where the walk began. */
+  walkStart: number;
+  /**
+   * The start marker, if one was given: the path starts at its start time.
+   * When work that is not downstream of it kept a thread busy, the path lists
+   * that work but follows the trigger.
+   */
+  from?: CausalMarkerRef;
+  maxDepth: number;
+  /**
+   * 'blocking': when an effect's thread was busy until the effect started,
+   * the path follows that work, as running segments flagged `blocking`.
+   * 'causal': only the chain of causes; that time is the busy part of waits.
+   */
+  follow: 'blocking' | 'causal';
+  /**
+   * With 'blocking': the work that kept a thread busy is only followed when
+   * the effect was ready for longer than this before its thread was free.
+   * Otherwise the path follows the effect's trigger. 0 by default.
+   */
+  minSlackMs: number;
+  /**
+   * In chronological order. Only the last `segmentCount - omittedSegments`
+   * segments of the path: the ones closest to the marker.
+   */
+  segments: CriticalPathSegment[];
+  /** The number of segments of the whole path. */
+  segmentCount: number;
+  /** How many of the oldest segments are not in `segments`. */
+  omittedSegments: number;
+  /**
+   * What the running time of the whole path was spent in, by marker label,
+   * largest first.
+   */
+  topRunning: Array<{ label: string; running: number; count: number }>;
+  /**
+   * The steps of the whole path where an effect's trigger was skipped for
+   * the work that kept its thread busy.
+   */
+  skippedTriggers: {
+    count: number;
+    /** How many of them have `diverges` set. */
+    divergingCount: number;
+    /** The diverging ones with the largest `detourMs`, largest first. */
+    detours: CriticalPathDetour[];
+  };
+  /** Running + wait busy + wait idle, in ms. The root segment adds nothing. */
+  totalMs: number;
+  totalsByKind: CriticalPathTotals;
+  /** Sorted by total, descending. */
+  totalsByThread: Array<
+    CriticalPathTotals & {
+      threadHandle: string;
+      friendlyThreadName: string;
+      total: number;
+    }
+  >;
+  stopReason: CriticalPathStopReason;
+  hasCausalSchema: boolean;
+  warnings: string[];
+};
+
 export type StackTraceData = {
   capturedAt?: number; // Milliseconds since the profile start (`rootRange.start`)
   frames: FunctionDisplayInfo[];
