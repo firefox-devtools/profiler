@@ -768,6 +768,16 @@ MenuButtons--publish--source-code-excluded-by-urls =
         [one] { $fileCount } bestand van webpagina’s of extensies is weggelaten, omdat bron-URL’s niet zijn opgenomen.
        *[other] { $fileCount } bestanden van webpagina’s of extensies zijn weggelaten, omdat bron-URL’s niet worden opgenomen.
     }
+# The files belong to extensions, so their code could tell which extensions
+# are installed, which the unchecked "Include extension information" option
+# removes.
+# Variables:
+#   $fileCount (Number) - Number of source files left out
+MenuButtons--publish--source-code-excluded-by-extension =
+    { $fileCount ->
+        [one] Er is { $fileCount } extensiebestand weggelaten, omdat er geen extensie-informatie wordt opgenomen.
+       *[other] Er zijn { $fileCount } extensiebestanden weggelaten, omdat er geen extensie-informatie wordt opgenomen.
+    }
 # A button that checks the "Include resource URLs and paths" option, so that the
 # source files of web pages and extensions can be included.
 MenuButtons--publish--source-code-include-urls = Bron-URL’s opnemen
@@ -800,6 +810,10 @@ MenuButtons--publish--source-code-needs-urls = Bron-URL’s vereist
 MenuButtons--publish--source-code-needs-extension = Extensie-informatie vereist
 # For files that couldn't be loaded during this session.
 MenuButtons--publish--source-code-file-load-failed = Laden mislukt
+# For files that can't be loaded from here, and for directories where none of
+# the files can be.
+MenuButtons--publish--source-code-unavailable = Niet beschikbaar
+    .title = Het laden ervan vereist de browser die het profiel heeft opgenomen of een lokale symboolserver.
 
 ## The first status line under the file tree of the "Include source code"
 ## option: how many source files are picked, and how much source code they add
@@ -827,6 +841,14 @@ MenuButtons--publish--source-code-status-without-size =
         [one] { $fileCount } bestand.
        *[other] { $fileCount } bestanden.
     }
+# The tooltip of an info icon at the end of the status line.
+# Variables:
+#   $unavailableCount (Number) - Number of listed files that can’t be loaded from here
+MenuButtons--publish--source-code-left-out-unavailable =
+    { $unavailableCount ->
+        [one] { $unavailableCount } bestand kan vanaf hier niet worden geladen. Het laden ervan vereist de browser die het profiel heeft opgenomen of een lokale symboolserver.
+       *[other] { $unavailableCount } bestanden kunnen vanaf hier niet worden geladen. Het laden ervan vereist de browser waarin het profiel is opgenomen of een lokale symboolserver.
+    }
 
 ## The second status line under the file tree of the "Include source code"
 ## option, about the picked source files that haven't been loaded yet. They are
@@ -835,6 +857,18 @@ MenuButtons--publish--source-code-status-without-size =
 ## Variables:
 ##   $fileCount (Number) - Number of picked source files that haven't been loaded yet
 
+# Shown in the upload panel, followed by the "Load now" and "Leave out" buttons.
+MenuButtons--publish--source-code-status-to-load =
+    { $fileCount ->
+        [one] { $fileCount } bestand wordt geladen tijdens het uploaden.
+       *[other] { $fileCount } bestanden worden geladen tijdens het uploaden.
+    }
+# Shown in the save panel, followed by the "Load now" and "Leave out" buttons.
+MenuButtons--publish--source-code-status-to-load-when-saving =
+    { $fileCount ->
+        [one] { $fileCount } bestand wordt geladen wanneer u opslaat.
+       *[other] { $fileCount } bestanden worden geladen wanneer u opslaat.
+    }
 # A button that loads the picked files right away instead of when sharing.
 MenuButtons--publish--source-code-load-now = Nu laden
 # A button that unchecks the picked files that aren't loaded yet, so that only
