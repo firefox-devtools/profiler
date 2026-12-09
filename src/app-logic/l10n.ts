@@ -79,6 +79,14 @@ export async function fetchMessages(locale: string): Promise<[string, string]> {
     // See https://bugs.chromium.org/p/chromium/issues/detail?id=1473611
     credentials: 'include',
   });
+  if (!response.ok) {
+    throw new Error(`Fetching ${path} failed with status ${response.status}`);
+  }
+  if (response.headers.get('Content-Type')?.startsWith('text/html')) {
+    // Netlify answers requests for missing files with index.html, for example
+    // for the file of a previous deploy.
+    throw new Error(`Fetching ${path} returned HTML`);
+  }
   const messages = await response.text();
   return [locale, messages];
 }
