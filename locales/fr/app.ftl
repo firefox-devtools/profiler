@@ -673,6 +673,9 @@ MenuButtons--publish--source-code-preset-web-code = Code web issu des threads s�
 # The files with code that runs on the threads selected in the timeline.
 MenuButtons--publish--source-code-preset-selected-threads = Fichiers issus des threads sélectionnés
 MenuButtons--publish--source-code-preset-all-files = Tous les fichiers
+# Not something the user can pick. It's shown as the selected option once the
+# user has edited the file tree so that it no longer matches any of the others.
+MenuButtons--publish--source-code-preset-custom = Personnalisé
 
 ## NetworkSettings
 ## This is used in the network chart.
