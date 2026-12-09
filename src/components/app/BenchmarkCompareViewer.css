@@ -180,7 +180,18 @@
 
 .benchmarkProfileLinks {
   margin: 0 0 0.4em;
+  border-collapse: collapse;
   color: var(--internal-text-muted);
+}
+
+.benchmarkProfileLinks th {
+  font-weight: normal;
+  text-align: start;
+}
+
+.benchmarkProfileLinks th,
+.benchmarkProfileLinks td {
+  padding: 0.1em 1.5em 0.1em 0;
 }
 
 /* Which two of three-or-more loaded profiles this report is of. Sits directly

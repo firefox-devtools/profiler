@@ -229,7 +229,15 @@ function mockBenchmarkProfile(): Profile {
 
 function mockSources(urls: string[]) {
   return {
-    profiles: urls.map(() => mockBenchmarkProfile()),
+    profiles: urls.map((_, i) => {
+      const profile = mockBenchmarkProfile();
+      profile.meta.startTime = Date.UTC(2026, 11, 1 + i, 9, 30);
+      profile.meta.product = 'Firefox';
+      profile.meta.misc = `rv:${150 + i}.0`;
+      profile.meta.appBuildID = `2026120${i + 1}000000`;
+      profile.meta.sourceURL = `https://github.com/mozilla-firefox/firefox/commit/${String(i).repeat(40)}`;
+      return profile;
+    }),
     viewerUrls: urls,
   };
 }
@@ -267,7 +275,7 @@ describe('app/BenchmarkCompareViewer', () => {
 
     // Both profiles are linked from the first render, not from behind the
     // "edit or swap" disclosure.
-    const links = document.querySelectorAll('.benchmarkProfileLinks a');
+    const links = document.querySelectorAll('.benchmarkProfileLinks__link');
     expect(
       [...links].map((a) => [a.textContent, a.getAttribute('href')])
     ).toEqual([
@@ -295,6 +303,46 @@ describe('app/BenchmarkCompareViewer', () => {
     await releaseNextTable();
     await releaseNextTable();
     expect(screen.queryAllByRole('progressbar')).toHaveLength(0);
+  });
+
+  it('shows the details of each profile next to its name', async () => {
+    setup();
+    await screen.findByText('Overall (geomean-normalised)');
+
+    const rows = document.querySelectorAll('.benchmarkProfileLinks tr');
+    expect(
+      [...rows].map((row) =>
+        [...row.querySelectorAll('th, td')].map((cell) => cell.textContent)
+      )
+    ).toEqual([
+      // No profile says what platform or CPU it ran on, so there are no
+      // columns for them.
+      ['Profile', 'Recorded', 'Product', 'Build ID', 'Commit'],
+      [
+        'Chrome',
+        expect.stringMatching(/Dec.*1.*2026/),
+        'Firefox 150',
+        '20261201000000',
+        '000000000000',
+      ],
+      [
+        'Firefox',
+        expect.stringMatching(/Dec.*2.*2026/),
+        'Firefox 151',
+        '20261202000000',
+        '111111111111',
+      ],
+    ]);
+  });
+
+  it('links the commit of each profile', async () => {
+    setup();
+    await screen.findByText('Overall (geomean-normalised)');
+    const commit = screen.getByRole('link', { name: '111111111111' });
+    expect(commit).toHaveAttribute(
+      'href',
+      `https://github.com/mozilla-firefox/firefox/commit/${'1'.repeat(40)}`
+    );
   });
 
   it('opens a row whose table is still being computed', async () => {
@@ -336,7 +384,7 @@ describe('app/BenchmarkCompareViewer', () => {
     // All three are linked, and the second is compared with the fastest of the
     // others until told otherwise.
     expect(
-      [...document.querySelectorAll('.benchmarkProfileLinks a')].map(
+      [...document.querySelectorAll('.benchmarkProfileLinks__link')].map(
         (a) => a.textContent
       )
     ).toEqual(['Chrome', 'Firefox', 'Safari']);
@@ -608,7 +656,7 @@ describe('app/BenchmarkCompareViewer', () => {
     ).toBeInTheDocument();
     expect(getProfilesToCompare(store.getState())).toEqual(URLS.slice(0, 2));
     expect(
-      [...document.querySelectorAll('.benchmarkProfileLinks a')].map((a) =>
+      [...document.querySelectorAll('.benchmarkProfileLinks__link')].map((a) =>
         a.getAttribute('href')
       )
     ).toEqual(URLS.slice(0, 2));

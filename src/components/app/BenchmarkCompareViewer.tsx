@@ -61,11 +61,16 @@ import { pValueToConfidence } from 'firefox-profiler/profile-logic/benchmark/per
 import type { ConfidenceRating } from 'firefox-profiler/profile-logic/benchmark/perf-compare-stats';
 import type {
   Profile,
+  ProfileMeta,
   BenchmarkBucketFilter,
   BenchmarkBucketFilterMode as BucketFilterMode,
   BenchmarkBucketShow as BucketShow,
   BenchmarkBucketComparand as BucketComparand,
 } from 'firefox-profiler/types';
+import {
+  formatProductAndVersion,
+  formatPlatform,
+} from 'firefox-profiler/profile-logic/profile-metainfo';
 import { BucketFlameGraphPair } from './BucketFlameGraphPair';
 import {
   makeBucketProfileBundle,
@@ -2053,12 +2058,6 @@ function ComparisonResults({
  * every other sentence in the report calls this profile anyway. The full URL is
  * still there in the form's input when it is opened.
  */
-/** Two profiles are a comparison and read as "A vs B"; three or more are a list
- * of what is loaded, and what is compared with what is chosen underneath. */
-function profileLinkSeparator(count: number): string {
-  return count === 2 ? ' vs ' : ', ';
-}
-
 function ProfileLink({ name, url }: { name: string; url: string }) {
   return (
     <a
@@ -2070,6 +2069,121 @@ function ProfileLink({ name, url }: { name: string; url: string }) {
     >
       {name}
     </a>
+  );
+}
+
+function formatRecordingDate(meta: ProfileMeta): string {
+  if (!meta.startTime) {
+    return '';
+  }
+  return new Date(
+    meta.startTime + (meta.profilingStartTime ?? 0)
+  ).toLocaleString(undefined, {
+    month: 'short',
+    year: 'numeric',
+    day: 'numeric',
+    weekday: 'short',
+    hour: 'numeric',
+    minute: 'numeric',
+  });
+}
+
+type ProfileDetailColumn = {
+  title: string;
+  value: (meta: ProfileMeta) => string;
+  /** Makes the value a link to this URL, if it returns one. */
+  href?: (meta: ProfileMeta) => string | null;
+};
+
+/** The profiler only links to http(s) source URLs. */
+function httpSourceUrl(meta: ProfileMeta): string | null {
+  const { sourceURL } = meta;
+  return sourceURL && /^https?:\/\//i.test(sourceURL) ? sourceURL : null;
+}
+
+/** The commit hash at the end of a source URL, shortened like `git log
+ * --oneline` would. */
+function formatCommit(meta: ProfileMeta): string {
+  const sourceURL = httpSourceUrl(meta);
+  if (sourceURL === null) {
+    return '';
+  }
+  const lastSegment = sourceURL.replace(/\/+$/, '').split('/').pop() ?? '';
+  return /^[0-9a-f]{12,}$/i.test(lastSegment)
+    ? lastSegment.slice(0, 12)
+    : 'commit';
+}
+
+const PROFILE_DETAIL_COLUMNS: ProfileDetailColumn[] = [
+  { title: 'Recorded', value: formatRecordingDate },
+  { title: 'Product', value: formatProductAndVersion },
+  { title: 'Build ID', value: (meta) => meta.appBuildID ?? '' },
+  { title: 'Commit', value: formatCommit, href: httpSourceUrl },
+  { title: 'Platform', value: formatPlatform },
+  { title: 'CPU', value: (meta) => meta.CPUName ?? '' },
+];
+
+/**
+ * The loaded profiles, one row each: the name as a link to the profile, then
+ * what its meta says about when and where it was recorded. The details only
+ * appear once the profiles are loaded, and a column that no profile has a
+ * value for is left out.
+ */
+function ProfileDetailsTable({
+  urls,
+  names,
+  profiles,
+}: {
+  urls: string[];
+  names: string[];
+  /** Null while the profiles are loading. */
+  profiles: Profile[] | null;
+}) {
+  const columns = useMemo(() => {
+    if (profiles === null) {
+      return [];
+    }
+    return PROFILE_DETAIL_COLUMNS.map((column) => ({
+      title: column.title,
+      values: profiles.map((profile) => column.value(profile.meta)),
+      hrefs: profiles.map((profile) => column.href?.(profile.meta) ?? null),
+    })).filter((column) => column.values.some((value) => value !== ''));
+  }, [profiles]);
+
+  return (
+    <table className="benchmarkProfileLinks">
+      <thead>
+        <tr>
+          <th>Profile</th>
+          {columns.map((column) => (
+            <th key={column.title}>{column.title}</th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {urls.map((url, i) => (
+          <tr key={url}>
+            <td>
+              <ProfileLink name={names[i]} url={url} />
+            </td>
+            {columns.map((column) => {
+              const href = column.hrefs[i];
+              return (
+                <td key={column.title}>
+                  {href === null ? (
+                    column.values[i]
+                  ) : (
+                    <a href={href} target="_blank" rel="noopener noreferrer">
+                      {column.values[i]}
+                    </a>
+                  )}
+                </td>
+              );
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
@@ -2326,15 +2440,15 @@ export function BenchmarkCompareViewer() {
              * so it should not be a click into a collapsed form first. The
              * disclosure below hides only the editing controls, which is the
              * part nobody needs until they want different profiles. */}
-            <p className="benchmarkProfileLinks">
-              Profiles:{' '}
-              {urls.map((url, i) => (
-                <Fragment key={url}>
-                  {i === 0 ? null : profileLinkSeparator(urls.length)}
-                  <ProfileLink name={allNames[i]} url={url} />
-                </Fragment>
-              ))}
-            </p>
+            <ProfileDetailsTable
+              urls={urls}
+              names={allNames}
+              profiles={
+                state.phase === 'results'
+                  ? state.progress.sources.profiles
+                  : null
+              }
+            />
             <UploadProfiles
               urls={urls}
               names={allNames}
