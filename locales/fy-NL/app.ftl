@@ -841,6 +841,47 @@ MenuButtons--publish--source-code-status-without-size =
         [one] { $fileCount } bestân.
        *[other] { $fileCount } bestannen.
     }
+# The tooltip of an info icon at the end of the status line.
+# Variables:
+#   $unavailableCount (Number) - Number of listed files that can’t be loaded from here
+MenuButtons--publish--source-code-left-out-unavailable =
+    { $unavailableCount ->
+        [one] { $unavailableCount } bestân kin hjirwei net laden wurde. It laden fereasket de browser dy’t it profyl opnommen hat of in lokale symboalserver.
+       *[other] { $unavailableCount }-bestannen kinne hjirwei net laden wurde. It laden fereasket de browser dy’t it profyl opnommen hat of in lokale symboalserver.
+    }
+
+## The second status line under the file tree of the "Include source code"
+## option, about the picked source files that haven't been loaded yet. They are
+## loaded from the browser that recorded the profile, or from a symbol server
+## running on the user’s computer.
+## Variables:
+##   $fileCount (Number) - Number of picked source files that haven't been loaded yet
+
+# Shown in the upload panel, followed by the "Load now" and "Leave out" buttons.
+MenuButtons--publish--source-code-status-to-load =
+    { $fileCount ->
+        [one] { $fileCount } bestân wurdt laden as jo it oplade.
+       *[other] { $fileCount } bestannen wurde laden as jo se oplade.
+    }
+# Shown in the save panel, followed by the "Load now" and "Leave out" buttons.
+MenuButtons--publish--source-code-status-to-load-when-saving =
+    { $fileCount ->
+        [one] { $fileCount } bestân wurdt laden as jo it bewarje.
+       *[other] { $fileCount } bestannen wurde laden as jo se bewarje.
+    }
+# A button that loads the picked files right away instead of when sharing.
+MenuButtons--publish--source-code-load-now = No lade
+# A button that unchecks the picked files that aren't loaded yet, so that only
+# the ones already loaded are included.
+MenuButtons--publish--source-code-leave-out = Weilitte
+# Shown while the picked files are being loaded, followed by a "Cancel" button.
+# Also shown in the upload progress while an upload waits for them.
+# Variables:
+#   $completedCount (Number) - Number of source files loaded so far
+#   $totalCount (Number) - Number of source files being loaded
+MenuButtons--publish--source-code-loading = Boarnebestannen lade… ({ $completedCount } fan { $totalCount })
+# A button that stops loading the picked source files.
+MenuButtons--publish--source-code-cancel-load = Annulearje
 
 ## NetworkSettings
 ## This is used in the network chart.

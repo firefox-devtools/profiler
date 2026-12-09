@@ -599,6 +599,7 @@ MenuButtons--publish--renderCheckbox-label-private-browsing-warning-image =
 MenuButtons--publish--renderCheckbox-label-argument-values = 包含 JavaScript 執行追蹤函數的參數值
 MenuButtons--publish--renderCheckbox-label-argument-values-warning-image =
     .title = 此檢測檔包含從頁面記錄到的函數參數值，可能包含個人資料
+MenuButtons--publish--renderCheckbox-label-source-code = 包含原始碼
 MenuButtons--publish--share-performance-profile = 分享效能檢測檔
 MenuButtons--publish--reshare-performance-profile = 重新分享效能檢測檔
 MenuButtons--publish--save-performance-profile = 儲存效能檢測檔
@@ -616,6 +617,64 @@ MenuButtons--publish--message-try-again = 再試一次
 MenuButtons--publish--save = 儲存
 MenuButtons--publish--compressing = 壓縮中…
 MenuButtons--publish--error-while-compressing = 壓縮時發生錯誤，請嘗試取消勾選部分項目來縮小檢測檔。
+
+## Shown above the file tree of the "Include source code" option.
+
+# The heading of a collapsible section below the "Include additional data"
+# checkboxes, which holds the options of the "Include source code" checkbox:
+# which source files to include, and whether they still have to be loaded.
+MenuButtons--publish--source-code-details-heading = 嵌入的原始碼
+# Shown next to a warning icon in the upload panel, since the uploaded profile
+# is public.
+MenuButtons--publish--source-code-rights-notice = 檔案將會公開，請只加入您有權分享的程式碼。
+# Labels a drop-down menu that selects a ready-made set of source files to
+# include, like the current file or all files.
+MenuButtons--publish--source-code-preset-label = 包含：
+# The file shown in the source view.
+MenuButtons--publish--source-code-preset-current-file = 目前檔案
+MenuButtons--publish--source-code-preset-all-files = 所有檔案
+# Not something the user can pick. It's shown as the selected option once the
+# user has edited the file tree so that it no longer matches any of the others.
+MenuButtons--publish--source-code-preset-custom = 自訂
+
+## Shown above the file tree of the "Include source code" option, when some
+## source files can't be included because one of the "Include additional data"
+## options is unchecked. Each is followed by a button that checks that option.
+
+# A button that checks the "Include resource URLs and paths" option, so that the
+# source files of web pages and extensions can be included.
+MenuButtons--publish--source-code-include-urls = 包含資源網址
+
+## Shown in the file tree of the "Include source code" option.
+
+# A badge next to the name of a file, for files that a source map recovered
+# from a bundled script. Their contents usually come with the source map, so
+# they are often loaded already even though the user never opened them.
+MenuButtons--publish--source-code-from-source-map = 來自原始碼對應表
+
+## Shown in the size column of the file tree, in place of a size.
+
+# For files whose contents aren’t in the profiler yet. If picked, they are
+# loaded from the browser that recorded the profile when sharing.
+MenuButtons--publish--source-code-from-browser = 來自 { -firefox-brand-name }
+# For files whose contents aren’t in the profiler yet. If picked, they are
+# loaded from a symbol server running on the user’s computer when sharing.
+MenuButtons--publish--source-code-from-symbol-server = 來自符號伺服器
+# For files that couldn't be loaded during this session.
+MenuButtons--publish--source-code-file-load-failed = 無法載入
+
+## The second status line under the file tree of the "Include source code"
+## option, about the picked source files that haven't been loaded yet. They are
+## loaded from the browser that recorded the profile, or from a symbol server
+## running on the user’s computer.
+## Variables:
+##   $fileCount (Number) - Number of picked source files that haven't been loaded yet
+
+# A button that loads the picked files right away instead of when sharing.
+MenuButtons--publish--source-code-load-now = 立即載入
+# A button that unchecks the picked files that aren't loaded yet, so that only
+# the ones already loaded are included.
+MenuButtons--publish--source-code-leave-out = 忽略
 
 ## NetworkSettings
 ## This is used in the network chart.
