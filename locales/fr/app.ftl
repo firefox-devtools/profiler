@@ -626,6 +626,7 @@ MenuButtons--publish--renderCheckbox-label-private-browsing-warning-image =
 MenuButtons--publish--renderCheckbox-label-argument-values = Inclure les valeurs des arguments de fonction dans le traçage de l’exécution JavaScript
 MenuButtons--publish--renderCheckbox-label-argument-values-warning-image =
     .title = Ce profil contient des valeurs d’arguments de fonctions recueillies sur la page, susceptibles d’inclure des données personnelles
+MenuButtons--publish--renderCheckbox-label-source-code = Inclure le code source
 MenuButtons--publish--share-performance-profile = Partager le profil de performance
 MenuButtons--publish--reshare-performance-profile = Repartager le profil de performances
 MenuButtons--publish--save-performance-profile = Enregistrer le profil de performances
