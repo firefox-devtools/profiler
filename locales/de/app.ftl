@@ -680,6 +680,7 @@ MenuButtons--publish--renderCheckbox-label-private-browsing-warning-image =
 MenuButtons--publish--renderCheckbox-label-argument-values = Argumentwerte der JavaScript-Ausführungsverfolgungsfunktion einschließen
 MenuButtons--publish--renderCheckbox-label-argument-values-warning-image =
     .title = Dieses Profil enthält Funktionsargumente, die von dieser Seite aufgezeichnet wurden, die persönliche Daten enthalten können
+MenuButtons--publish--renderCheckbox-label-source-code = Quellcode einbeziehen
 MenuButtons--publish--share-performance-profile = Leistungsprofil teilen
 MenuButtons--publish--reshare-performance-profile = Leistungsprofil erneut teilen
 MenuButtons--publish--save-performance-profile = Performance-Profil speichern
@@ -697,6 +698,62 @@ MenuButtons--publish--message-try-again = Erneut versuchen
 MenuButtons--publish--save = Speichern
 MenuButtons--publish--compressing = Komprimieren…
 MenuButtons--publish--error-while-compressing = Fehler beim Komprimieren, versuchen Sie, einige Kontrollkästchen zu deaktivieren, um die Profilgröße zu reduzieren.
+
+## Publish panel, "Include source code" option
+
+# The tooltip of the "Include source code" checkbox when it is disabled
+# because none of the files can be included.
+MenuButtons--publish--source-code-nothing-to-include =
+    .title = Keine der Quelltextdateien in diesem Profil kann einbezogen werden. Ihr Inhalt ist nicht im Profil enthalten und kann von hier aus nicht geladen werden.
+
+## Shown above the file tree of the "Include source code" option.
+
+# The heading of a collapsible section below the "Include additional data"
+# checkboxes, which holds the options of the "Include source code" checkbox:
+# which source files to include, and whether they still have to be loaded.
+MenuButtons--publish--source-code-details-heading = Eingebetteter Quellcode
+# Shown next to a warning icon in the upload panel, since the uploaded profile
+# is public.
+MenuButtons--publish--source-code-rights-notice = Diese Dateien sind öffentlich zugänglich. Fügen Sie nur Code hinzu, den Sie weitergeben dürfen.
+# Labels a drop-down menu that selects a ready-made set of source files to
+# include, like the current file or all files.
+MenuButtons--publish--source-code-preset-label = Einbeziehen:
+# The file shown in the source view.
+MenuButtons--publish--source-code-preset-current-file = Aktuelle Datei
+# The JavaScript files of web pages and extensions that ran on the threads
+# selected in the timeline, and the files their source maps produced. Leaves
+# out the browser's own code and native code.
+MenuButtons--publish--source-code-preset-web-code = Web-Code aus den ausgewählten Threads
+# The files with code that runs on the threads selected in the timeline.
+MenuButtons--publish--source-code-preset-selected-threads = Dateien aus den ausgewählten Threads
+MenuButtons--publish--source-code-preset-all-files = Alle Dateien
+# Not something the user can pick. It's shown as the selected option once the
+# user has edited the file tree so that it no longer matches any of the others.
+MenuButtons--publish--source-code-preset-custom = Benutzerdefiniert
+
+## Shown above the file tree of the "Include source code" option, when some
+## source files can't be included because one of the "Include additional data"
+## options is unchecked. Each is followed by a button that checks that option.
+
+# The files ran on web pages or in extensions, so their code could tell which
+# ones, which the unchecked "Include resource URLs and paths" option removes.
+# Variables:
+#   $fileCount (Number) - Number of source files left out
+MenuButtons--publish--source-code-excluded-by-urls =
+    { $fileCount ->
+        [one] { $fileCount } Datei von Webseiten oder Erweiterungen wird ausgelassen, da Ressourcen-URLs nicht enthalten sind.
+       *[other] { $fileCount } Dateien von Webseiten oder Erweiterungen werden ausgelassen, da Ressourcen-URLs nicht enthalten sind.
+    }
+# The files belong to extensions, so their code could tell which extensions
+# are installed, which the unchecked "Include extension information" option
+# removes.
+# Variables:
+#   $fileCount (Number) - Number of source files left out
+MenuButtons--publish--source-code-excluded-by-extension =
+    { $fileCount ->
+        [one] { $fileCount } Erweiterungsdatei wird ausgelassen, da keine Erweiterungsinformationen enthalten sind.
+       *[other] { $fileCount } Erweiterungsdateien werden ausgelassen, da keine Erweiterungsinformationen enthalten sind.
+    }
 
 ## NetworkSettings
 ## This is used in the network chart.
