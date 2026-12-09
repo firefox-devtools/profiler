@@ -654,8 +654,8 @@ export type NetworkPayload = {
   // happening on the socket thread. However it's not present for persisted
   // connections. This is also the case for `domainLookupEnd`, `connectStart`,
   // `tcpConnectEnd`, `secureConnectionStart`, and `connectEnd`.
-  // NOTE: If you add a new property, don't forget to adjust its timestamp in
-  // `adjustMarkerTimestamps` in `process-profile.js`.
+  // NOTE: If you add a new property, don't forget to add it to the Network
+  // schema in `marker-schema.ts`, so that `adjustMarkerTimestamps` adjusts it.
   domainLookupStart?: Milliseconds;
   domainLookupEnd?: Milliseconds;
   connectStart?: Milliseconds;
