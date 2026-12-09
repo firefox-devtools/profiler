@@ -134,8 +134,7 @@ class PublishPanelImpl extends React.PureComponent<PublishProps, {}> {
     if (!this._isMounted || wasCancelled) {
       return;
     }
-    const result =
-      await this.props.encodeSanitizedProfile(mode).encodingPromise;
+    const result = await this.props.encodeSanitizedProfile(mode);
     if (!this._isMounted || result.type !== 'SUCCESS') {
       return;
     }

@@ -323,11 +323,6 @@ function unwrapEncodedProfile(encodingResult: ProfileEncodingResult): Blob {
   return encodingResult.profileData;
 }
 
-export type InflightProfileEncoding = {
-  sanitizedProfile: Profile;
-  encodingPromise: Promise<ProfileEncodingResult>;
-};
-
 /**
  * Kick off "encoding" of the sanitized profile. Specifically this means:
  * - Compute the sanitized profile
@@ -336,7 +331,7 @@ export type InflightProfileEncoding = {
  *
  * The asynchronous compression can take a few seconds, so we kick it off
  * immediately when the download or share panel is opened. The in-flight
- * compression is tracked in the redux state, so opening the other panel or
+ * compression is tracked in the redux state, so reopening the panel or
  * pressing Upload reuses it (for the same sanitized profile) instead of
  * compressing again. The returned promise lets the caller wait on the
  * compressed result.
@@ -347,8 +342,8 @@ export function encodeSanitizedProfile(
   mode: SharingMode,
   // The state to take the profile from, when it isn't the current one.
   stateToShare: State | null = null
-): ThunkAction<InflightProfileEncoding> {
-  return (dispatch, getState): InflightProfileEncoding => {
+): ThunkAction<Promise<ProfileEncodingResult>> {
+  return (dispatch, getState): Promise<ProfileEncodingResult> => {
     const state = getState();
     const sanitizedProfile = getSanitizedProfile(
       stateToShare ?? state,
@@ -361,27 +356,21 @@ export function encodeSanitizedProfile(
       encodingState.sanitizedProfile === sanitizedProfile
     ) {
       // A compression for this profile is already in-flight; reuse it.
-      return {
-        sanitizedProfile,
-        encodingPromise: encodingState.encodingPromise,
-      };
+      return encodingState.encodingPromise;
     }
     if (
       encodingState.phase === 'DONE' &&
       encodingState.sanitizedProfile === sanitizedProfile
     ) {
       // We already have an encoded version of this profile in our state! Use it.
-      return {
-        sanitizedProfile,
-        encodingPromise: Promise.resolve({
-          type: 'SUCCESS',
-          profileData: encodingState.profileData,
-        }),
-      };
+      return Promise.resolve({
+        type: 'SUCCESS',
+        profileData: encodingState.profileData,
+      });
     }
 
     // Kick off a new encoding for this profile. Don't await the promise,
-    // just return it as part of the InflightProfileEncoding.
+    // just hand it back to the caller.
     const encodingPromise: Promise<ProfileEncodingResult> = (async function () {
       // Yield so the ENCODING phase (dispatched below) is in the store before a
       // synchronous failure here could dispatch FAILED, which the reducer drops.
@@ -405,7 +394,7 @@ export function encodeSanitizedProfile(
     dispatch(
       sanitizedProfileEncodingStarted(mode, sanitizedProfile, encodingPromise)
     );
-    return { sanitizedProfile, encodingPromise };
+    return encodingPromise;
   };
 }
 
@@ -665,10 +654,9 @@ export function attemptToPublish(): ThunkAction<Promise<boolean>> {
         code: getState().code,
       };
       const sanitizedInformation = getSanitizedProfile(stateToShare, 'upload');
-      const profileEncoding = dispatch(
+      const encodingResult = await dispatch(
         encodeSanitizedProfile('upload', stateToShare)
       );
-      const encodingResult = await profileEncoding.encodingPromise;
 
       // The previous line was async, check to make sure that this request is still valid.
       // The upload could have been aborted while we were compressing the data.
