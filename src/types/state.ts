@@ -250,6 +250,13 @@ export type SanitizedProfileEncodingState =
     }
   | { phase: 'ERROR'; sanitizedProfile: Profile; error: Error };
 
+/**
+ * The file formats the publish panel can encode a profile in. Both are
+ * gzipped. Uploads always use 'jslb'. 'json' is only encoded once the user
+ * opens the menu next to the Save button.
+ */
+export type PublishProfileFormat = 'jslb' | 'json';
+
 export type SourceFileSelection = {
   readonly sourceIndexes: ReadonlySet<IndexIntoSourceTable>;
   // The preset the files come from, so that it stays checked when another
@@ -269,10 +276,10 @@ export type PublishState = {
   // default selection applies.
   readonly sourceFileSelection: Record<SharingMode, SourceFileSelection | null>;
   // Per sharing mode, so that work finishing for one panel doesn't replace
-  // what the other one shows.
+  // what the other one shows, and per format.
   readonly sanitizedProfileEncodingState: Record<
     SharingMode,
-    SanitizedProfileEncodingState
+    Record<PublishProfileFormat, SanitizedProfileEncodingState>
   >;
   readonly sourceCodeFetch: Record<SharingMode, SourceCodeFetchState>;
   readonly upload: UploadState;

@@ -397,14 +397,17 @@ describe('app/MenuButtons', function () {
       // its store update doesn't happen outside of act().
       const waitForEncoding = async () => {
         for (const mode of ['download', 'upload'] as const) {
-          const encodingState = getSanitizedProfileEncodingState(
-            setupResult.getState(),
-            mode
-          );
-          if (encodingState.phase === 'ENCODING') {
-            await act(async () => {
-              await encodingState.encodingPromise;
-            });
+          for (const format of ['jslb', 'json'] as const) {
+            const encodingState = getSanitizedProfileEncodingState(
+              setupResult.getState(),
+              mode,
+              format
+            );
+            if (encodingState.phase === 'ENCODING') {
+              await act(async () => {
+                await encodingState.encodingPromise;
+              });
+            }
           }
         }
       };
@@ -1064,7 +1067,8 @@ describe('app/MenuButtons', function () {
 
         const encodingState = getSanitizedProfileEncodingState(
           getState(),
-          'download'
+          'download',
+          'jslb'
         );
         if (encodingState.phase !== 'DONE') {
           throw new Error('Expected the profile to be encoded.');
@@ -1074,6 +1078,45 @@ describe('app/MenuButtons', function () {
           source
         );
         expect(getJSSource).not.toHaveBeenCalled();
+      });
+
+      it('loads the picked files, then saves as JSON', async () => {
+        const getJSSource = jest.fn(async () => 'void nsFoo::Bar() {}');
+        const { clickDownloadLink } = await setupForSaving(getJSSource);
+
+        fireFullClick(
+          screen.getByRole('button', { name: 'Save in another format' })
+        );
+        fireFullClick(
+          await screen.findByRole('menuitem', { name: 'Save as JSON' })
+        );
+        await waitFor(() => expect(clickDownloadLink).toHaveBeenCalledTimes(1));
+        expect(getJSSource).toHaveBeenCalledTimes(1);
+        const downloadLink = clickDownloadLink.mock
+          .contexts[0] as HTMLAnchorElement;
+        expect(downloadLink.download).toMatch(/\.json\.gz$/);
+      });
+
+      it('starts the JSON encoding when files finish loading while the menu is open', async () => {
+        let resolveSource: (source: string) => void = () => {};
+        const getJSSource = jest.fn(
+          () => new Promise<string>((resolve) => (resolveSource = resolve))
+        );
+        const { clickDownloadLink } = await setupForSaving(getJSSource);
+
+        fireFullClick(screen.getByText('Load now'));
+        fireFullClick(
+          screen.getByRole('button', { name: 'Save in another format' })
+        );
+        // Let the menu run its delayed onShow before the files finish loading.
+        await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+        act(() => resolveSource('void nsFoo::Bar() {}'));
+
+        fireFullClick(
+          await screen.findByRole('menuitem', { name: /^Save as JSON \(.+\)$/ })
+        );
+        expect(clickDownloadLink).toHaveBeenCalledTimes(1);
+        expect(getJSSource).toHaveBeenCalledTimes(1);
       });
 
       it('saves the rest when a picked file cannot be loaded', async () => {
@@ -1499,6 +1542,51 @@ describe('app/MenuButtons', function () {
         expect.any(Error)
       );
       expect(getPanel()).toMatchSnapshot();
+    });
+
+    it('saves the profile as JSON from the menu next to Save', async () => {
+      const { openDownloadPanel, waitForEncoding, getState } =
+        setupForPublish();
+      await openDownloadPanel();
+      await waitForEncoding();
+      const clickDownloadLink = jest
+        .spyOn(HTMLAnchorElement.prototype, 'click')
+        .mockImplementation(() => {});
+
+      // The JSON encoding only starts once the menu is open.
+      expect(
+        getSanitizedProfileEncodingState(getState(), 'download', 'json').phase
+      ).toBe('INITIAL');
+      fireFullClick(
+        screen.getByRole('button', { name: 'Save in another format' })
+      );
+      fireFullClick(
+        await screen.findByRole('menuitem', { name: /^Save as JSON \(.+\)$/ })
+      );
+
+      expect(clickDownloadLink).toHaveBeenCalledTimes(1);
+      const downloadLink = clickDownloadLink.mock
+        .contexts[0] as HTMLAnchorElement;
+      expect(downloadLink.download).toMatch(/ profile\.json\.gz$/);
+      clickDownloadLink.mockRestore();
+    });
+
+    it('reopens the save formats menu from the keyboard after closing it with the mouse', async () => {
+      const { openDownloadPanel, waitForEncoding } = setupForPublish();
+      await openDownloadPanel();
+      await waitForEncoding();
+      const arrowButton = screen.getByRole('button', {
+        name: 'Save in another format',
+      });
+
+      fireFullClick(arrowButton);
+      expect(arrowButton).toHaveAttribute('aria-expanded', 'true');
+      fireFullClick(arrowButton);
+      expect(arrowButton).toHaveAttribute('aria-expanded', 'false');
+
+      // Enter and Space click the button without a mousedown.
+      fireEvent.click(arrowButton);
+      expect(arrowButton).toHaveAttribute('aria-expanded', 'true');
     });
 
     it('keeps Save available and its options editable while uploading', async () => {

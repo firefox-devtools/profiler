@@ -18,6 +18,7 @@ import type {
   SourceCodeFetchState,
   SourceFileSelection,
   Action,
+  PublishProfileFormat,
 } from 'firefox-profiler/types';
 
 function _getSanitizingSharingOptions(): CheckedSharingOptions {
@@ -271,7 +272,7 @@ const hasSanitizedProfile: Reducer<boolean> = (state = false, action) => {
   }
 };
 
-const _encodingStateForMode = (
+const _encodingStateForFormat = (
   state: SanitizedProfileEncodingState,
   action: Action
 ): SanitizedProfileEncodingState => {
@@ -305,21 +306,37 @@ const _encodingStateForMode = (
   }
 };
 
+const _initialFormatEncodingStates: Record<
+  PublishProfileFormat,
+  SanitizedProfileEncodingState
+> = {
+  jslb: { phase: 'INITIAL' },
+  json: { phase: 'INITIAL' },
+};
+
 const sanitizedProfileEncodingState: Reducer<
-  Record<SharingMode, SanitizedProfileEncodingState>
+  Record<
+    SharingMode,
+    Record<PublishProfileFormat, SanitizedProfileEncodingState>
+  >
 > = (
-  state = { download: { phase: 'INITIAL' }, upload: { phase: 'INITIAL' } },
+  state = {
+    download: _initialFormatEncodingStates,
+    upload: _initialFormatEncodingStates,
+  },
   action
 ) => {
   switch (action.type) {
     case 'SANITIZED_PROFILE_ENCODING_STARTED':
     case 'SANITIZED_PROFILE_ENCODING_COMPLETED':
     case 'SANITIZED_PROFILE_ENCODING_FAILED': {
-      const modeState = _encodingStateForMode(state[action.mode], action);
-      if (modeState === state[action.mode]) {
+      const { mode, format } = action;
+      const modeState = state[mode];
+      const formatState = _encodingStateForFormat(modeState[format], action);
+      if (formatState === modeState[format]) {
         return state;
       }
-      return { ...state, [action.mode]: modeState };
+      return { ...state, [mode]: { ...modeState, [format]: formatState } };
     }
     default:
       return state;

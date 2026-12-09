@@ -80,6 +80,7 @@ import type {
   SourceFileTreeNode,
   OfferedSourceSharingPreset,
   SourceSharingPreset,
+  PublishProfileFormat,
 } from 'firefox-profiler/types';
 import { getThreadSelectors } from './per-thread';
 
@@ -690,10 +691,13 @@ export const getSanitizedProfile: DangerousSelectorWithArguments<
   )
 );
 
-export const getSanitizedProfileEncodingState: DangerousSelectorWithArguments<
-  SanitizedProfileEncodingState,
-  SharingMode
-> = (state, mode) => getPublishState(state).sanitizedProfileEncodingState[mode];
+export function getSanitizedProfileEncodingState(
+  state: State,
+  mode: SharingMode,
+  format: PublishProfileFormat
+): SanitizedProfileEncodingState {
+  return getPublishState(state).sanitizedProfileEncodingState[mode][format];
+}
 
 export const getUploadState: Selector<UploadState> = (state) =>
   getPublishState(state).upload;
