@@ -645,6 +645,35 @@ MenuButtons--publish--save = Enregistrer
 MenuButtons--publish--compressing = Compression…
 MenuButtons--publish--error-while-compressing = Erreur lors de la compression, essayez de décocher certaines cases pour réduire la taille du profil.
 
+## Publish panel, "Include source code" option
+
+# The tooltip of the "Include source code" checkbox when it is disabled
+# because none of the files can be included.
+MenuButtons--publish--source-code-nothing-to-include =
+    .title = Aucun fichier source de ce profil ne peut être inclus. Leur contenu n’est pas présent dans le profil et ne peut pas être chargé depuis cet emplacement.
+
+## Shown above the file tree of the "Include source code" option.
+
+# The heading of a collapsible section below the "Include additional data"
+# checkboxes, which holds the options of the "Include source code" checkbox:
+# which source files to include, and whether they still have to be loaded.
+MenuButtons--publish--source-code-details-heading = Code source intégré
+# Shown next to a warning icon in the upload panel, since the uploaded profile
+# is public.
+MenuButtons--publish--source-code-rights-notice = Ces fichiers seront publics. N’incluez que du code que vous avez le droit de partager.
+# Labels a drop-down menu that selects a ready-made set of source files to
+# include, like the current file or all files.
+MenuButtons--publish--source-code-preset-label = Inclure :
+# The file shown in the source view.
+MenuButtons--publish--source-code-preset-current-file = Fichier actuel
+# The JavaScript files of web pages and extensions that ran on the threads
+# selected in the timeline, and the files their source maps produced. Leaves
+# out the browser's own code and native code.
+MenuButtons--publish--source-code-preset-web-code = Code web issu des threads sélectionnés
+# The files with code that runs on the threads selected in the timeline.
+MenuButtons--publish--source-code-preset-selected-threads = Fichiers issus des threads sélectionnés
+MenuButtons--publish--source-code-preset-all-files = Tous les fichiers
+
 ## NetworkSettings
 ## This is used in the network chart.
 
