@@ -663,6 +663,21 @@ MenuButtons--publish--source-code-from-symbol-server = 來自符號伺服器
 # For files that couldn't be loaded during this session.
 MenuButtons--publish--source-code-file-load-failed = 無法載入
 
+## The first status line under the file tree of the "Include source code"
+## option: how many source files are picked, and how much source code they add
+## to the shared profile. Picked files that haven't been loaded yet count as
+## files, but their size isn't known until they are loaded.
+## Variables:
+##   $fileCount (Number) - Number of picked source files
+##   $size (String) - Pretty-printed total size of the picked files that have been loaded, e.g. "12 kB"
+
+# When every picked file has been loaded.
+MenuButtons--publish--source-code-status = { $fileCount } 個檔案，未壓縮大小為 { $size }。
+# When some of the picked files haven't been loaded yet.
+MenuButtons--publish--source-code-status-at-least = { $fileCount } 個檔案，未壓縮大小至少為 { $size }。
+# When none of the picked files has been loaded yet, so there is no size.
+MenuButtons--publish--source-code-status-without-size = { $fileCount } 個檔案。
+
 ## The second status line under the file tree of the "Include source code"
 ## option, about the picked source files that haven't been loaded yet. They are
 ## loaded from the browser that recorded the profile, or from a symbol server
@@ -675,6 +690,8 @@ MenuButtons--publish--source-code-load-now = 立即載入
 # A button that unchecks the picked files that aren't loaded yet, so that only
 # the ones already loaded are included.
 MenuButtons--publish--source-code-leave-out = 忽略
+# A button that stops loading the picked source files.
+MenuButtons--publish--source-code-cancel-load = 取消
 
 ## NetworkSettings
 ## This is used in the network chart.
