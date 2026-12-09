@@ -614,6 +614,7 @@ MenuButtons--publish--renderCheckbox-label-private-browsing-warning-image =
 MenuButtons--publish--renderCheckbox-label-argument-values = Includi i valori degli argomenti delle funzioni tracciate durante l’esecuzione JavaScript
 MenuButtons--publish--renderCheckbox-label-argument-values-warning-image =
     .title = Questo profilo include i valori degli argomenti delle funzioni raccolti dalla pagina; questi potrebbero contenere dati personali
+MenuButtons--publish--renderCheckbox-label-source-code = Includi codice sorgente
 MenuButtons--publish--share-performance-profile = Condividi il profilo delle prestazioni
 MenuButtons--publish--reshare-performance-profile = Condividi nuovamente il profilo delle prestazioni
 MenuButtons--publish--save-performance-profile = Salva profilo prestazioni
@@ -631,6 +632,154 @@ MenuButtons--publish--message-try-again = Riprova
 MenuButtons--publish--save = Salva
 MenuButtons--publish--compressing = Compressione in corso…
 MenuButtons--publish--error-while-compressing = Errore durante la compressione, prova a deselezionare alcune caselle di controllo per ridurre le dimensioni del profilo.
+
+## Publish panel, "Include source code" option
+
+# The tooltip of the "Include source code" checkbox when it is disabled
+# because none of the files can be included.
+MenuButtons--publish--source-code-nothing-to-include =
+    .title = Non è possibile includere alcun file sorgente di questo profilo. Il loro contenuto non è presente nel profilo e non può essere caricato da qui.
+
+## Shown above the file tree of the "Include source code" option.
+
+# The heading of a collapsible section below the "Include additional data"
+# checkboxes, which holds the options of the "Include source code" checkbox:
+# which source files to include, and whether they still have to be loaded.
+MenuButtons--publish--source-code-details-heading = Codice sorgente incluso
+# Shown next to a warning icon in the upload panel, since the uploaded profile
+# is public.
+MenuButtons--publish--source-code-rights-notice = Questi file saranno visibili a tutti. Includi solo codice che sei autorizzato a condividere.
+# Labels a drop-down menu that selects a ready-made set of source files to
+# include, like the current file or all files.
+MenuButtons--publish--source-code-preset-label = Includi:
+# The file shown in the source view.
+MenuButtons--publish--source-code-preset-current-file = File corrente
+# The JavaScript files of web pages and extensions that ran on the threads
+# selected in the timeline, and the files their source maps produced. Leaves
+# out the browser's own code and native code.
+MenuButtons--publish--source-code-preset-web-code = Codice web dei thread selezionati
+# The files with code that runs on the threads selected in the timeline.
+MenuButtons--publish--source-code-preset-selected-threads = File dei thread selezionati
+MenuButtons--publish--source-code-preset-all-files = Tutti i file
+# Not something the user can pick. It's shown as the selected option once the
+# user has edited the file tree so that it no longer matches any of the others.
+MenuButtons--publish--source-code-preset-custom = Personalizzato
+
+## Shown above the file tree of the "Include source code" option, when some
+## source files can't be included because one of the "Include additional data"
+## options is unchecked. Each is followed by a button that checks that option.
+
+# The files ran on web pages or in extensions, so their code could tell which
+# ones, which the unchecked "Include resource URLs and paths" option removes.
+# Variables:
+#   $fileCount (Number) - Number of source files left out
+MenuButtons--publish--source-code-excluded-by-urls =
+    { $fileCount ->
+        [one] Escluso un file da pagine web o estensioni in quanto gli URL delle risorse non sono inclusi.
+       *[other] Escluso { $fileCount } file da pagine web o estensioni in quanto gli URL delle risorse non sono inclusi.
+    }
+# The files belong to extensions, so their code could tell which extensions
+# are installed, which the unchecked "Include extension information" option
+# removes.
+# Variables:
+#   $fileCount (Number) - Number of source files left out
+MenuButtons--publish--source-code-excluded-by-extension =
+    { $fileCount ->
+        [one] Escluso un file da estensione in quanto le informazioni sull’estensione non sono incluse.
+       *[other] Esclusi { $fileCount } file da estensione in quanto le informazioni sull’estensione non sono incluse.
+    }
+# A button that checks the "Include resource URLs and paths" option, so that the
+# source files of web pages and extensions can be included.
+MenuButtons--publish--source-code-include-urls = Includi URL delle risorse
+# A button that checks the "Include extension information" option, so that the
+# source files of extensions can be included.
+MenuButtons--publish--source-code-include-extension = Includi informazioni sull’estensione
+
+## Shown in the file tree of the "Include source code" option.
+
+# A badge next to the name of a file, for files that a source map recovered
+# from a bundled script. Their contents usually come with the source map, so
+# they are often loaded already even though the user never opened them.
+MenuButtons--publish--source-code-from-source-map = dalla mappa del codice sorgente
+
+## Shown in the size column of the file tree, in place of a size.
+
+# For files whose contents aren’t in the profiler yet. If picked, they are
+# loaded from the browser that recorded the profile when sharing.
+MenuButtons--publish--source-code-from-browser = Da { -firefox-brand-name }
+# For files whose contents aren’t in the profiler yet. If picked, they are
+# loaded from a symbol server running on the user’s computer when sharing.
+MenuButtons--publish--source-code-from-symbol-server = Dal server dei simboli
+# For directories whose files would be loaded from different places.
+MenuButtons--publish--source-code-not-loaded = Da caricare
+# For files that can't be included while the "Include resource URLs and paths"
+# option is unchecked, and for directories with such files.
+MenuButtons--publish--source-code-needs-urls = Richiede gli URL delle risorse
+# For files that can't be included while the "Include extension information"
+# option is unchecked, and for directories with such files.
+MenuButtons--publish--source-code-needs-extension = Richiede informazioni sull’estensione
+# For files that couldn't be loaded during this session.
+MenuButtons--publish--source-code-file-load-failed = Caricamento non riuscito
+# For files that can't be loaded from here, and for directories where none of
+# the files can be.
+MenuButtons--publish--source-code-unavailable = Non disponibile
+    .title = Per caricarlo è necessario il browser che ha registrato il profilo o un server di simboli locale.
+
+## The first status line under the file tree of the "Include source code"
+## option: how many source files are picked, and how much source code they add
+## to the shared profile. Picked files that haven't been loaded yet count as
+## files, but their size isn't known until they are loaded.
+## Variables:
+##   $fileCount (Number) - Number of picked source files
+##   $size (String) - Pretty-printed total size of the picked files that have been loaded, e.g. "12 kB"
+
+# When every picked file has been loaded.
+MenuButtons--publish--source-code-status = { $fileCount } file, { $size } non compressi.
+# When some of the picked files haven't been loaded yet.
+MenuButtons--publish--source-code-status-at-least = { $fileCount } file, almeno { $size } non compressi.
+# When none of the picked files has been loaded yet, so there is no size.
+MenuButtons--publish--source-code-status-without-size = { $fileCount } file.
+# The tooltip of an info icon at the end of the status line.
+# Variables:
+#   $unavailableCount (Number) - Number of listed files that can’t be loaded from here
+MenuButtons--publish--source-code-left-out-unavailable =
+    { $unavailableCount ->
+        [one] Impossibile caricare { $unavailableCount } file da qui. Per caricarlo è necessario il browser che ha registrato il profilo o un server di simboli locale.
+       *[other] Impossibile caricare { $unavailableCount } file da qui. Per caricarli è necessario il browser che ha registrato il profilo o un server di simboli locale.
+    }
+
+## The second status line under the file tree of the "Include source code"
+## option, about the picked source files that haven't been loaded yet. They are
+## loaded from the browser that recorded the profile, or from a symbol server
+## running on the user’s computer.
+## Variables:
+##   $fileCount (Number) - Number of picked source files that haven't been loaded yet
+
+# Shown in the upload panel, followed by the "Load now" and "Leave out" buttons.
+MenuButtons--publish--source-code-status-to-load =
+    { $fileCount ->
+        [one] Al momento del caricamento verrà caricato { $fileCount } file.
+       *[other] Al momento del caricamento verranno caricati { $fileCount } file.
+    }
+# Shown in the save panel, followed by the "Load now" and "Leave out" buttons.
+MenuButtons--publish--source-code-status-to-load-when-saving =
+    { $fileCount ->
+        [one] Al momento del salvataggio verrà caricato { $fileCount } file.
+       *[other] Al momento del salvataggio verranno caricati { $fileCount } file.
+    }
+# A button that loads the picked files right away instead of when sharing.
+MenuButtons--publish--source-code-load-now = Carica adesso
+# A button that unchecks the picked files that aren't loaded yet, so that only
+# the ones already loaded are included.
+MenuButtons--publish--source-code-leave-out = Escludi
+# Shown while the picked files are being loaded, followed by a "Cancel" button.
+# Also shown in the upload progress while an upload waits for them.
+# Variables:
+#   $completedCount (Number) - Number of source files loaded so far
+#   $totalCount (Number) - Number of source files being loaded
+MenuButtons--publish--source-code-loading = Caricamento dei file sorgente… ({ $completedCount } di { $totalCount })
+# A button that stops loading the picked source files.
+MenuButtons--publish--source-code-cancel-load = Annulla
 
 ## NetworkSettings
 ## This is used in the network chart.
