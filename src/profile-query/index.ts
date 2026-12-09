@@ -555,7 +555,8 @@ export class ProfileQuerier {
     // Calculate duration
     const duration = endTimestamp - startTimestamp;
 
-    const message = `Pushed view range: ${startName} (${this._timestampManager.timestampString(startTimestamp)}) to ${endName} (${this._timestampManager.timestampString(endTimestamp)})`;
+    const range = { start: startTimestamp, end: endTimestamp };
+    const message = `Pushed view range: ${startName} (${this._timestampManager.timestampString(startTimestamp, range)}) to ${endName} (${this._timestampManager.timestampString(endTimestamp, range)})`;
 
     return {
       type: 'view-range',
@@ -601,7 +602,8 @@ export class ProfileQuerier {
     const startName = this._timestampManager.nameForTimestamp(absoluteStart);
     const endName = this._timestampManager.nameForTimestamp(absoluteEnd);
 
-    const message = `Popped view range: ${startName} (${this._timestampManager.timestampString(absoluteStart)}) to ${endName} (${this._timestampManager.timestampString(absoluteEnd)})`;
+    const range = { start: absoluteStart, end: absoluteEnd };
+    const message = `Popped view range: ${startName} (${this._timestampManager.timestampString(absoluteStart, range)}) to ${endName} (${this._timestampManager.timestampString(absoluteEnd, range)})`;
 
     return {
       type: 'view-range',
@@ -638,7 +640,7 @@ export class ProfileQuerier {
           end: rootRange.end,
           endName,
         },
-        message: `Already at full profile view: ${startName} (${this._timestampManager.timestampString(rootRange.start)}) to ${endName} (${this._timestampManager.timestampString(rootRange.end)})`,
+        message: `Already at full profile view: ${startName} (${this._timestampManager.timestampString(rootRange.start, rootRange)}) to ${endName} (${this._timestampManager.timestampString(rootRange.end, rootRange)})`,
       };
     }
 
@@ -649,7 +651,7 @@ export class ProfileQuerier {
     const startName = this._timestampManager.nameForTimestamp(rootRange.start);
     const endName = this._timestampManager.nameForTimestamp(rootRange.end);
 
-    const message = `Cleared all view ranges, returned to full profile: ${startName} (${this._timestampManager.timestampString(rootRange.start)}) to ${endName} (${this._timestampManager.timestampString(rootRange.end)})`;
+    const message = `Cleared all view ranges, returned to full profile: ${startName} (${this._timestampManager.timestampString(rootRange.start, rootRange)}) to ${endName} (${this._timestampManager.timestampString(rootRange.end, rootRange)})`;
 
     return {
       type: 'view-range',

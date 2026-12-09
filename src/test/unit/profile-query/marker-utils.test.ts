@@ -30,6 +30,7 @@ import type {
   TestDefinedMarker,
 } from '../../fixtures/profiles/processed-profile';
 import { storeWithProfile } from '../../fixtures/stores';
+import { commitRange } from 'firefox-profiler/actions/profile-view';
 import { StringTable } from 'firefox-profiler/utils/string-table';
 import {
   getRawMarkerTableBuilderFromExisting,
@@ -569,6 +570,34 @@ describe('collectMarkerInfo', function () {
     expect(eventTypeField).toBeDefined();
     expect(eventTypeField!.label).toBe('Event Type');
     expect(eventTypeField!.value).toBe('click');
+  });
+
+  it('formats time fields as fractional seconds with a precision that follows the view', function () {
+    const profile = getProfileWithMarkers([
+      ['Anchor', 0, 2000, { type: 'Text', name: 'Anchor' }],
+      ['Scheduled', 100, null, { type: 'Scheduled', runAt: 1234.5678 }],
+    ]);
+    profile.meta.markerSchema = [
+      ...profile.meta.markerSchema,
+      {
+        name: 'Scheduled',
+        display: ['marker-table'],
+        fields: [{ key: 'runAt', label: 'Run at', format: 'time' }],
+      },
+    ];
+    const store = storeWithProfile(profile);
+    const threadMap = new ThreadMap();
+    const markerMap = new MarkerMap();
+    const handle = markerMap.handleForMarker(new Set([0]), 1);
+    const getRunAt = () =>
+      collectMarkerInfo(store, markerMap, threadMap, handle).fields!.find(
+        (f) => f.key === 'runAt'
+      )!.formattedValue;
+
+    expect(getRunAt()).toBe('1.235s');
+
+    store.dispatch(commitRange(1234, 1235));
+    expect(getRunAt()).toBe('1.234568s');
   });
 
   it('returns undefined duration for instant markers', function () {
