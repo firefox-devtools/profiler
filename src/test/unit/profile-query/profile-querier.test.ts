@@ -231,6 +231,40 @@ describe('ProfileQuerier', function () {
       const hasE = rangedFunctions2.includes('E');
       expect(hasD || hasE).toBe(true);
     });
+
+    it('rejects a range that ends before it starts, and keeps the zoom', async function () {
+      const { profile } = getProfileFromTextSamples(`
+        0   10  20
+        A   A   A
+      `);
+      const store = storeWithProfile(profile);
+      const querier = new ProfileQuerier(
+        store,
+        getProfileRootRange(store.getState())
+      );
+
+      await expect(querier.pushViewRange('20ms,10ms')).rejects.toThrow(
+        'ends before it starts'
+      );
+      expect((await querier.getStatus()).viewRanges).toEqual([]);
+    });
+
+    it('rejects a range that starts and ends at the same time', async function () {
+      const { profile } = getProfileFromTextSamples(`
+        0   10  20
+        A   A   A
+      `);
+      const store = storeWithProfile(profile);
+      const querier = new ProfileQuerier(
+        store,
+        getProfileRootRange(store.getState())
+      );
+
+      await expect(querier.pushViewRange('10ms,10ms')).rejects.toThrow(
+        'starts and ends at the same time'
+      );
+      expect((await querier.getStatus()).viewRanges).toEqual([]);
+    });
   });
 
   describe('view range query results', function () {

@@ -426,7 +426,24 @@ export class ProfileQuerier {
   }
 
   /**
-   * Push a view range selection (commit a range).
+   * Resolve a time value as "zoom push" accepts it: "2.7", "2.7s", "2700ms",
+   * "10%" or a timestamp name like "ts-6". Returns an absolute timestamp.
+   */
+  _resolveTimeValue(value: string): number {
+    const rootRange = getProfileRootRange(this._store.getState());
+    const parsed = parseTimeValue(value, rootRange);
+    if (parsed !== null) {
+      return parsed;
+    }
+    const ts = this._timestampManager.timestampForName(value);
+    if (ts === null) {
+      throw new Error(`Unknown timestamp name: "${value}"`);
+    }
+    return ts;
+  }
+
+  /**
+   * Resolve a range spec as "zoom push" accepts it into absolute timestamps.
    * Supports multiple formats:
    * - Marker handle: "m-1" (uses marker's start/end times)
    * - Timestamp names: "ts-6,ts-7"
@@ -434,17 +451,14 @@ export class ProfileQuerier {
    * - Milliseconds: "2700ms,3100ms"
    * - Percentage: "10%,20%"
    */
-  async pushViewRange(rangeName: string): Promise<ViewRangeResult> {
-    const state = this._store.getState();
-    const rootRange = getProfileRootRange(state);
-    const zeroAt = rootRange.start;
-
-    let startTimestamp: number;
-    let endTimestamp: number;
-    let markerInfo: ViewRangeResult['markerInfo'] = undefined;
-
+  _resolveRangeSpec(rangeName: string): {
+    start: number;
+    end: number;
+    markerInfo: ViewRangeResult['markerInfo'];
+  } {
     // Check if it's a marker handle (e.g., "m-1")
     if (rangeName.startsWith('m-') && !rangeName.includes(',')) {
+      const state = this._store.getState();
       // Look up the marker
       const { threadIndexes, markerIndex } =
         this._markerMap.markerForHandle(rangeName);
@@ -463,53 +477,54 @@ export class ProfileQuerier {
         );
       }
 
-      startTimestamp = marker.start;
-      endTimestamp = marker.end;
-
-      // Store marker info for enhanced output
-      const threadHandle =
-        this._threadMap.handleForThreadIndexes(threadIndexes);
-      const friendlyThreadName = threadSelectors.getFriendlyThreadName(state);
-      markerInfo = {
-        markerHandle: rangeName,
-        markerName: marker.name,
-        threadHandle,
-        threadName: friendlyThreadName,
+      return {
+        start: marker.start,
+        end: marker.end,
+        markerInfo: {
+          markerHandle: rangeName,
+          markerName: marker.name,
+          threadHandle: this._threadMap.handleForThreadIndexes(threadIndexes),
+          threadName: threadSelectors.getFriendlyThreadName(state),
+        },
       };
-    } else {
-      // Split at comma for traditional range format
-      const parts = rangeName.split(',').map((s) => s.trim());
-      if (parts.length !== 2) {
-        throw new Error(
-          `Invalid range format: "${rangeName}". Expected a marker handle (e.g., "m-1") or two comma-separated values (e.g., "2.7,3.1" or "ts-6,ts-7")`
-        );
-      }
-
-      // Parse start and end values (supports multiple formats)
-      const parsedStart = parseTimeValue(parts[0], rootRange);
-      const parsedEnd = parseTimeValue(parts[1], rootRange);
-
-      // If parseTimeValue returns null, it's a timestamp name - look it up
-      startTimestamp =
-        parsedStart ??
-        (() => {
-          const ts = this._timestampManager.timestampForName(parts[0]);
-          if (ts === null) {
-            throw new Error(`Unknown timestamp name: "${parts[0]}"`);
-          }
-          return ts;
-        })();
-
-      endTimestamp =
-        parsedEnd ??
-        (() => {
-          const ts = this._timestampManager.timestampForName(parts[1]);
-          if (ts === null) {
-            throw new Error(`Unknown timestamp name: "${parts[1]}"`);
-          }
-          return ts;
-        })();
     }
+
+    // Split at comma for traditional range format
+    const parts = rangeName.split(',').map((s) => s.trim());
+    if (parts.length !== 2) {
+      throw new Error(
+        `Invalid range format: "${rangeName}". Expected a marker handle (e.g., "m-1") or two comma-separated values (e.g., "2.7,3.1" or "ts-6,ts-7")`
+      );
+    }
+    const start = this._resolveTimeValue(parts[0]);
+    const end = this._resolveTimeValue(parts[1]);
+    if (end < start) {
+      throw new Error(
+        `Invalid range "${rangeName}": it ends before it starts. Put the earlier time first.`
+      );
+    }
+    if (end === start) {
+      throw new Error(
+        `Invalid range "${rangeName}": it starts and ends at the same time.`
+      );
+    }
+    return { start, end, markerInfo: undefined };
+  }
+
+  /**
+   * Push a view range selection (commit a range). Accepts the same range specs
+   * as `_resolveRangeSpec`.
+   */
+  async pushViewRange(rangeName: string): Promise<ViewRangeResult> {
+    const state = this._store.getState();
+    const rootRange = getProfileRootRange(state);
+    const zeroAt = rootRange.start;
+
+    const {
+      start: startTimestamp,
+      end: endTimestamp,
+      markerInfo,
+    } = this._resolveRangeSpec(rangeName);
 
     // Warn if the requested range extends outside the profile bounds
     let warning: string | undefined;
