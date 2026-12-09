@@ -723,13 +723,33 @@ MenuButtons--publish--save = Opslaan
 MenuButtons--publish--compressing = Comprimeren…
 MenuButtons--publish--error-while-compressing = Fout bij comprimeren. Probeer enkele selectievakjes uit te schakelen om de profielgrootte te verkleinen.
 
+## Publish panel, "Include source code" option
+
+# The tooltip of the "Include source code" checkbox when it is disabled
+# because none of the files can be included.
+MenuButtons--publish--source-code-nothing-to-include =
+    .title = Geen van de bronbestanden in dit profiel kan worden opgenomen. Hun inhoud bevindt zich niet in het profiel en ze kunnen vanaf hier niet worden geladen.
+
 ## Shown above the file tree of the "Include source code" option.
 
+# The heading of a collapsible section below the "Include additional data"
+# checkboxes, which holds the options of the "Include source code" checkbox:
+# which source files to include, and whether they still have to be loaded.
+MenuButtons--publish--source-code-details-heading = Ingebedde broncode
+# Shown next to a warning icon in the upload panel, since the uploaded profile
+# is public.
+MenuButtons--publish--source-code-rights-notice = Deze bestanden worden openbaar. Neem alleen code op die u mag delen.
 # Labels a drop-down menu that selects a ready-made set of source files to
 # include, like the current file or all files.
 MenuButtons--publish--source-code-preset-label = Opnemen:
 # The file shown in the source view.
 MenuButtons--publish--source-code-preset-current-file = Huidig bestand
+# The JavaScript files of web pages and extensions that ran on the threads
+# selected in the timeline, and the files their source maps produced. Leaves
+# out the browser's own code and native code.
+MenuButtons--publish--source-code-preset-web-code = Webcode van de geselecteerde threads
+# The files with code that runs on the threads selected in the timeline.
+MenuButtons--publish--source-code-preset-selected-threads = Bestanden van de geselecteerde threads
 MenuButtons--publish--source-code-preset-all-files = Alle bestanden
 # Not something the user can pick. It's shown as the selected option once the
 # user has edited the file tree so that it no longer matches any of the others.
@@ -739,9 +759,28 @@ MenuButtons--publish--source-code-preset-custom = Aangepast
 ## source files can't be included because one of the "Include additional data"
 ## options is unchecked. Each is followed by a button that checks that option.
 
+# The files ran on web pages or in extensions, so their code could tell which
+# ones, which the unchecked "Include resource URLs and paths" option removes.
+# Variables:
+#   $fileCount (Number) - Number of source files left out
+MenuButtons--publish--source-code-excluded-by-urls =
+    { $fileCount ->
+        [one] { $fileCount } bestand van webpagina’s of extensies is weggelaten, omdat bron-URL’s niet zijn opgenomen.
+       *[other] { $fileCount } bestanden van webpagina’s of extensies zijn weggelaten, omdat bron-URL’s niet worden opgenomen.
+    }
+# A button that checks the "Include resource URLs and paths" option, so that the
+# source files of web pages and extensions can be included.
+MenuButtons--publish--source-code-include-urls = Bron-URL’s opnemen
 # A button that checks the "Include extension information" option, so that the
 # source files of extensions can be included.
 MenuButtons--publish--source-code-include-extension = Extensie-informatie opnemen
+
+## Shown in the file tree of the "Include source code" option.
+
+# A badge next to the name of a file, for files that a source map recovered
+# from a bundled script. Their contents usually come with the source map, so
+# they are often loaded already even though the user never opened them.
+MenuButtons--publish--source-code-from-source-map = van bronkaart
 
 ## Shown in the size column of the file tree, in place of a size.
 
@@ -753,6 +792,14 @@ MenuButtons--publish--source-code-from-browser = Van { -firefox-brand-name }
 MenuButtons--publish--source-code-from-symbol-server = Van symboolserver
 # For directories whose files would be loaded from different places.
 MenuButtons--publish--source-code-not-loaded = Nog niet geladen
+# For files that can't be included while the "Include resource URLs and paths"
+# option is unchecked, and for directories with such files.
+MenuButtons--publish--source-code-needs-urls = Bron-URL’s vereist
+# For files that can't be included while the "Include extension information"
+# option is unchecked, and for directories with such files.
+MenuButtons--publish--source-code-needs-extension = Extensie-informatie vereist
+# For files that couldn't be loaded during this session.
+MenuButtons--publish--source-code-file-load-failed = Laden mislukt
 
 ## The first status line under the file tree of the "Include source code"
 ## option: how many source files are picked, and how much source code they add
