@@ -183,7 +183,15 @@ class PublishPanelImpl extends React.PureComponent<PublishProps, {}> {
     );
   }
 
-  _onSubmit = () => {
+  _onSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    // Otherwise the browser navigates to the form's action, which reloads the
+    // app. Unmounting the form during the submit event happens to prevent
+    // that today, but shouldn't be relied on.
+    event.preventDefault();
+    if (this.props.mode === 'download') {
+      // The save panel has no submit button and nothing to publish.
+      return;
+    }
     this.props.attemptToPublish();
   };
 
@@ -230,7 +238,7 @@ class PublishPanelImpl extends React.PureComponent<PublishProps, {}> {
       <div data-testid="PublishPanel-container">
         <form
           className="publishPanelContent photon-body-10"
-          onSubmit={isDownload ? undefined : this._onSubmit}
+          onSubmit={this._onSubmit}
         >
           <h1 className="publishPanelTitle photon-title-30">{title}</h1>
           {isProfileOnlyInMemory ? (
