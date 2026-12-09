@@ -705,6 +705,7 @@ MenuButtons--publish--renderCheckbox-label-private-browsing-warning-image =
 MenuButtons--publish--renderCheckbox-label-argument-values = Включая значения аргументов функции трассировки выполнения JavaScript
 MenuButtons--publish--renderCheckbox-label-argument-values-warning-image =
     .title = Этот профиль содержит значения аргументов функции, записанные со страницы, которые могут включать в себя личные данные
+MenuButtons--publish--renderCheckbox-label-source-code = Включить исходный код
 MenuButtons--publish--share-performance-profile = Поделиться профилем производительности
 MenuButtons--publish--reshare-performance-profile = Повторно поделиться профилем производительности
 MenuButtons--publish--save-performance-profile = Сохранить профиль производительности
@@ -722,6 +723,35 @@ MenuButtons--publish--message-try-again = Попробовать снова
 MenuButtons--publish--save = Сохранить
 MenuButtons--publish--compressing = Сжатие…
 MenuButtons--publish--error-while-compressing = Ошибка при сжатии, попробуйте снять некоторые флажки, чтобы уменьшить размер профиля.
+
+## Publish panel, "Include source code" option
+
+# The tooltip of the "Include source code" checkbox when it is disabled
+# because none of the files can be included.
+MenuButtons--publish--source-code-nothing-to-include =
+    .title = Ни один из исходных файлов в этом профиле не может быть включен. Их содержимое не в профиле, и они не могут быть загружены отсюда.
+
+## Shown above the file tree of the "Include source code" option.
+
+# The heading of a collapsible section below the "Include additional data"
+# checkboxes, which holds the options of the "Include source code" checkbox:
+# which source files to include, and whether they still have to be loaded.
+MenuButtons--publish--source-code-details-heading = Встроенный исходный код
+# Shown next to a warning icon in the upload panel, since the uploaded profile
+# is public.
+MenuButtons--publish--source-code-rights-notice = Эти файлы будут публичными. Включайте только код, которым имеете право делиться.
+# Labels a drop-down menu that selects a ready-made set of source files to
+# include, like the current file or all files.
+MenuButtons--publish--source-code-preset-label = Включить:
+# The file shown in the source view.
+MenuButtons--publish--source-code-preset-current-file = Текущий файл
+# The JavaScript files of web pages and extensions that ran on the threads
+# selected in the timeline, and the files their source maps produced. Leaves
+# out the browser's own code and native code.
+MenuButtons--publish--source-code-preset-web-code = Веб-код из выбранных потоков
+# The files with code that runs on the threads selected in the timeline.
+MenuButtons--publish--source-code-preset-selected-threads = Файлы из выбранных обсуждений
+MenuButtons--publish--source-code-preset-all-files = Все файлы
 
 ## NetworkSettings
 ## This is used in the network chart.
