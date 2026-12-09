@@ -12,7 +12,7 @@ import {
   cancelSourceCodeFetch,
   turnOnSourceCodeSharing,
   includeExcludedSourceCode,
-  encodeSanitizedProfile,
+  refreshSanitizedProfileEncodings,
 } from 'firefox-profiler/actions/publish';
 import {
   getAreSharingOptionsLocked,
@@ -157,7 +157,7 @@ type DispatchProps = {
   readonly cancelSourceCodeFetch: typeof cancelSourceCodeFetch;
   readonly turnOnSourceCodeSharing: typeof turnOnSourceCodeSharing;
   readonly includeExcludedSourceCode: typeof includeExcludedSourceCode;
-  readonly encodeSanitizedProfile: typeof encodeSanitizedProfile;
+  readonly refreshSanitizedProfileEncodings: typeof refreshSanitizedProfileEncodings;
 };
 
 type Props = ConnectedProps<OwnProps, StateProps, DispatchProps>;
@@ -200,7 +200,7 @@ class PublishSourceCodeSectionImpl extends React.PureComponent<Props, State> {
       }
     }
     updateSourceFilesToShare(mode, newSelection);
-    this.props.encodeSanitizedProfile(mode);
+    this.props.refreshSanitizedProfileEncodings(mode);
   };
 
   _onToggleSourceCode = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -213,7 +213,7 @@ class PublishSourceCodeSectionImpl extends React.PureComponent<Props, State> {
       return;
     }
     updateSourceFilesToShare(mode, new Set());
-    this.props.encodeSanitizedProfile(mode);
+    this.props.refreshSanitizedProfileEncodings(mode);
   };
 
   _onToggleExpanded = (e: React.SyntheticEvent<HTMLDetailsElement>) => {
@@ -238,7 +238,7 @@ class PublishSourceCodeSectionImpl extends React.PureComponent<Props, State> {
       newSelection.delete(sourceIndex);
     }
     updateSourceFilesToShare(mode, newSelection);
-    this.props.encodeSanitizedProfile(mode);
+    this.props.refreshSanitizedProfileEncodings(mode);
   };
 
   _onIncludeExcludedSourceCode = (exclusion: SourceCodeExclusion) => {
@@ -255,7 +255,7 @@ class PublishSourceCodeSectionImpl extends React.PureComponent<Props, State> {
     // The 'custom' option is disabled, so only offered presets get here.
     const preset = e.target.value as OfferedSourceSharingPreset;
     updateSourceFilesToShare(mode, sourceFilesForPresets[preset], preset);
-    this.props.encodeSanitizedProfile(mode);
+    this.props.refreshSanitizedProfileEncodings(mode);
   };
 
   // Under the tree, two lines that are always there, so that the panel
@@ -541,7 +541,7 @@ export const PublishSourceCodeSection = explicitConnect<
     cancelSourceCodeFetch,
     turnOnSourceCodeSharing,
     includeExcludedSourceCode,
-    encodeSanitizedProfile,
+    refreshSanitizedProfileEncodings,
   },
   component: PublishSourceCodeSectionImpl,
 });

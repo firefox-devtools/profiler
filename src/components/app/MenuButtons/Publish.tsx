@@ -10,6 +10,7 @@ import {
   attemptToPublish,
   resetUploadState,
   encodeSanitizedProfile,
+  refreshSanitizedProfileEncodings,
   fetchSourceFilesToShare,
 } from 'firefox-profiler/actions/publish';
 import {
@@ -36,6 +37,8 @@ import {
 } from 'firefox-profiler/selectors/publish';
 import { PublishSourceCodeSection } from './PublishSourceCode';
 import { BlobUrlLink } from 'firefox-profiler/components/shared/BlobUrlLink';
+import { ContextMenu } from 'firefox-profiler/components/shared/ContextMenu';
+import { MenuItem, showMenu } from '@firefox-devtools/react-contextmenu';
 import { assertExhaustiveCheck } from 'firefox-profiler/utils/types';
 import prettyBytes from 'firefox-profiler/utils/pretty-bytes';
 
@@ -51,6 +54,7 @@ import type {
   StartEndRange,
   UploadPhase,
   SanitizedProfileEncodingState,
+  PublishProfileFormat,
 } from 'firefox-profiler/types';
 
 import './Publish.css';
@@ -73,6 +77,7 @@ type StateProps = {
   readonly hasSourceFilesToFetch: boolean;
   readonly checkedSharingOptions: CheckedSharingOptions;
   readonly sanitizedProfileEncodingState: SanitizedProfileEncodingState;
+  readonly jsonEncodingState: SanitizedProfileEncodingState;
   readonly downloadFileName: string;
   readonly uploadPhase: UploadPhase;
   readonly areSharingOptionsLocked: boolean;
@@ -87,6 +92,7 @@ type DispatchProps = {
   readonly publishPanelOpened: typeof publishPanelOpened;
   readonly updateSharingOption: typeof updateSharingOption;
   readonly encodeSanitizedProfile: typeof encodeSanitizedProfile;
+  readonly refreshSanitizedProfileEncodings: typeof refreshSanitizedProfileEncodings;
   readonly attemptToPublish: typeof attemptToPublish;
   readonly resetUploadState: typeof resetUploadState;
   readonly fetchSourceFilesToShare: typeof fetchSourceFilesToShare;
@@ -103,7 +109,7 @@ class PublishPanelImpl extends React.PureComponent<PublishProps, {}> {
   override componentDidMount(): void {
     this._isMounted = true;
     this.props.publishPanelOpened(this.props.mode);
-    this.props.encodeSanitizedProfile(this.props.mode);
+    this.props.refreshSanitizedProfileEncodings(this.props.mode);
   }
 
   override componentDidUpdate(prevProps: PublishProps): void {
@@ -111,7 +117,7 @@ class PublishPanelImpl extends React.PureComponent<PublishProps, {}> {
     // the source view. The download button then saves the encoded profile,
     // which has to carry them.
     if (prevProps.hasSourceFilesToFetch && !this.props.hasSourceFilesToFetch) {
-      this.props.encodeSanitizedProfile(this.props.mode);
+      this.props.refreshSanitizedProfileEncodings(this.props.mode);
     }
   }
 
@@ -130,22 +136,46 @@ class PublishPanelImpl extends React.PureComponent<PublishProps, {}> {
   // Saving only writes out the encoded profile, so when some picked source
   // files aren't loaded yet, load them first, then save what comes out. Like
   // an upload, it leaves out the files that can't be loaded.
-  _onSaveWithSourceFiles = async () => {
-    const { mode, downloadFileName } = this.props;
+  _saveWithSourceFiles = async (format: PublishProfileFormat) => {
+    const { mode } = this.props;
     const { wasCancelled } = await this.props.fetchSourceFilesToShare(mode);
     if (!this._isMounted || wasCancelled) {
       return;
     }
-    const result = await this.props.encodeSanitizedProfile(mode);
+    const result = await this.props.encodeSanitizedProfile(mode, format);
     if (!this._isMounted || result.type !== 'SUCCESS') {
       return;
     }
+    this._saveProfileBlob(result.profileData, format);
+  };
+
+  _onSaveWithSourceFiles = () => {
+    this._saveWithSourceFiles('jslb');
+  };
+
+  _saveProfileBlob(blob: Blob, format: PublishProfileFormat) {
     this._revokeSavedProfileBlobUrl();
-    this._savedProfileBlobUrl = URL.createObjectURL(result.profileData);
+    this._savedProfileBlobUrl = URL.createObjectURL(blob);
     const downloadLink = document.createElement('a');
     downloadLink.href = this._savedProfileBlobUrl;
-    downloadLink.download = `${downloadFileName}.jslb.gz`;
+    downloadLink.download = `${this.props.downloadFileName}.${format}.gz`;
     downloadLink.click();
+  }
+
+  _onSaveAsJson = () => {
+    const { hasSourceFilesToFetch, jsonEncodingState } = this.props;
+    if (hasSourceFilesToFetch) {
+      this._saveWithSourceFiles('json');
+    } else if (jsonEncodingState.phase === 'DONE') {
+      this._saveProfileBlob(jsonEncodingState.profileData, 'json');
+    }
+  };
+
+  _onSaveFormatsMenuShow = () => {
+    // With picked files still to load, saving encodes once they're loaded.
+    if (!this.props.hasSourceFilesToFetch) {
+      this.props.encodeSanitizedProfile(this.props.mode, 'json');
+    }
   };
 
   _onCheckboxChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -156,7 +186,7 @@ class PublishPanelImpl extends React.PureComponent<PublishProps, {}> {
       e.target.checked
     );
 
-    this.props.encodeSanitizedProfile(this.props.mode);
+    this.props.refreshSanitizedProfileEncodings(this.props.mode);
   };
 
   _renderCheckbox(
@@ -204,6 +234,7 @@ class PublishPanelImpl extends React.PureComponent<PublishProps, {}> {
       hasSourceFilesToFetch,
       sourceCodeFetchState,
       sanitizedProfileEncodingState,
+      jsonEncodingState,
       downloadFileName,
       shouldSanitizeByDefault,
       isRepublish,
@@ -340,15 +371,24 @@ class PublishPanelImpl extends React.PureComponent<PublishProps, {}> {
           ) : null}
           <div className="publishPanelButtons">
             {isDownload ? (
-              <DownloadButton
-                primary
-                downloadFileName={downloadFileName}
-                sanitizedProfileEncodingState={sanitizedProfileEncodingState}
-                onSaveWithSourceFiles={
-                  hasSourceFilesToFetch ? this._onSaveWithSourceFiles : null
-                }
-                isLoadingSourceFiles={sourceCodeFetchState.isFetching}
-              />
+              <div className="publishPanelSplitButton">
+                <DownloadButton
+                  primary
+                  downloadFileName={downloadFileName}
+                  sanitizedProfileEncodingState={sanitizedProfileEncodingState}
+                  onSaveWithSourceFiles={
+                    hasSourceFilesToFetch ? this._onSaveWithSourceFiles : null
+                  }
+                  isLoadingSourceFiles={sourceCodeFetchState.isFetching}
+                />
+                <SaveFormatsMenuButton
+                  jsonEncodingState={jsonEncodingState}
+                  hasSourceFilesToFetch={hasSourceFilesToFetch}
+                  isLoadingSourceFiles={sourceCodeFetchState.isFetching}
+                  onShow={this._onSaveFormatsMenuShow}
+                  onSaveAsJson={this._onSaveAsJson}
+                />
+              </div>
             ) : (
               <button
                 type="submit"
@@ -524,7 +564,13 @@ export const PublishPanel = explicitConnect<
     downloadFileName: getFilenameStem(state),
     sanitizedProfileEncodingState: getSanitizedProfileEncodingState(
       state,
-      ownProps.mode
+      ownProps.mode,
+      'jslb'
+    ),
+    jsonEncodingState: getSanitizedProfileEncodingState(
+      state,
+      ownProps.mode,
+      'json'
     ),
     uploadPhase: getUploadPhase(state),
     areSharingOptionsLocked: getAreSharingOptionsLocked(state, ownProps.mode),
@@ -538,6 +584,7 @@ export const PublishPanel = explicitConnect<
     publishPanelOpened,
     updateSharingOption,
     encodeSanitizedProfile,
+    refreshSanitizedProfileEncodings,
     attemptToPublish,
     resetUploadState,
     fetchSourceFilesToShare,
@@ -643,5 +690,147 @@ class DownloadButton extends React.PureComponent<DownloadButtonProps, {}> {
       default:
         throw assertExhaustiveCheck(sanitizedProfileEncodingState);
     }
+  }
+}
+
+const SAVE_FORMATS_MENU_ID = 'PublishSaveFormatsContextMenu';
+
+type SaveFormatsMenuButtonProps = {
+  readonly jsonEncodingState: SanitizedProfileEncodingState;
+  readonly hasSourceFilesToFetch: boolean;
+  readonly isLoadingSourceFiles: boolean;
+  readonly onShow: () => void;
+  readonly onSaveAsJson: () => void;
+};
+
+type SaveFormatsMenuButtonState = {
+  readonly isMenuVisible: boolean;
+  // react-contextmenu hides the menu on mousedown outside of it, so a click on
+  // the button while the menu is open has to keep it closed.
+  readonly wasMenuVisibleOnMouseDown: boolean;
+};
+
+/**
+ * The arrow next to the Save button. It opens a menu that saves the profile
+ * in other file formats.
+ */
+class SaveFormatsMenuButton extends React.PureComponent<
+  SaveFormatsMenuButtonProps,
+  SaveFormatsMenuButtonState
+> {
+  override state: SaveFormatsMenuButtonState = {
+    isMenuVisible: false,
+    wasMenuVisibleOnMouseDown: false,
+  };
+
+  _onMouseDown = () => {
+    this.setState((state) => ({
+      wasMenuVisibleOnMouseDown: state.isMenuVisible,
+    }));
+  };
+
+  _onClick = (event: React.MouseEvent<HTMLElement>) => {
+    if (this.state.wasMenuVisibleOnMouseDown) {
+      return;
+    }
+    const rect = event.currentTarget.getBoundingClientRect();
+    // The menu has the rtl prop, so it extends to the left of this point.
+    showMenu({
+      data: null,
+      id: SAVE_FORMATS_MENU_ID,
+      position: { x: rect.right, y: rect.bottom },
+      target: event.target,
+    });
+  };
+
+  _onShow = () => {
+    this.setState({ isMenuVisible: true });
+    // Encoding blocks the main thread for a while on large profiles, so let
+    // the menu paint first.
+    setTimeout(this.props.onShow, 0);
+  };
+
+  _onHide = () => {
+    this.setState({ isMenuVisible: false });
+  };
+
+  _renderSaveAsJsonLabel() {
+    const { jsonEncodingState, hasSourceFilesToFetch, isLoadingSourceFiles } =
+      this.props;
+    const label = (
+      <Localized id="MenuButtons--publish--save-as-json">
+        Save as JSON
+      </Localized>
+    );
+    if (hasSourceFilesToFetch || isLoadingSourceFiles) {
+      return label;
+    }
+    switch (jsonEncodingState.phase) {
+      case 'DONE':
+        return (
+          <>
+            {label}{' '}
+            <span className="menuButtonsDownloadSize">
+              ({prettyBytes(jsonEncodingState.profileData.size)})
+            </span>
+          </>
+        );
+      case 'ERROR':
+        return label;
+      case 'INITIAL':
+      case 'ENCODING':
+        return (
+          <Localized id="MenuButtons--publish--compressing">
+            Compressing…
+          </Localized>
+        );
+      default:
+        throw assertExhaustiveCheck(jsonEncodingState);
+    }
+  }
+
+  override render() {
+    const {
+      jsonEncodingState,
+      hasSourceFilesToFetch,
+      isLoadingSourceFiles,
+      onSaveAsJson,
+    } = this.props;
+    const { isMenuVisible } = this.state;
+    const canSave =
+      !isLoadingSourceFiles &&
+      (hasSourceFilesToFetch || jsonEncodingState.phase === 'DONE');
+    return (
+      <>
+        <Localized
+          id="MenuButtons--publish--save-formats-button"
+          attrs={{ title: true }}
+        >
+          <button
+            type="button"
+            className="photon-button photon-button-primary publishPanelSaveFormatsButton"
+            title="Save in another format"
+            aria-haspopup="menu"
+            aria-expanded={isMenuVisible}
+            onMouseDown={this._onMouseDown}
+            onClick={this._onClick}
+          />
+        </Localized>
+        <ContextMenu
+          id={SAVE_FORMATS_MENU_ID}
+          rtl
+          onShow={this._onShow}
+          onHide={this._onHide}
+        >
+          <MenuItem
+            onClick={onSaveAsJson}
+            disabled={!canSave}
+            preventClose={!canSave}
+          >
+            {this._renderSaveAsJsonLabel()}
+          </MenuItem>
+        </ContextMenu>
+      </>
+    );
   }
 }
