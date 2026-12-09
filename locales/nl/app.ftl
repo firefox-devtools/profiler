@@ -704,6 +704,7 @@ MenuButtons--publish--renderCheckbox-label-private-browsing-warning-image =
 MenuButtons--publish--renderCheckbox-label-argument-values = Argumentwaarden voor de traceerfunctie voor uitvoering van JavaScript opnemen
 MenuButtons--publish--renderCheckbox-label-argument-values-warning-image =
     .title = Dit profiel bevat waarden, opgenomen vanaf de pagina voor functieargumenten, die persoonlijke gegevens kan bevatten
+MenuButtons--publish--renderCheckbox-label-source-code = Broncode opnemen
 MenuButtons--publish--share-performance-profile = Prestatieprofiel delen
 MenuButtons--publish--reshare-performance-profile = Prestatieprofiel opnieuw delen
 MenuButtons--publish--save-performance-profile = Prestatieprofiel opslaan
@@ -721,6 +722,85 @@ MenuButtons--publish--message-try-again = Opnieuw proberen
 MenuButtons--publish--save = Opslaan
 MenuButtons--publish--compressing = Comprimeren…
 MenuButtons--publish--error-while-compressing = Fout bij comprimeren. Probeer enkele selectievakjes uit te schakelen om de profielgrootte te verkleinen.
+
+## Shown above the file tree of the "Include source code" option.
+
+# Labels a drop-down menu that selects a ready-made set of source files to
+# include, like the current file or all files.
+MenuButtons--publish--source-code-preset-label = Opnemen:
+# The file shown in the source view.
+MenuButtons--publish--source-code-preset-current-file = Huidig bestand
+MenuButtons--publish--source-code-preset-all-files = Alle bestanden
+# Not something the user can pick. It's shown as the selected option once the
+# user has edited the file tree so that it no longer matches any of the others.
+MenuButtons--publish--source-code-preset-custom = Aangepast
+
+## Shown above the file tree of the "Include source code" option, when some
+## source files can't be included because one of the "Include additional data"
+## options is unchecked. Each is followed by a button that checks that option.
+
+# A button that checks the "Include extension information" option, so that the
+# source files of extensions can be included.
+MenuButtons--publish--source-code-include-extension = Extensie-informatie opnemen
+
+## Shown in the size column of the file tree, in place of a size.
+
+# For files whose contents aren’t in the profiler yet. If picked, they are
+# loaded from the browser that recorded the profile when sharing.
+MenuButtons--publish--source-code-from-browser = Van { -firefox-brand-name }
+# For files whose contents aren’t in the profiler yet. If picked, they are
+# loaded from a symbol server running on the user’s computer when sharing.
+MenuButtons--publish--source-code-from-symbol-server = Van symboolserver
+# For directories whose files would be loaded from different places.
+MenuButtons--publish--source-code-not-loaded = Nog niet geladen
+
+## The first status line under the file tree of the "Include source code"
+## option: how many source files are picked, and how much source code they add
+## to the shared profile. Picked files that haven't been loaded yet count as
+## files, but their size isn't known until they are loaded.
+## Variables:
+##   $fileCount (Number) - Number of picked source files
+##   $size (String) - Pretty-printed total size of the picked files that have been loaded, e.g. "12 kB"
+
+# When every picked file has been loaded.
+MenuButtons--publish--source-code-status =
+    { $fileCount ->
+        [one] { $fileCount } bestand, { $size } niet gecomprimeerd.
+       *[other] { $fileCount } bestanden, { $size } niet gecomprimeerd.
+    }
+# When some of the picked files haven't been loaded yet.
+MenuButtons--publish--source-code-status-at-least =
+    { $fileCount ->
+        [one] { $fileCount } bestand, ten minste { $size } niet gecomprimeerd.
+       *[other] { $fileCount } bestanden, ten minste { $size } niet gecomprimeerd.
+    }
+# When none of the picked files has been loaded yet, so there is no size.
+MenuButtons--publish--source-code-status-without-size =
+    { $fileCount ->
+        [one] { $fileCount } bestand.
+       *[other] { $fileCount } bestanden.
+    }
+
+## The second status line under the file tree of the "Include source code"
+## option, about the picked source files that haven't been loaded yet. They are
+## loaded from the browser that recorded the profile, or from a symbol server
+## running on the user’s computer.
+## Variables:
+##   $fileCount (Number) - Number of picked source files that haven't been loaded yet
+
+# A button that loads the picked files right away instead of when sharing.
+MenuButtons--publish--source-code-load-now = Nu laden
+# A button that unchecks the picked files that aren't loaded yet, so that only
+# the ones already loaded are included.
+MenuButtons--publish--source-code-leave-out = Weglaten
+# Shown while the picked files are being loaded, followed by a "Cancel" button.
+# Also shown in the upload progress while an upload waits for them.
+# Variables:
+#   $completedCount (Number) - Number of source files loaded so far
+#   $totalCount (Number) - Number of source files being loaded
+MenuButtons--publish--source-code-loading = Bronbestanden laden… ({ $completedCount } van { $totalCount })
+# A button that stops loading the picked source files.
+MenuButtons--publish--source-code-cancel-load = Annuleren
 
 ## NetworkSettings
 ## This is used in the network chart.
