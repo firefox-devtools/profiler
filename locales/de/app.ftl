@@ -761,6 +761,104 @@ MenuButtons--publish--source-code-include-urls = Ressourcen-URLs einbeziehen
 # source files of extensions can be included.
 MenuButtons--publish--source-code-include-extension = Erweiterungs-Informationen einschließen
 
+## Shown in the file tree of the "Include source code" option.
+
+# A badge next to the name of a file, for files that a source map recovered
+# from a bundled script. Their contents usually come with the source map, so
+# they are often loaded already even though the user never opened them.
+MenuButtons--publish--source-code-from-source-map = aus Source Map
+
+## Shown in the size column of the file tree, in place of a size.
+
+# For files whose contents aren’t in the profiler yet. If picked, they are
+# loaded from the browser that recorded the profile when sharing.
+MenuButtons--publish--source-code-from-browser = Von { -firefox-brand-name }
+# For files whose contents aren’t in the profiler yet. If picked, they are
+# loaded from a symbol server running on the user’s computer when sharing.
+MenuButtons--publish--source-code-from-symbol-server = Vom Symbolserver
+# For directories whose files would be loaded from different places.
+MenuButtons--publish--source-code-not-loaded = Bisher nicht geladen
+# For files that can't be included while the "Include resource URLs and paths"
+# option is unchecked, and for directories with such files.
+MenuButtons--publish--source-code-needs-urls = Benötigt Ressourcen-URLs
+# For files that can't be included while the "Include extension information"
+# option is unchecked, and for directories with such files.
+MenuButtons--publish--source-code-needs-extension = Benötigt Informationen zur Erweiterung
+# For files that couldn't be loaded during this session.
+MenuButtons--publish--source-code-file-load-failed = Nicht geladen
+# For files that can't be loaded from here, and for directories where none of
+# the files can be.
+MenuButtons--publish--source-code-unavailable = Nicht verfügbar
+    .title = Zum Laden ist der Browser erforderlich, mit dem das Profil erstellt wurde, oder ein lokaler Symbolserver.
+
+## The first status line under the file tree of the "Include source code"
+## option: how many source files are picked, and how much source code they add
+## to the shared profile. Picked files that haven't been loaded yet count as
+## files, but their size isn't known until they are loaded.
+## Variables:
+##   $fileCount (Number) - Number of picked source files
+##   $size (String) - Pretty-printed total size of the picked files that have been loaded, e.g. "12 kB"
+
+# When every picked file has been loaded.
+MenuButtons--publish--source-code-status =
+    { $fileCount ->
+        [one] { $fileCount } Datei, { $size } unkomprimiert.
+       *[other] { $fileCount } Dateien, { $size } unkomprimiert.
+    }
+# When some of the picked files haven't been loaded yet.
+MenuButtons--publish--source-code-status-at-least =
+    { $fileCount ->
+        [one] { $fileCount } Datei, mindestens { $size } unkomprimiert.
+       *[other] { $fileCount } Dateien, mindestens { $size } unkomprimiert.
+    }
+# When none of the picked files has been loaded yet, so there is no size.
+MenuButtons--publish--source-code-status-without-size =
+    { $fileCount ->
+        [one] { $fileCount } Datei.
+       *[other] { $fileCount } Dateien.
+    }
+# The tooltip of an info icon at the end of the status line.
+# Variables:
+#   $unavailableCount (Number) - Number of listed files that can’t be loaded from here
+MenuButtons--publish--source-code-left-out-unavailable =
+    { $unavailableCount ->
+        [one] Datei { $unavailableCount } kann von hier nicht geladen werden. Zum Laden ist der Browser erforderlich, mit dem das Profil erstellt wurde, oder ein lokaler Symbolserver.
+       *[other] { $unavailableCount } Dateien können von hier nicht geladen werden. Zum Laden ist der Browser erforderlich, mit dem das Profil erstellt wurde, oder ein lokaler Symbolserver.
+    }
+
+## The second status line under the file tree of the "Include source code"
+## option, about the picked source files that haven't been loaded yet. They are
+## loaded from the browser that recorded the profile, or from a symbol server
+## running on the user’s computer.
+## Variables:
+##   $fileCount (Number) - Number of picked source files that haven't been loaded yet
+
+# Shown in the upload panel, followed by the "Load now" and "Leave out" buttons.
+MenuButtons--publish--source-code-status-to-load =
+    { $fileCount ->
+        [one] { $fileCount } Datei wird beim Hochladen geladen.
+       *[other] { $fileCount } Dateien werden beim Hochladen geladen.
+    }
+# Shown in the save panel, followed by the "Load now" and "Leave out" buttons.
+MenuButtons--publish--source-code-status-to-load-when-saving =
+    { $fileCount ->
+        [one] { $fileCount } Datei wird beim Speichern  geladen.
+       *[other] { $fileCount } Dateien werden beim Speichern geladen.
+    }
+# A button that loads the picked files right away instead of when sharing.
+MenuButtons--publish--source-code-load-now = Jetzt laden
+# A button that unchecks the picked files that aren't loaded yet, so that only
+# the ones already loaded are included.
+MenuButtons--publish--source-code-leave-out = Ausgelassen
+# Shown while the picked files are being loaded, followed by a "Cancel" button.
+# Also shown in the upload progress while an upload waits for them.
+# Variables:
+#   $completedCount (Number) - Number of source files loaded so far
+#   $totalCount (Number) - Number of source files being loaded
+MenuButtons--publish--source-code-loading = Quelldateien werden geladen… ({ $completedCount } von { $totalCount })
+# A button that stops loading the picked source files.
+MenuButtons--publish--source-code-cancel-load = Abbrechen
+
 ## NetworkSettings
 ## This is used in the network chart.
 
