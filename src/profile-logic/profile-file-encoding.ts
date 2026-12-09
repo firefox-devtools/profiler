@@ -33,41 +33,39 @@ export function profileFileFormatFromFilename(
 }
 
 /**
+ * Encode a processed profile in the given format. JSON slabs output goes
+ * through `optimizeProfileForStorage` first so its large columns are stored as
+ * binary slabs.
+ */
+export async function encodeProfile(
+  profile: Profile,
+  format: ProfileFileFormat
+): Promise<Uint8Array<ArrayBuffer>> {
+  switch (format) {
+    case 'json':
+      return new TextEncoder().encode(serializeProfileToJsonString(profile));
+    case 'json-gz':
+      return compress(serializeProfileToJsonString(profile));
+    case 'jslb':
+      return serializeProfileToJsonSlabsFile(
+        optimizeProfileForStorage(profile)
+      );
+    case 'jslb-gz':
+      return compress(
+        serializeProfileToJsonSlabsFile(optimizeProfileForStorage(profile))
+      );
+    default:
+      throw assertExhaustiveCheck(format);
+  }
+}
+
+/**
  * Encode a processed profile the way the given filename's extension asks for.
- * JSON slabs output goes through `optimizeProfileForStorage` first so its large
- * columns are stored as binary slabs.
  */
 export async function encodeProfileForFilename(
   profile: Profile,
   filename: string
 ): Promise<{ bytes: Uint8Array; format: ProfileFileFormat }> {
   const format = profileFileFormatFromFilename(filename);
-  switch (format) {
-    case 'json':
-      return {
-        bytes: new TextEncoder().encode(serializeProfileToJsonString(profile)),
-        format,
-      };
-    case 'json-gz':
-      return {
-        bytes: await compress(serializeProfileToJsonString(profile)),
-        format,
-      };
-    case 'jslb':
-      return {
-        bytes: serializeProfileToJsonSlabsFile(
-          optimizeProfileForStorage(profile)
-        ),
-        format,
-      };
-    case 'jslb-gz':
-      return {
-        bytes: await compress(
-          serializeProfileToJsonSlabsFile(optimizeProfileForStorage(profile))
-        ),
-        format,
-      };
-    default:
-      throw assertExhaustiveCheck(format);
-  }
+  return { bytes: await encodeProfile(profile, format), format };
 }

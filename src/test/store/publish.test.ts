@@ -112,7 +112,6 @@ import type {
   UploadPhase,
 } from 'firefox-profiler/types';
 
-import { decompress } from 'firefox-profiler/utils/gz';
 import { unserializeProfileOfArbitraryFormat } from 'firefox-profiler/profile-logic/process-profile';
 
 import { autoMockIndexedDB } from 'firefox-profiler/test/fixtures/mocks/indexeddb';
@@ -801,10 +800,7 @@ describe('attemptToPublish', function () {
         reader.onerror = () => reject(reader.error);
         reader.readAsArrayBuffer(blob);
       });
-      const json = new TextDecoder().decode(
-        await decompress(new Uint8Array(buffer))
-      );
-      return unserializeProfileOfArbitraryFormat(json);
+      return unserializeProfileOfArbitraryFormat(buffer);
     }
 
     return {

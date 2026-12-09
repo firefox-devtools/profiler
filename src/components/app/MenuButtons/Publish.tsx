@@ -22,7 +22,7 @@ import {
 import {
   getAbortFunction,
   getCheckedSharingOptions,
-  getFilenameString,
+  getFilenameStem,
   getUploadPhase,
   getAreSharingOptionsLocked,
   getUploadProgress,
@@ -144,7 +144,7 @@ class PublishPanelImpl extends React.PureComponent<PublishProps, {}> {
     this._savedProfileBlobUrl = URL.createObjectURL(result.profileData);
     const downloadLink = document.createElement('a');
     downloadLink.href = this._savedProfileBlobUrl;
-    downloadLink.download = `${downloadFileName}.gz`;
+    downloadLink.download = `${downloadFileName}.jslb.gz`;
     downloadLink.click();
   };
 
@@ -521,7 +521,7 @@ export const PublishPanel = explicitConnect<
     sourceCodeFetchState: getSourceCodeFetchState(state, ownProps.mode),
     hasSourceFilesToFetch: getSourceFilesToFetch(state, ownProps.mode).size > 0,
     checkedSharingOptions: getCheckedSharingOptions(state, ownProps.mode),
-    downloadFileName: getFilenameString(state),
+    downloadFileName: getFilenameStem(state),
     sanitizedProfileEncodingState: getSanitizedProfileEncodingState(
       state,
       ownProps.mode
@@ -609,7 +609,7 @@ class DownloadButton extends React.PureComponent<DownloadButtonProps, {}> {
         return (
           <BlobUrlLink
             blob={profileData}
-            download={`${downloadFileName}.gz`}
+            download={`${downloadFileName}.jslb.gz`}
             className={className}
           >
             <span className="publishPanelButtonsSvg publishPanelButtonsSvgDownload" />

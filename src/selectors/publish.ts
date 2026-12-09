@@ -104,7 +104,10 @@ export const getCheckedSharingOptions: DangerousSelectorWithArguments<
   SharingMode
 > = (state, mode) => getPublishState(state).checkedSharingOptions[mode];
 
-export const getFilenameString: Selector<string> = createSelector(
+/**
+ * The file name for a saved profile, without the extension.
+ */
+export const getFilenameStem: Selector<string> = createSelector(
   getProfile,
   getProfileRootRange,
   (profile, rootRange) => {
@@ -122,8 +125,7 @@ export const getFilenameString: Selector<string> = createSelector(
     const min = pad(date.getMinutes());
     const dateString = `${year}-${month}-${day} ${hour}.${min}`;
 
-    // Return the final file name
-    return `${product} ${dateString} profile.json`;
+    return `${product} ${dateString} profile`;
   }
 );
 
