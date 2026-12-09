@@ -714,6 +714,12 @@ MenuButtons--publish--error-while-compressing = Error comprimente, tenta dismarc
 # user has edited the file tree so that it no longer matches any of the others.
 MenuButtons--publish--source-code-preset-custom = Personalisate
 
+## Shown in the size column of the file tree, in place of a size.
+
+# For files that can't be included while the "Include resource URLs and paths"
+# option is unchecked, and for directories with such files.
+MenuButtons--publish--source-code-needs-urls = Besonia URLs del ressources
+
 ## NetworkSettings
 ## This is used in the network chart.
 
