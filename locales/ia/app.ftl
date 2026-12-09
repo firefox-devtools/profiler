@@ -690,6 +690,7 @@ MenuButtons--publish--renderCheckbox-label-private-browsing-warning-image =
 MenuButtons--publish--renderCheckbox-label-argument-values = Include valores argumento de function traciante del execution de JavaScript
 MenuButtons--publish--renderCheckbox-label-argument-values-warning-image =
     .title = Iste profilo contine valores argumento de function registrate del pagina, que pote includer datos personal
+MenuButtons--publish--renderCheckbox-label-source-code = Includer codification fonte
 MenuButtons--publish--share-performance-profile = Compartir profilo de prestation
 MenuButtons--publish--reshare-performance-profile = Condivide novemente le profilo del prestationes
 MenuButtons--publish--save-performance-profile = Salvar profilo de prestation
@@ -708,8 +709,34 @@ MenuButtons--publish--save = Salvar
 MenuButtons--publish--compressing = Comprimente…
 MenuButtons--publish--error-while-compressing = Error comprimente, tenta dismarcar ulle quadratos de selection pro reducer le dimension del profilo.
 
+## Publish panel, "Include source code" option
+
+# The tooltip of the "Include source code" checkbox when it is disabled
+# because none of the files can be included.
+MenuButtons--publish--source-code-nothing-to-include =
+    .title = Necun del files fonte in iste profilo pote esser includite. Lor contentos non es in le profilo, e illos non pote esser cargate de ci.
+
 ## Shown above the file tree of the "Include source code" option.
 
+# The heading of a collapsible section below the "Include additional data"
+# checkboxes, which holds the options of the "Include source code" checkbox:
+# which source files to include, and whether they still have to be loaded.
+MenuButtons--publish--source-code-details-heading = Codification fonte integrate
+# Shown next to a warning icon in the upload panel, since the uploaded profile
+# is public.
+MenuButtons--publish--source-code-rights-notice = Iste files sera public. Solo include codification de que tu ha le derecto a condivider.
+# Labels a drop-down menu that selects a ready-made set of source files to
+# include, like the current file or all files.
+MenuButtons--publish--source-code-preset-label = Include:
+# The file shown in the source view.
+MenuButtons--publish--source-code-preset-current-file = File actual
+# The JavaScript files of web pages and extensions that ran on the threads
+# selected in the timeline, and the files their source maps produced. Leaves
+# out the browser's own code and native code.
+MenuButtons--publish--source-code-preset-web-code = Codification web del discussiones seligite
+# The files with code that runs on the threads selected in the timeline.
+MenuButtons--publish--source-code-preset-selected-threads = Files del discussiones seligite
+MenuButtons--publish--source-code-preset-all-files = Tote le files
 # Not something the user can pick. It's shown as the selected option once the
 # user has edited the file tree so that it no longer matches any of the others.
 MenuButtons--publish--source-code-preset-custom = Personalisate
@@ -719,6 +746,16 @@ MenuButtons--publish--source-code-preset-custom = Personalisate
 # For files that can't be included while the "Include resource URLs and paths"
 # option is unchecked, and for directories with such files.
 MenuButtons--publish--source-code-needs-urls = Besonia URLs del ressources
+
+## The second status line under the file tree of the "Include source code"
+## option, about the picked source files that haven't been loaded yet. They are
+## loaded from the browser that recorded the profile, or from a symbol server
+## running on the user’s computer.
+## Variables:
+##   $fileCount (Number) - Number of picked source files that haven't been loaded yet
+
+# A button that stops loading the picked source files.
+MenuButtons--publish--source-code-cancel-load = Cancellar
 
 ## NetworkSettings
 ## This is used in the network chart.
