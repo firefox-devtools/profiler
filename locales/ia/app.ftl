@@ -708,6 +708,12 @@ MenuButtons--publish--save = Salvar
 MenuButtons--publish--compressing = Comprimente…
 MenuButtons--publish--error-while-compressing = Error comprimente, tenta dismarcar ulle quadratos de selection pro reducer le dimension del profilo.
 
+## Shown above the file tree of the "Include source code" option.
+
+# Not something the user can pick. It's shown as the selected option once the
+# user has edited the file tree so that it no longer matches any of the others.
+MenuButtons--publish--source-code-preset-custom = Personalisate
+
 ## NetworkSettings
 ## This is used in the network chart.
 
