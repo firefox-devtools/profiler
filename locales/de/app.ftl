@@ -754,6 +754,12 @@ MenuButtons--publish--source-code-excluded-by-extension =
         [one] { $fileCount } Erweiterungsdatei wird ausgelassen, da keine Erweiterungsinformationen enthalten sind.
        *[other] { $fileCount } Erweiterungsdateien werden ausgelassen, da keine Erweiterungsinformationen enthalten sind.
     }
+# A button that checks the "Include resource URLs and paths" option, so that the
+# source files of web pages and extensions can be included.
+MenuButtons--publish--source-code-include-urls = Ressourcen-URLs einbeziehen
+# A button that checks the "Include extension information" option, so that the
+# source files of extensions can be included.
+MenuButtons--publish--source-code-include-extension = Erweiterungs-Informationen einschließen
 
 ## NetworkSettings
 ## This is used in the network chart.
