@@ -1501,17 +1501,18 @@ describe('app/MenuButtons', function () {
       expect(getPanel()).toMatchSnapshot();
     });
 
-    it('keeps Save available but locks the options while uploading', async () => {
+    it('keeps Save available and its options editable while uploading', async () => {
       const { openPublishPanel, getPanelForm, openDownloadPanel } =
         setupForPublish();
       await openPublishPanel();
       fireEvent.submit(getPanelForm());
 
-      // The Save button stays in the toolbar while the upload is running.
+      // The Save button stays in the toolbar while the upload is running, and
+      // its options stay editable, because the upload doesn't use them.
       await openDownloadPanel();
       expect(
         screen.getByRole('checkbox', { name: /Include hidden threads/ })
-      ).toBeDisabled();
+      ).toBeEnabled();
     });
   });
 

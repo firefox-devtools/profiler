@@ -15,7 +15,7 @@ import {
   encodeSanitizedProfile,
 } from 'firefox-profiler/actions/publish';
 import {
-  getUploadPhase,
+  getAreSharingOptionsLocked,
   getActiveSourceSharingPreset,
   getSourceCodeSharingStats,
   getSourceFilesToFetch,
@@ -42,7 +42,6 @@ import type {
   SourceFileTreeNode,
   OfferedSourceSharingPreset,
   SourceSharingPreset,
-  UploadPhase,
 } from 'firefox-profiler/types';
 
 const PRESET_L10N_IDS: Record<SourceSharingPreset, string> = {
@@ -138,7 +137,7 @@ type OwnProps = {
 };
 
 type StateProps = {
-  readonly uploadPhase: UploadPhase;
+  readonly areSharingOptionsLocked: boolean;
   readonly sourceCodeSharingStats: SourceCodeSharingStats;
   readonly sourceFilesToFetch: ReadonlySet<IndexIntoSourceTable>;
   readonly sourceCodeFetchState: SourceCodeFetchState;
@@ -188,11 +187,6 @@ class PublishSourceCodeSectionImpl extends React.PureComponent<Props, State> {
     ) {
       this.setState({ isExpanded: true });
     }
-  }
-
-  _isUploading(): boolean {
-    const { uploadPhase } = this.props;
-    return uploadPhase === 'uploading' || uploadPhase === 'compressing';
   }
 
   _onToggleSourceFiles = (sourceIndexes: Int32Array, selected: boolean) => {
@@ -354,7 +348,7 @@ class PublishSourceCodeSectionImpl extends React.PureComponent<Props, State> {
         <button
           type="button"
           className="photon-button photon-button-micro"
-          disabled={this._isUploading()}
+          disabled={this.props.areSharingOptionsLocked}
           onClick={this._onFetchSourceFiles}
         >
           <Localized id="MenuButtons--publish--source-code-load-now">
@@ -364,7 +358,7 @@ class PublishSourceCodeSectionImpl extends React.PureComponent<Props, State> {
         <button
           type="button"
           className="photon-button photon-button-micro"
-          disabled={this._isUploading()}
+          disabled={this.props.areSharingOptionsLocked}
           onClick={this._onLeaveOutUnloadedFiles}
         >
           <Localized id="MenuButtons--publish--source-code-leave-out">
@@ -389,7 +383,7 @@ class PublishSourceCodeSectionImpl extends React.PureComponent<Props, State> {
           key={exclusion}
           exclusion={exclusion}
           fileCount={fileCount}
-          disabled={this._isUploading()}
+          disabled={this.props.areSharingOptionsLocked}
           onInclude={this._onIncludeExcludedSourceCode}
         />
       );
@@ -415,7 +409,7 @@ class PublishSourceCodeSectionImpl extends React.PureComponent<Props, State> {
           id={selectId}
           className="publishPanelSourceCodePresetSelect"
           value={activeSourceSharingPreset}
-          disabled={this._isUploading()}
+          disabled={this.props.areSharingOptionsLocked}
           onChange={this._onPresetChange}
         >
           {OFFERED_SOURCE_SHARING_PRESETS.map((preset) => (
@@ -471,7 +465,9 @@ class PublishSourceCodeSectionImpl extends React.PureComponent<Props, State> {
                 className="photon-checkbox photon-checkbox-default"
                 onChange={this._onToggleSourceCode}
                 checked={isSourceCodeSharingOn}
-                disabled={this._isUploading() || hasNothingToPick}
+                disabled={
+                  this.props.areSharingOptionsLocked || hasNothingToPick
+                }
               />
               <span>
                 <Localized id="MenuButtons--publish--renderCheckbox-label-source-code" />
@@ -510,7 +506,7 @@ class PublishSourceCodeSectionImpl extends React.PureComponent<Props, State> {
                 <SourceFileTree
                   nodes={sourceFileTree}
                   selectedSourceIndexes={sourceFilesToShare}
-                  disabled={this._isUploading()}
+                  disabled={this.props.areSharingOptionsLocked}
                   onToggle={this._onToggleSourceFiles}
                 />
               </div>
@@ -529,7 +525,7 @@ export const PublishSourceCodeSection = explicitConnect<
   DispatchProps
 >({
   mapStateToProps: (state, { mode }) => ({
-    uploadPhase: getUploadPhase(state),
+    areSharingOptionsLocked: getAreSharingOptionsLocked(state, mode),
     sourceCodeSharingStats: getSourceCodeSharingStats(state, mode),
     sourceFilesToFetch: getSourceFilesToFetch(state, mode),
     sourceCodeFetchState: getSourceCodeFetchState(state, mode),

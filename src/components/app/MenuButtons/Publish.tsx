@@ -24,6 +24,7 @@ import {
   getCheckedSharingOptions,
   getFilenameString,
   getUploadPhase,
+  getAreSharingOptionsLocked,
   getUploadProgress,
   getUploadProgressString,
   getUploadError,
@@ -74,6 +75,7 @@ type StateProps = {
   readonly sanitizedProfileEncodingState: SanitizedProfileEncodingState;
   readonly downloadFileName: string;
   readonly uploadPhase: UploadPhase;
+  readonly areSharingOptionsLocked: boolean;
   readonly uploadProgress: number;
   readonly uploadProgressString: string;
   readonly shouldSanitizeByDefault: boolean;
@@ -162,9 +164,7 @@ class PublishPanelImpl extends React.PureComponent<PublishProps, {}> {
     labelL10nId: string,
     additionalContent?: React.ReactNode
   ) {
-    const { checkedSharingOptions, uploadPhase } = this.props;
-    const isUploading =
-      uploadPhase === 'uploading' || uploadPhase === 'compressing';
+    const { checkedSharingOptions, areSharingOptionsLocked } = this.props;
     return (
       <label className="photon-label publishPanelDataChoicesLabel">
         <input
@@ -173,7 +173,7 @@ class PublishPanelImpl extends React.PureComponent<PublishProps, {}> {
           name={slug}
           onChange={this._onCheckboxChange}
           checked={checkedSharingOptions[slug]}
-          disabled={isUploading}
+          disabled={areSharingOptionsLocked}
         />
         <span>
           <Localized id={labelL10nId} />
@@ -527,6 +527,7 @@ export const PublishPanel = explicitConnect<
       ownProps.mode
     ),
     uploadPhase: getUploadPhase(state),
+    areSharingOptionsLocked: getAreSharingOptionsLocked(state, ownProps.mode),
     uploadProgress: getUploadProgress(state),
     uploadProgressString: getUploadProgressString(state),
     uploadError: getUploadError(state),

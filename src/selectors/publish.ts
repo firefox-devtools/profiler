@@ -699,6 +699,21 @@ export const getUploadState: Selector<UploadState> = (state) =>
 export const getUploadPhase: Selector<UploadPhase> = (state) =>
   getUploadState(state).phase;
 
+/**
+ * The options of the share panel stay fixed while its upload is running. The
+ * save panel has its own options, which the upload doesn't use.
+ */
+export const getAreSharingOptionsLocked: DangerousSelectorWithArguments<
+  boolean,
+  SharingMode
+> = (state, mode) => {
+  const uploadPhase = getUploadPhase(state);
+  return (
+    mode === 'upload' &&
+    (uploadPhase === 'uploading' || uploadPhase === 'compressing')
+  );
+};
+
 export const getUploadGeneration: Selector<number> = (state) =>
   getUploadState(state).generation;
 
