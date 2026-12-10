@@ -319,7 +319,7 @@ class ZipFileViewerImpl extends React.PureComponent<Props> {
             vars={{ path: escapeFluentMarkup(displayedPath) }}
             elems={{ path: untrustedFilePath }}
           >
-            <p>
+            <p className="zipFileViewerPathMessage">
               Unable to load the profile at this path:{' '}
               <span className="zipFileViewerUntrustedFilePath">
                 {displayedPath}
@@ -337,7 +337,7 @@ class ZipFileViewerImpl extends React.PureComponent<Props> {
             vars={{ path: escapeFluentMarkup(displayedPath) }}
             elems={{ path: untrustedFilePath }}
           >
-            <p>
+            <p className="zipFileViewerPathMessage">
               No file in the zip matches the following path:{' '}
               <span className="zipFileViewerUntrustedFilePath">
                 {displayedPath}
