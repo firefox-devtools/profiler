@@ -677,6 +677,134 @@ MenuButtons--publish--source-code-preset-all-files = Tous les fichiers
 # user has edited the file tree so that it no longer matches any of the others.
 MenuButtons--publish--source-code-preset-custom = Personnalisé
 
+## Shown above the file tree of the "Include source code" option, when some
+## source files can't be included because one of the "Include additional data"
+## options is unchecked. Each is followed by a button that checks that option.
+
+# The files ran on web pages or in extensions, so their code could tell which
+# ones, which the unchecked "Include resource URLs and paths" option removes.
+# Variables:
+#   $fileCount (Number) - Number of source files left out
+MenuButtons--publish--source-code-excluded-by-urls =
+    { $fileCount ->
+        [one] { $fileCount } fichier provenant de pages web ou d’extensions est exclu, car les adresses web des ressources ne sont pas incluses.
+       *[other] { $fileCount } fichiers provenant de pages web ou d’extensions sont exclus, car les adresses web des ressources ne sont pas incluses.
+    }
+# The files belong to extensions, so their code could tell which extensions
+# are installed, which the unchecked "Include extension information" option
+# removes.
+# Variables:
+#   $fileCount (Number) - Number of source files left out
+MenuButtons--publish--source-code-excluded-by-extension =
+    { $fileCount ->
+        [one] { $fileCount } fichier d’extension est exclu, car les informations sur les extensions ne sont pas incluses.
+       *[other] { $fileCount } fichiers d’extension sont exclus, car les informations sur les extensions ne sont pas incluses.
+    }
+# A button that checks the "Include resource URLs and paths" option, so that the
+# source files of web pages and extensions can be included.
+MenuButtons--publish--source-code-include-urls = Inclure les adresses web des ressources
+# A button that checks the "Include extension information" option, so that the
+# source files of extensions can be included.
+MenuButtons--publish--source-code-include-extension = Inclure les informations des extensions
+
+## Shown in the file tree of the "Include source code" option.
+
+# A badge next to the name of a file, for files that a source map recovered
+# from a bundled script. Their contents usually come with the source map, so
+# they are often loaded already even though the user never opened them.
+MenuButtons--publish--source-code-from-source-map = issu d’une carte de code source
+
+## Shown in the size column of the file tree, in place of a size.
+
+# For files whose contents aren’t in the profiler yet. If picked, they are
+# loaded from the browser that recorded the profile when sharing.
+MenuButtons--publish--source-code-from-browser = Depuis { -firefox-brand-name }
+# For files whose contents aren’t in the profiler yet. If picked, they are
+# loaded from a symbol server running on the user’s computer when sharing.
+MenuButtons--publish--source-code-from-symbol-server = Depuis un serveur de symboles
+# For directories whose files would be loaded from different places.
+MenuButtons--publish--source-code-not-loaded = Pas encore chargé
+# For files that can't be included while the "Include resource URLs and paths"
+# option is unchecked, and for directories with such files.
+MenuButtons--publish--source-code-needs-urls = Nécessite les URL des ressources
+# For files that can't be included while the "Include extension information"
+# option is unchecked, and for directories with such files.
+MenuButtons--publish--source-code-needs-extension = Nécessite les informations des extensions
+# For files that couldn't be loaded during this session.
+MenuButtons--publish--source-code-file-load-failed = Chargement impossible
+# For files that can't be loaded from here, and for directories where none of
+# the files can be.
+MenuButtons--publish--source-code-unavailable = Indisponible
+    .title = Son chargement nécessite le navigateur qui a enregistré le profil ou un serveur de symboles local.
+
+## The first status line under the file tree of the "Include source code"
+## option: how many source files are picked, and how much source code they add
+## to the shared profile. Picked files that haven't been loaded yet count as
+## files, but their size isn't known until they are loaded.
+## Variables:
+##   $fileCount (Number) - Number of picked source files
+##   $size (String) - Pretty-printed total size of the picked files that have been loaded, e.g. "12 kB"
+
+# When every picked file has been loaded.
+MenuButtons--publish--source-code-status =
+    { $fileCount ->
+        [one] { $fileCount } fichier, { $size } après décompression.
+       *[other] { $fileCount } fichiers, { $size } après décompression.
+    }
+# When some of the picked files haven't been loaded yet.
+MenuButtons--publish--source-code-status-at-least =
+    { $fileCount ->
+        [one] { $fileCount } fichier, au moins { $size } après décompression.
+       *[other] { $fileCount } fichiers, au moins { $size } après décompression.
+    }
+# When none of the picked files has been loaded yet, so there is no size.
+MenuButtons--publish--source-code-status-without-size =
+    { $fileCount ->
+        [one] { $fileCount } fichier.
+       *[other] { $fileCount } fichiers.
+    }
+# The tooltip of an info icon at the end of the status line.
+# Variables:
+#   $unavailableCount (Number) - Number of listed files that can’t be loaded from here
+MenuButtons--publish--source-code-left-out-unavailable =
+    { $unavailableCount ->
+        [one] Impossible de charger { $unavailableCount } fichier depuis cet emplacement. Son chargement nécessite le navigateur ayant enregistré le profil ou un serveur de symboles local.
+       *[other] Impossible de charger { $unavailableCount } fichiers depuis cet emplacement. Leur chargement nécessite le navigateur ayant enregistré le profil ou un serveur de symboles local.
+    }
+
+## The second status line under the file tree of the "Include source code"
+## option, about the picked source files that haven't been loaded yet. They are
+## loaded from the browser that recorded the profile, or from a symbol server
+## running on the user’s computer.
+## Variables:
+##   $fileCount (Number) - Number of picked source files that haven't been loaded yet
+
+# Shown in the upload panel, followed by the "Load now" and "Leave out" buttons.
+MenuButtons--publish--source-code-status-to-load =
+    { $fileCount ->
+        [one] { $fileCount } fichier sera chargé lors de l’envoi.
+       *[other] { $fileCount } fichiers seront chargés lors de l’envoi.
+    }
+# Shown in the save panel, followed by the "Load now" and "Leave out" buttons.
+MenuButtons--publish--source-code-status-to-load-when-saving =
+    { $fileCount ->
+        [one] { $fileCount } fichier sera chargé lors de l’enregistrement.
+       *[other] { $fileCount } fichiers seront chargés lors de l’enregistrement.
+    }
+# A button that loads the picked files right away instead of when sharing.
+MenuButtons--publish--source-code-load-now = Charger maintenant
+# A button that unchecks the picked files that aren't loaded yet, so that only
+# the ones already loaded are included.
+MenuButtons--publish--source-code-leave-out = Ne pas inclure
+# Shown while the picked files are being loaded, followed by a "Cancel" button.
+# Also shown in the upload progress while an upload waits for them.
+# Variables:
+#   $completedCount (Number) - Number of source files loaded so far
+#   $totalCount (Number) - Number of source files being loaded
+MenuButtons--publish--source-code-loading = Chargement des fichiers sources… ({ $completedCount } sur { $totalCount })
+# A button that stops loading the picked source files.
+MenuButtons--publish--source-code-cancel-load = Annuler
+
 ## NetworkSettings
 ## This is used in the network chart.
 
@@ -1170,6 +1298,11 @@ BottomBox--show-fullscreen =
     .title = Plein écran
 SourceView--close-button =
     .title = Fermer la vue du code source
+# Displayed in the bottom box when the IonGraph view fails to load or render.
+# IonGraph is the name of a visualization of the IonMonkey JIT compiler graph and
+# shouldn't be translated.
+BottomBox--ion-graph-error-boundary-message =
+    .message = Oups, une erreur inattendue est survenue pendant l’affichage d’IonGraph.
 
 ## Find bar
 ## The find bar is opened with Ctrl+F or Cmd+F in the source view and in the
@@ -1255,6 +1388,14 @@ SourceView--not-in-browser-error-when-obtaining-js-source = Le navigateur n’a 
 
 ## Toggle buttons in the top right corner of the bottom box
 
+# The {} toggle button for pretty-printing the JavaScript code in the source
+# view, while the code is shown as it is. Pretty-printing adds line breaks and
+# indentation to make minified code easier to read.
+SourceView--pretty-print-show-button =
+    .title = Formater et indenter le code
+# The {} toggle button for pretty-printing, while the code is pretty-printed.
+SourceView--pretty-print-hide-button =
+    .title = Afficher le code sans mise en forme
 # The toggle button for the assembly view, while the assembly view is hidden.
 # Assembly refers to the low-level programming language.
 AssemblyView--show-button =
