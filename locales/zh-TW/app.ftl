@@ -632,6 +632,12 @@ MenuButtons--publish--source-code-rights-notice = 檔案將會公開，請只加
 MenuButtons--publish--source-code-preset-label = 包含：
 # The file shown in the source view.
 MenuButtons--publish--source-code-preset-current-file = 目前檔案
+# The JavaScript files of web pages and extensions that ran on the threads
+# selected in the timeline, and the files their source maps produced. Leaves
+# out the browser's own code and native code.
+MenuButtons--publish--source-code-preset-web-code = 來自選擇的執行緒的網頁程式碼
+# The files with code that runs on the threads selected in the timeline.
+MenuButtons--publish--source-code-preset-selected-threads = 來自選擇的執行緒的檔案
 MenuButtons--publish--source-code-preset-all-files = 所有檔案
 # Not something the user can pick. It's shown as the selected option once the
 # user has edited the file tree so that it no longer matches any of the others.
@@ -644,6 +650,9 @@ MenuButtons--publish--source-code-preset-custom = 自訂
 # A button that checks the "Include resource URLs and paths" option, so that the
 # source files of web pages and extensions can be included.
 MenuButtons--publish--source-code-include-urls = 包含資源網址
+# A button that checks the "Include extension information" option, so that the
+# source files of extensions can be included.
+MenuButtons--publish--source-code-include-extension = 包含延伸資訊
 
 ## Shown in the file tree of the "Include source code" option.
 
@@ -660,6 +669,14 @@ MenuButtons--publish--source-code-from-browser = 來自 { -firefox-brand-name }
 # For files whose contents aren’t in the profiler yet. If picked, they are
 # loaded from a symbol server running on the user’s computer when sharing.
 MenuButtons--publish--source-code-from-symbol-server = 來自符號伺服器
+# For directories whose files would be loaded from different places.
+MenuButtons--publish--source-code-not-loaded = 尚未載入
+# For files that can't be included while the "Include resource URLs and paths"
+# option is unchecked, and for directories with such files.
+MenuButtons--publish--source-code-needs-urls = 需要資源網址
+# For files that can't be included while the "Include extension information"
+# option is unchecked, and for directories with such files.
+MenuButtons--publish--source-code-needs-extension = 需要延伸資訊
 # For files that couldn't be loaded during this session.
 MenuButtons--publish--source-code-file-load-failed = 無法載入
 
@@ -685,11 +702,21 @@ MenuButtons--publish--source-code-status-without-size = { $fileCount } 個檔案
 ## Variables:
 ##   $fileCount (Number) - Number of picked source files that haven't been loaded yet
 
+# Shown in the upload panel, followed by the "Load now" and "Leave out" buttons.
+MenuButtons--publish--source-code-status-to-load = 上傳時，將載入 { $fileCount } 個檔案。
+# Shown in the save panel, followed by the "Load now" and "Leave out" buttons.
+MenuButtons--publish--source-code-status-to-load-when-saving = 儲存時，將載入 { $fileCount } 個檔案。
 # A button that loads the picked files right away instead of when sharing.
 MenuButtons--publish--source-code-load-now = 立即載入
 # A button that unchecks the picked files that aren't loaded yet, so that only
 # the ones already loaded are included.
 MenuButtons--publish--source-code-leave-out = 忽略
+# Shown while the picked files are being loaded, followed by a "Cancel" button.
+# Also shown in the upload progress while an upload waits for them.
+# Variables:
+#   $completedCount (Number) - Number of source files loaded so far
+#   $totalCount (Number) - Number of source files being loaded
+MenuButtons--publish--source-code-loading = 正在載入原始碼檔案…（{ $completedCount } / { $totalCount }）
 # A button that stops loading the picked source files.
 MenuButtons--publish--source-code-cancel-load = 取消
 
