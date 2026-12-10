@@ -32,6 +32,7 @@ export type IndexIntoJsTracerEvents = number;
 export type CounterIndex = number;
 export type TabID = number;
 export type InnerWindowID = number;
+export type Percentage = number;
 
 /**
  * Pids are strings, often stringified numbers. Strings allow creating unique
@@ -769,9 +770,9 @@ export type ProfilerOverheadStats = {
   minOverhead: Microseconds;
   minThread: Microseconds;
   overheadDurations: Microseconds;
-  overheadPercentage: Microseconds;
+  overheadPercentage: Percentage;
   profiledDuration: Microseconds;
-  samplingCount: Microseconds;
+  samplingCount: number;
 };
 
 /**
