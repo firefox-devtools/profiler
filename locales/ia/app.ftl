@@ -690,6 +690,7 @@ MenuButtons--publish--renderCheckbox-label-private-browsing-warning-image =
 MenuButtons--publish--renderCheckbox-label-argument-values = Include valores argumento de function traciante del execution de JavaScript
 MenuButtons--publish--renderCheckbox-label-argument-values-warning-image =
     .title = Iste profilo contine valores argumento de function registrate del pagina, que pote includer datos personal
+MenuButtons--publish--renderCheckbox-label-source-code = Includer codification fonte
 MenuButtons--publish--share-performance-profile = Compartir profilo de prestation
 MenuButtons--publish--reshare-performance-profile = Condivide novemente le profilo del prestationes
 MenuButtons--publish--save-performance-profile = Salvar profilo de prestation
@@ -707,6 +708,166 @@ MenuButtons--publish--message-try-again = Retentar
 MenuButtons--publish--save = Salvar
 MenuButtons--publish--compressing = Comprimente…
 MenuButtons--publish--error-while-compressing = Error comprimente, tenta dismarcar ulle quadratos de selection pro reducer le dimension del profilo.
+
+## Publish panel, "Include source code" option
+
+# The tooltip of the "Include source code" checkbox when it is disabled
+# because none of the files can be included.
+MenuButtons--publish--source-code-nothing-to-include =
+    .title = Necun del files fonte in iste profilo pote esser includite. Lor contentos non es in le profilo, e illos non pote esser cargate de ci.
+
+## Shown above the file tree of the "Include source code" option.
+
+# The heading of a collapsible section below the "Include additional data"
+# checkboxes, which holds the options of the "Include source code" checkbox:
+# which source files to include, and whether they still have to be loaded.
+MenuButtons--publish--source-code-details-heading = Codification fonte integrate
+# Shown next to a warning icon in the upload panel, since the uploaded profile
+# is public.
+MenuButtons--publish--source-code-rights-notice = Iste files sera public. Solo include codification de que tu ha le derecto a condivider.
+# Labels a drop-down menu that selects a ready-made set of source files to
+# include, like the current file or all files.
+MenuButtons--publish--source-code-preset-label = Include:
+# The file shown in the source view.
+MenuButtons--publish--source-code-preset-current-file = File actual
+# The JavaScript files of web pages and extensions that ran on the threads
+# selected in the timeline, and the files their source maps produced. Leaves
+# out the browser's own code and native code.
+MenuButtons--publish--source-code-preset-web-code = Codification web del discussiones seligite
+# The files with code that runs on the threads selected in the timeline.
+MenuButtons--publish--source-code-preset-selected-threads = Files del discussiones seligite
+MenuButtons--publish--source-code-preset-all-files = Tote le files
+# Not something the user can pick. It's shown as the selected option once the
+# user has edited the file tree so that it no longer matches any of the others.
+MenuButtons--publish--source-code-preset-custom = Personalisate
+
+## Shown above the file tree of the "Include source code" option, when some
+## source files can't be included because one of the "Include additional data"
+## options is unchecked. Each is followed by a button that checks that option.
+
+# The files ran on web pages or in extensions, so their code could tell which
+# ones, which the unchecked "Include resource URLs and paths" option removes.
+# Variables:
+#   $fileCount (Number) - Number of source files left out
+MenuButtons--publish--source-code-excluded-by-urls =
+    { $fileCount ->
+        [one] { $fileCount } file de paginas web o extensiones resta foras, pois que le URLs del ressources non es includite.
+       *[other] { $fileCount } files de paginas web o extensiones resta foras, perque le URLs del ressources non es includite.
+    }
+# The files belong to extensions, so their code could tell which extensions
+# are installed, which the unchecked "Include extension information" option
+# removes.
+# Variables:
+#   $fileCount (Number) - Number of source files left out
+MenuButtons--publish--source-code-excluded-by-extension =
+    { $fileCount ->
+        [one] { $fileCount } file de extension resta foras, pois que le information de extension non es includite.
+       *[other] { $fileCount } files de extension resta foras, pois que le information de extension non es includite.
+    }
+# A button that checks the "Include resource URLs and paths" option, so that the
+# source files of web pages and extensions can be included.
+MenuButtons--publish--source-code-include-urls = Includer URLs del ressources
+# A button that checks the "Include extension information" option, so that the
+# source files of extensions can be included.
+MenuButtons--publish--source-code-include-extension = Includer informationes de extension
+
+## Shown in the file tree of the "Include source code" option.
+
+# A badge next to the name of a file, for files that a source map recovered
+# from a bundled script. Their contents usually come with the source map, so
+# they are often loaded already even though the user never opened them.
+MenuButtons--publish--source-code-from-source-map = de mappa del codification fonte
+
+## Shown in the size column of the file tree, in place of a size.
+
+# For files whose contents aren’t in the profiler yet. If picked, they are
+# loaded from the browser that recorded the profile when sharing.
+MenuButtons--publish--source-code-from-browser = De { -firefox-brand-name }
+# For files whose contents aren’t in the profiler yet. If picked, they are
+# loaded from a symbol server running on the user’s computer when sharing.
+MenuButtons--publish--source-code-from-symbol-server = Ab le servitor de symbolos
+# For directories whose files would be loaded from different places.
+MenuButtons--publish--source-code-not-loaded = Non ancora cargate
+# For files that can't be included while the "Include resource URLs and paths"
+# option is unchecked, and for directories with such files.
+MenuButtons--publish--source-code-needs-urls = Besonia URLs del ressources
+# For files that can't be included while the "Include extension information"
+# option is unchecked, and for directories with such files.
+MenuButtons--publish--source-code-needs-extension = Besonia information de extension
+# For files that couldn't be loaded during this session.
+MenuButtons--publish--source-code-file-load-failed = Impossibile cargar
+# For files that can't be loaded from here, and for directories where none of
+# the files can be.
+MenuButtons--publish--source-code-unavailable = Non disponibile
+    .title = Cargar lo require le navigator que registrava le profilo o un servitor de symbolos local.
+
+## The first status line under the file tree of the "Include source code"
+## option: how many source files are picked, and how much source code they add
+## to the shared profile. Picked files that haven't been loaded yet count as
+## files, but their size isn't known until they are loaded.
+## Variables:
+##   $fileCount (Number) - Number of picked source files
+##   $size (String) - Pretty-printed total size of the picked files that have been loaded, e.g. "12 kB"
+
+# When every picked file has been loaded.
+MenuButtons--publish--source-code-status =
+    { $fileCount ->
+        [one] { $fileCount } file, { $size } non comprimite.
+       *[other] { $fileCount } files, { $size } non comprimite.
+    }
+# When some of the picked files haven't been loaded yet.
+MenuButtons--publish--source-code-status-at-least =
+    { $fileCount ->
+        [one] { $fileCount } file, al minus { $size } non comprimite.
+       *[other] { $fileCount } files, al minus { $size } non comprimite.
+    }
+# When none of the picked files has been loaded yet, so there is no size.
+MenuButtons--publish--source-code-status-without-size =
+    { $fileCount ->
+        [one] { $fileCount } file.
+       *[other] { $fileCount } files.
+    }
+# The tooltip of an info icon at the end of the status line.
+# Variables:
+#   $unavailableCount (Number) - Number of listed files that can’t be loaded from here
+MenuButtons--publish--source-code-left-out-unavailable =
+    { $unavailableCount ->
+        [one] { $unavailableCount } file non pote esser cargate de ci. Cargar illo require le navigator que registrava le profilo o un servitor de symbolos local.
+       *[other] { $unavailableCount } files non pote esser cargate de ci. Cargar illos require le navigator que registrava le profilo o un servitor de symbolos local.
+    }
+
+## The second status line under the file tree of the "Include source code"
+## option, about the picked source files that haven't been loaded yet. They are
+## loaded from the browser that recorded the profile, or from a symbol server
+## running on the user’s computer.
+## Variables:
+##   $fileCount (Number) - Number of picked source files that haven't been loaded yet
+
+# Shown in the upload panel, followed by the "Load now" and "Leave out" buttons.
+MenuButtons--publish--source-code-status-to-load =
+    { $fileCount ->
+        [one] { $fileCount } file sera cargate quando tu incarga.
+       *[other] { $fileCount } files sera cargate quando tu incarga.
+    }
+# Shown in the save panel, followed by the "Load now" and "Leave out" buttons.
+MenuButtons--publish--source-code-status-to-load-when-saving =
+    { $fileCount ->
+        [one] { $fileCount } file sera cargate quando tu salva.
+       *[other] { $fileCount } files sera cargate quando tu salva.
+    }
+# A button that loads the picked files right away instead of when sharing.
+MenuButtons--publish--source-code-load-now = Cargar ora
+# A button that unchecks the picked files that aren't loaded yet, so that only
+# the ones already loaded are included.
+MenuButtons--publish--source-code-leave-out = Excluder
+# Shown while the picked files are being loaded, followed by a "Cancel" button.
+# Also shown in the upload progress while an upload waits for them.
+# Variables:
+#   $completedCount (Number) - Number of source files loaded so far
+#   $totalCount (Number) - Number of source files being loaded
+MenuButtons--publish--source-code-loading = Cargante files fonte… ({ $completedCount } de { $totalCount })
+# A button that stops loading the picked source files.
+MenuButtons--publish--source-code-cancel-load = Cancellar
 
 ## NetworkSettings
 ## This is used in the network chart.
@@ -1203,6 +1364,11 @@ BottomBox--show-fullscreen =
     .title = Plen schermo
 SourceView--close-button =
     .title = Clauder le vista fonte
+# Displayed in the bottom box when the IonGraph view fails to load or render.
+# IonGraph is the name of a visualization of the IonMonkey JIT compiler graph and
+# shouldn't be translated.
+BottomBox--ion-graph-error-boundary-message =
+    .message = Oh oh, alcun error incognite eveniva monstrante le IonGraph.
 
 ## Find bar
 ## The find bar is opened with Ctrl+F or Cmd+F in the source view and in the
