@@ -83,6 +83,10 @@ import { mergeMarkersFromProfile } from 'firefox-profiler/profile-logic/merge-ma
  *   node node-tools-dist/profiler-edit.js -i samply-profile.json -o out.json.gz \
  *     --js-sources-from-func-names --map-source-paths mapping.json
  *
+ *   node node-tools-dist/profiler-edit.js -i samply-profile.json -o out.json.gz \
+ *     --set-build-id 20261209093000 \
+ *     --set-source-url https://github.com/mozilla-firefox/firefox/commit/abc123
+ *
  *   node node-tools-dist/profiler-edit.js -i simpleperf-profile.json \
  *     -o merged.json.gz --merge-markers-from gecko-profile.json \
  *     --only-keep-processes-with-name-prefix org.mozilla.fenix
@@ -117,6 +121,11 @@ export interface CliOptions {
   onlyKeepThreadsWithMarkersMatching?: string;
   mergeNonOverlappingThreadsByName?: boolean;
   setName?: string;
+  // Written to meta.appBuildID.
+  setBuildId?: string;
+  // Written to meta.sourceURL: a link to the commit the profiled build was
+  // built from.
+  setSourceUrl?: string;
 }
 
 export function loadWasmSymbolicationSpecs(
@@ -502,6 +511,14 @@ export async function run(options: CliOptions) {
     profile.meta.product = options.setName;
   }
 
+  if (options.setBuildId !== undefined) {
+    profile.meta.appBuildID = options.setBuildId;
+  }
+
+  if (options.setSourceUrl !== undefined) {
+    profile.meta.sourceURL = options.setSourceUrl;
+  }
+
   const { profile: compactedProfile } = computeCompactedProfile(profile);
 
   const outputFilename = options.output;
@@ -545,6 +562,16 @@ function requireNonEmpty(flagName: string): (value: string) => string {
   return (value: string) => {
     if (value === '') {
       throw new InvalidArgumentError(`${flagName} requires a non-empty value`);
+    }
+    return value;
+  };
+}
+
+// The profiler only shows a source URL as a link if it is http(s).
+function requireHttpUrl(flagName: string): (value: string) => string {
+  return (value: string) => {
+    if (!/^https?:\/\//i.test(value)) {
+      throw new InvalidArgumentError(`${flagName} requires an http(s) URL`);
     }
     return value;
   };
@@ -607,6 +634,16 @@ export function makeOptionsFromArgv(processArgv: string[]): CliOptions {
       '--set-name <name>',
       'Override the profile product name',
       requireNonEmpty('--set-name')
+    )
+    .option(
+      '--set-build-id <id>',
+      'Set the build ID of the profiled application',
+      requireNonEmpty('--set-build-id')
+    )
+    .option(
+      '--set-source-url <url>',
+      'Set the URL of the commit the profiled application was built from',
+      requireHttpUrl('--set-source-url')
     );
 
   program.parse(processArgv);
@@ -676,6 +713,10 @@ export function makeOptionsFromArgv(processArgv: string[]): CliOptions {
     mergeNonOverlappingThreadsByName:
       opts.mergeNonOverlappingThreadsByName === true,
     setName: typeof opts.setName === 'string' ? opts.setName : undefined,
+    setBuildId:
+      typeof opts.setBuildId === 'string' ? opts.setBuildId : undefined,
+    setSourceUrl:
+      typeof opts.setSourceUrl === 'string' ? opts.setSourceUrl : undefined,
   };
 }
 
