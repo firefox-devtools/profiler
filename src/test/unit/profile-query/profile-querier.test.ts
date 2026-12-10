@@ -348,6 +348,22 @@ describe('ProfileQuerier', function () {
       }
     );
 
+    it('reports range bounds as fractional seconds with a precision that follows the range', async function () {
+      const pushed = await querier.pushViewRange('5ms,15ms');
+      expect(pushed.message).toMatch(
+        /^Pushed view range: \S+ \(0\.00500s\) to \S+ \(0\.01500s\)$/
+      );
+
+      const popped = await querier.popViewRange();
+      expect(popped.message).toMatch(
+        /^Popped view range: \S+ \(0\.00500s\) to \S+ \(0\.01500s\)$/
+      );
+
+      await querier.pushViewRange('5ms,15ms');
+      const cleared = await querier.clearViewRange();
+      expect(cleared.message).toMatch(/\(0\.00000s\) to \S+ \(0\.\d{5}s\)$/);
+    });
+
     it('pop restores the preceding zoom and clear restores the full profile', async function () {
       const baseline = await collectQueries();
       await querier.pushViewRange('0ms,15ms');

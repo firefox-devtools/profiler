@@ -6,6 +6,7 @@ import {
   getProfile,
   getThreadCPUTimeMs,
   getRangeFilteredCombinedThreadActivitySlices,
+  getCommittedRange,
 } from 'firefox-profiler/selectors/profile';
 import { getProfileNameWithDefault } from 'firefox-profiler/selectors/url-state';
 import {
@@ -170,7 +171,11 @@ export function collectProfileInfo(
     getRangeFilteredCombinedThreadActivitySlices(state);
   const cpuActivity =
     combinedCpuActivity !== null
-      ? collectSliceTree(combinedCpuActivity, timestampManager)
+      ? collectSliceTree(
+          combinedCpuActivity,
+          timestampManager,
+          getCommittedRange(state)
+        )
       : null;
 
   const networkActivity = computeProfileNetworkSummary(

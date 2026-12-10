@@ -1,3 +1,4 @@
+import type { StartEndRange } from 'firefox-profiler/types';
 import type { Slice, SliceTree } from 'firefox-profiler/utils/slice-tree';
 import type { TimestampManager } from './timestamps';
 
@@ -17,7 +18,8 @@ export interface CpuActivityEntry {
  */
 export function collectSliceTree(
   { slices, time }: SliceTree,
-  tsManager: TimestampManager
+  tsManager: TimestampManager,
+  viewRange: StartEndRange
 ): CpuActivityEntry[] {
   if (slices.length === 0) {
     return [];
@@ -56,7 +58,8 @@ export function collectSliceTree(
     0,
     time,
     result,
-    tsManager
+    tsManager,
+    viewRange
   );
 
   return result;
@@ -71,7 +74,8 @@ function collectSliceSubtree(
   nestingDepth: number,
   time: Float64Array<ArrayBuffer>,
   result: CpuActivityEntry[],
-  tsManager: TimestampManager
+  tsManager: TimestampManager,
+  viewRange: StartEndRange
 ) {
   for (let i = startIndex; i < slices.length; i++) {
     if (!interestingSliceIndexes.has(i)) {
@@ -92,10 +96,10 @@ function collectSliceSubtree(
     result.push({
       startTime,
       startTimeName: tsManager.nameForTimestamp(startTime),
-      startTimeStr: tsManager.timestampString(startTime),
+      startTimeStr: tsManager.timestampString(startTime, viewRange),
       endTime,
       endTimeName: tsManager.nameForTimestamp(endTime),
-      endTimeStr: tsManager.timestampString(endTime),
+      endTimeStr: tsManager.timestampString(endTime, viewRange),
       cpuMs,
       depthLevel: nestingDepth,
     });
@@ -111,7 +115,8 @@ function collectSliceSubtree(
         nestingDepth + 1,
         time,
         result,
-        tsManager
+        tsManager,
+        viewRange
       );
     }
   }

@@ -35,6 +35,7 @@ import { changeMarkersSearchString } from '../../actions/profile-view';
 import type { Store } from '../../types/store';
 import type { ThreadMap } from '../thread-map';
 import type { MarkerMap } from '../marker-map';
+import { createViewTimestampFormatter } from '../timestamps';
 import type {
   Marker,
   MarkerIndex,
@@ -44,6 +45,7 @@ import type {
   IndexIntoStackTable,
   MarkerSchemaByName,
   MarkerFormatType,
+  Milliseconds,
 } from 'firefox-profiler/types';
 import type { StringTable } from 'firefox-profiler/utils/string-table';
 import type {
@@ -733,6 +735,7 @@ export function collectThreadMarkers(
     // Usually non-zero (earliest sample or marker across all threads), so
     // reporting a raw marker time leaks that offset.
     const zeroAt = getZeroAt(state);
+    const formatTime = createViewTimestampFormatter(getCommittedRange(state));
 
     // Get marker indexes scoped to the committed (zoom) range. When a search is
     // active we use the search-filtered set, which is itself built on top of the
@@ -908,7 +911,8 @@ export function collectThreadMarkers(
             marker,
             markerSchemaByName,
             stringIndexFieldsByDataType,
-            stringTable
+            stringTable,
+            formatTime
           ),
           data,
         });
@@ -973,6 +977,7 @@ export function collectProfileMarkers(
     const stringTable = getStringTable(state);
     const markerSchema = profile.meta.markerSchema;
     const zeroAt = getZeroAt(state);
+    const formatTime = createViewTimestampFormatter(getCommittedRange(state));
     // Tells us which payload fields hold string table indexes. Computed once
     // for the whole profile rather than per thread: it only depends on the
     // schemas.
@@ -1065,7 +1070,8 @@ export function collectProfileMarkers(
             marker,
             markerSchemaByName,
             stringIndexFieldsByDataType,
-            stringTable
+            stringTable,
+            formatTime
           ),
           data: collectMarkerData(
             marker,
@@ -1270,7 +1276,8 @@ function collectMarkerFields(
   marker: Marker,
   markerSchemaByName: MarkerSchemaByName,
   stringIndexFieldsByDataType: Map<string, string[]>,
-  stringTable: StringTable
+  stringTable: StringTable,
+  formatTime: (time: Milliseconds) => string
 ): MarkerFieldValue[] | undefined {
   const data = marker.data;
   if (!data) {
@@ -1293,7 +1300,10 @@ function collectMarkerFields(
         data.type,
         field.format,
         rawValue,
-        stringTable
+        stringTable,
+        undefined,
+        undefined,
+        formatTime
       );
       // Resolve here too, so `fields[].value` and `data[key]` never disagree
       // about the same field on the same row.
@@ -1411,7 +1421,8 @@ export function collectMarkerInfo(
     marker,
     markerSchemaByName,
     computeStringIndexMarkerFieldsByDataType(getMarkerSchema(state)),
-    stringTable
+    stringTable,
+    createViewTimestampFormatter(getCommittedRange(state))
   );
   let schemaInfo: MarkerInfoResult['schema'];
 
