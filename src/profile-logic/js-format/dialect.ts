@@ -12,6 +12,11 @@
 // every type annotation or JSX element unless the matching dialect is used.
 export type JsDialect = '' | 'ts' | 'jsx' | 'ts jsx';
 
+// The dialect for finding the functions in a source. Svelte and Vue
+// components aren't JS, but the JS in them can be parsed after masking the
+// markup, see component-markup.ts.
+export type SourceDialect = JsDialect | 'svelte' | 'vue';
+
 /**
  * Map a source filename to the Lezer dialect needed to parse it. Looks at the
  * file extension only. Accepts URL-style source paths (the typical content of
@@ -21,8 +26,14 @@ export type JsDialect = '' | 'ts' | 'jsx' | 'ts jsx';
  * uses JSX in .js files. This is safe for plain JS: JSX elements can only
  * start where an expression starts, and plain JS never has a `<` there.
  */
-export function dialectForFilename(filename: string): JsDialect {
+export function dialectForFilename(filename: string): SourceDialect {
   const lower = filename.toLowerCase();
+  if (lower.endsWith('.svelte')) {
+    return 'svelte';
+  }
+  if (lower.endsWith('.vue')) {
+    return 'vue';
+  }
   if (lower.endsWith('.tsx')) {
     return 'ts jsx';
   }
@@ -69,6 +80,34 @@ const PAGE_EXTENSIONS = [
 // Requiring two characters keeps Windows drive letters out.
 const URL_SCHEME_REGEXP = /^[a-z][a-z0-9+.-]+:/;
 
+const NON_JS_EXTENSIONS = [
+  '.rs',
+  '.c',
+  '.cc',
+  '.cpp',
+  '.cxx',
+  '.h',
+  '.hpp',
+  '.m',
+  '.mm',
+  '.json',
+];
+
+/**
+ * Returns the dialect to use for finding the functions in the source at this
+ * path, or null if the source doesn't contain JavaScript. Like the syntax
+ * highlighting in the source view, this treats unknown file types as
+ * JavaScript, because inline scripts share the page URL and don't have a .js
+ * extension.
+ */
+export function getSourceDialectForPath(path: string): SourceDialect | null {
+  const lower = path.toLowerCase();
+  if (NON_JS_EXTENSIONS.some((extension) => lower.endsWith(extension))) {
+    return null;
+  }
+  return dialectForFilename(lower);
+}
+
 /**
  * Returns the dialect to use for formatting the source at this path, or null
  * if the source isn't JavaScript. Files with a JS or TS extension can be
@@ -89,7 +128,7 @@ export function getFormatDialectForPath(path: string): JsDialect | null {
   const dotIndex = fileName.lastIndexOf('.');
   const extension = dotIndex === -1 ? '' : fileName.slice(dotIndex);
   if (JS_EXTENSIONS.includes(extension)) {
-    return dialectForFilename(fileName);
+    return dialectForFilename(fileName) as JsDialect;
   }
   if (isUrl && (extension === '' || PAGE_EXTENSIONS.includes(extension))) {
     return 'jsx';

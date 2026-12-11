@@ -135,9 +135,11 @@ function offeredPresets(state: State) {
 function openSourceView(sourceIndex: IndexIntoSourceTable) {
   return updateBottomBoxContentsAndMaybeOpen('calltree', {
     sourceIndex,
+    generatedSourceIndex: null,
     nativeSymbols: [],
     initialNativeSymbol: null,
     highlightedLineNumber: null,
+    highlightedGeneratedLineNumber: null,
     highlightedInstructionAddress: null,
   });
 }

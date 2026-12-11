@@ -379,9 +379,11 @@ describe('app/MenuButtons', function () {
           setupResult.dispatch(
             updateBottomBoxContentsAndMaybeOpen('calltree', {
               sourceIndex,
+              generatedSourceIndex: null,
               nativeSymbols: [],
               initialNativeSymbol: null,
               highlightedLineNumber: null,
+              highlightedGeneratedLineNumber: null,
               highlightedInstructionAddress: null,
             })
           );
