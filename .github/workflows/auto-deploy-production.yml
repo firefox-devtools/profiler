@@ -1,0 +1,41 @@
+name: Auto-deploy to production
+
+on:
+  push:
+    branches:
+      - main
+
+# The job pushes with the deploy key, not with GITHUB_TOKEN.
+permissions:
+  contents: read
+
+# Each run deploys the latest main, so runs must not overlap.
+concurrency:
+  group: auto-deploy-production
+  cancel-in-progress: false
+
+jobs:
+  auto-deploy-production:
+    runs-on: ubuntu-latest
+    if: github.repository == 'firefox-devtools/profiler'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ssh-key: ${{ secrets.L10N_SYNC_SSH_KEY }}
+          # Fetch the full git history since we are going to merge the main
+          # branch into the production branch.
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.23'
+
+      - name: Configure git
+        run: |
+          git config user.email "perf-html@mozilla.com"
+          git config user.name "Firefox Profiler [bot]"
+
+      - name: Merge main into production
+        run: node .github/scripts/auto-deploy-production.mjs
