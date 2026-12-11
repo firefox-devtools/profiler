@@ -618,6 +618,13 @@ MenuButtons--publish--save = 儲存
 MenuButtons--publish--compressing = 壓縮中…
 MenuButtons--publish--error-while-compressing = 壓縮時發生錯誤，請嘗試取消勾選部分項目來縮小檢測檔。
 
+## Publish panel, "Include source code" option
+
+# The tooltip of the "Include source code" checkbox when it is disabled
+# because none of the files can be included.
+MenuButtons--publish--source-code-nothing-to-include =
+    .title = 此效能檢測檔中的原始碼檔案皆無法納入，所以未包含在此資料中，也無法從這裡載入。
+
 ## Shown above the file tree of the "Include source code" option.
 
 # The heading of a collapsible section below the "Include additional data"
@@ -647,6 +654,17 @@ MenuButtons--publish--source-code-preset-custom = 自訂
 ## source files can't be included because one of the "Include additional data"
 ## options is unchecked. Each is followed by a button that checks that option.
 
+# The files ran on web pages or in extensions, so their code could tell which
+# ones, which the unchecked "Include resource URLs and paths" option removes.
+# Variables:
+#   $fileCount (Number) - Number of source files left out
+MenuButtons--publish--source-code-excluded-by-urls = 由於未包含資源網址，已略過來自網頁或擴充套件的 { $fileCount } 個檔案。
+# The files belong to extensions, so their code could tell which extensions
+# are installed, which the unchecked "Include extension information" option
+# removes.
+# Variables:
+#   $fileCount (Number) - Number of source files left out
+MenuButtons--publish--source-code-excluded-by-extension = 由於未包含擴充套件資訊，已略過來自擴充套件的 { $fileCount } 個檔案。
 # A button that checks the "Include resource URLs and paths" option, so that the
 # source files of web pages and extensions can be included.
 MenuButtons--publish--source-code-include-urls = 包含資源網址
@@ -679,6 +697,10 @@ MenuButtons--publish--source-code-needs-urls = 需要資源網址
 MenuButtons--publish--source-code-needs-extension = 需要延伸資訊
 # For files that couldn't be loaded during this session.
 MenuButtons--publish--source-code-file-load-failed = 無法載入
+# For files that can't be loaded from here, and for directories where none of
+# the files can be.
+MenuButtons--publish--source-code-unavailable = 無法使用
+    .title = 需要使用產生效能檢測檔的瀏覽器或本機符號伺服器才能載入。
 
 ## The first status line under the file tree of the "Include source code"
 ## option: how many source files are picked, and how much source code they add
@@ -694,6 +716,10 @@ MenuButtons--publish--source-code-status = { $fileCount } 個檔案，未壓縮�
 MenuButtons--publish--source-code-status-at-least = { $fileCount } 個檔案，未壓縮大小至少為 { $size }。
 # When none of the picked files has been loaded yet, so there is no size.
 MenuButtons--publish--source-code-status-without-size = { $fileCount } 個檔案。
+# The tooltip of an info icon at the end of the status line.
+# Variables:
+#   $unavailableCount (Number) - Number of listed files that can’t be loaded from here
+MenuButtons--publish--source-code-left-out-unavailable = 無法從這裡載入 { $unavailableCount } 個檔案。若要載入，必須使用當初記錄此效能分析檔的瀏覽器或本機符號伺服器。
 
 ## The second status line under the file tree of the "Include source code"
 ## option, about the picked source files that haven't been loaded yet. They are
