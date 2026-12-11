@@ -810,6 +810,43 @@ MenuButtons--publish--source-code-file-load-failed = Det gick inte att ladda
 MenuButtons--publish--source-code-unavailable = Otillgänglig
     .title = För att läsa in den krävs webbläsaren som registrerade profilen, eller en lokal symbolserver.
 
+## The first status line under the file tree of the "Include source code"
+## option: how many source files are picked, and how much source code they add
+## to the shared profile. Picked files that haven't been loaded yet count as
+## files, but their size isn't known until they are loaded.
+## Variables:
+##   $fileCount (Number) - Number of picked source files
+##   $size (String) - Pretty-printed total size of the picked files that have been loaded, e.g. "12 kB"
+
+# When every picked file has been loaded.
+MenuButtons--publish--source-code-status =
+    { $fileCount ->
+        [one] { $fileCount } fil, { $size } okomprimerat.
+       *[other] { $fileCount } filer, { $size } okomprimerat.
+    }
+# When some of the picked files haven't been loaded yet.
+MenuButtons--publish--source-code-status-at-least =
+    { $fileCount ->
+        [one] { $fileCount } fil, minst { $size } okomprimerat.
+       *[other] { $fileCount } filer, minst { $size } okomprimerat.
+    }
+# When none of the picked files has been loaded yet, so there is no size.
+MenuButtons--publish--source-code-status-without-size =
+    { $fileCount ->
+        [one] { $fileCount } fil.
+       *[other] { $fileCount } filer.
+    }
+
+## The second status line under the file tree of the "Include source code"
+## option, about the picked source files that haven't been loaded yet. They are
+## loaded from the browser that recorded the profile, or from a symbol server
+## running on the user’s computer.
+## Variables:
+##   $fileCount (Number) - Number of picked source files that haven't been loaded yet
+
+# A button that stops loading the picked source files.
+MenuButtons--publish--source-code-cancel-load = Avbryt
+
 ## NetworkSettings
 ## This is used in the network chart.
 
