@@ -699,6 +699,7 @@ MenuButtons--publish--renderCheckbox-label-private-browsing-warning-image =
 MenuButtons--publish--renderCheckbox-label-argument-values = Inkludera argumentvärden för JavaScript-körningsspårningsfunktion
 MenuButtons--publish--renderCheckbox-label-argument-values-warning-image =
     .title = Den här profilen innehåller värden för funktionsargument inspelade från sidan, vilka kan innehålla personuppgifter
+MenuButtons--publish--renderCheckbox-label-source-code = Inkludera källkod
 MenuButtons--publish--share-performance-profile = Dela prestandaprofil
 MenuButtons--publish--reshare-performance-profile = Dela vidare prestandaprofil
 MenuButtons--publish--save-performance-profile = Spara prestandaprofil
@@ -716,6 +717,13 @@ MenuButtons--publish--message-try-again = Försök igen
 MenuButtons--publish--save = Spara
 MenuButtons--publish--compressing = Komprimerar…
 MenuButtons--publish--error-while-compressing = Fel vid komprimering, försök avmarkera några kryssrutor för att minska profilstorleken.
+
+## Shown above the file tree of the "Include source code" option.
+
+# Labels a drop-down menu that selects a ready-made set of source files to
+# include, like the current file or all files.
+MenuButtons--publish--source-code-preset-label = Inkludera:
+MenuButtons--publish--source-code-preset-all-files = Alla filer
 
 ## NetworkSettings
 ## This is used in the network chart.
