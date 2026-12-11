@@ -325,6 +325,31 @@ describe('ThreadActivityGraph', function () {
     expect(document.querySelector('.tooltip')).toBeFalsy();
   });
 
+  it('hides the tooltip when the mouse leaves the graph', function () {
+    const { activityGraphCanvas, hoverActivityGraph } = setup();
+
+    hoverActivityGraph(3, 0.2);
+    expect(document.querySelector('.tooltip')).toBeTruthy();
+
+    fireEvent.mouseLeave(activityGraphCanvas);
+    expect(document.querySelector('.tooltip')).toBeFalsy();
+  });
+
+  it('keeps showing the tooltip when the mouse leaves the graph if window.persistTooltips is set', function () {
+    const { activityGraphCanvas, hoverActivityGraph } = setup();
+
+    hoverActivityGraph(3, 0.2);
+    expect(document.querySelector('.tooltip')).toBeTruthy();
+
+    window.persistTooltips = true;
+    try {
+      fireEvent.mouseLeave(activityGraphCanvas);
+    } finally {
+      delete window.persistTooltips;
+    }
+    expect(document.querySelector('.tooltip')).toBeTruthy();
+  });
+
   it('selects the full call node path when clicked', function () {
     const { clickActivityGraph, getCallNodePath } = setup();
 
