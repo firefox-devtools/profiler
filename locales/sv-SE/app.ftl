@@ -770,9 +770,45 @@ MenuButtons--publish--source-code-excluded-by-urls =
 #   $fileCount (Number) - Number of source files left out
 MenuButtons--publish--source-code-excluded-by-extension =
     { $fileCount ->
-        [one] { $fileCount } tilläggsfil utelämnas eftersom tilläggsinformation inte ingår.
-       *[other] { $fileCount } tilläggsfiler utelämnas eftersom tilläggsinformation inte ingår.
+        [one] { $fileCount } tilläggsfil har utelämnats, eftersom information om tillägg inte ingår.
+       *[other] { $fileCount } tilläggsfiler har utelämnats, eftersom information om tillägg inte ingår.
     }
+# A button that checks the "Include resource URLs and paths" option, so that the
+# source files of web pages and extensions can be included.
+MenuButtons--publish--source-code-include-urls = Inkludera resursadresser
+# A button that checks the "Include extension information" option, so that the
+# source files of extensions can be included.
+MenuButtons--publish--source-code-include-extension = Inkludera tilläggsinformation
+
+## Shown in the file tree of the "Include source code" option.
+
+# A badge next to the name of a file, for files that a source map recovered
+# from a bundled script. Their contents usually come with the source map, so
+# they are often loaded already even though the user never opened them.
+MenuButtons--publish--source-code-from-source-map = från källkarta
+
+## Shown in the size column of the file tree, in place of a size.
+
+# For files whose contents aren’t in the profiler yet. If picked, they are
+# loaded from the browser that recorded the profile when sharing.
+MenuButtons--publish--source-code-from-browser = Från { -firefox-brand-name }
+# For files whose contents aren’t in the profiler yet. If picked, they are
+# loaded from a symbol server running on the user’s computer when sharing.
+MenuButtons--publish--source-code-from-symbol-server = Från symbolserver
+# For directories whose files would be loaded from different places.
+MenuButtons--publish--source-code-not-loaded = Inte laddad än
+# For files that can't be included while the "Include resource URLs and paths"
+# option is unchecked, and for directories with such files.
+MenuButtons--publish--source-code-needs-urls = Kräver resursadresser
+# For files that can't be included while the "Include extension information"
+# option is unchecked, and for directories with such files.
+MenuButtons--publish--source-code-needs-extension = Behöver tilläggsinformation
+# For files that couldn't be loaded during this session.
+MenuButtons--publish--source-code-file-load-failed = Det gick inte att ladda
+# For files that can't be loaded from here, and for directories where none of
+# the files can be.
+MenuButtons--publish--source-code-unavailable = Otillgänglig
+    .title = För att läsa in den krävs webbläsaren som registrerade profilen, eller en lokal symbolserver.
 
 ## NetworkSettings
 ## This is used in the network chart.
