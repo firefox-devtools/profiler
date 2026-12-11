@@ -58,7 +58,7 @@
     "test-alex": "alex ./docs-* CODE_OF_CONDUCT.md CONTRIBUTING.md README.md",
     "test-lockfile": "lockfile-lint --path yarn.lock --allowed-hosts yarn --validate-https",
     "test-debug": "cross-env LC_ALL=C TZ=UTC NODE_ENV=test node --inspect-brk node_modules/.bin/jest --runInBand",
-    "test-deploy-prod": "node --test --test-reporter=dot bin/deploy-prod.test.mts",
+    "test-deploy-prod": "node --test --test-reporter=dot bin/deploy-prod.test.mts .github/scripts/auto-deploy-production.test.mjs",
     "test-cli": "yarn build-cli && node bin/output-fixing-commands.js cross-env LC_ALL=C TZ=UTC NODE_ENV=test JEST_PROJECTS=cli,cli-integration jest",
     "postinstall": "patch-package",
     "prepare": "husky"
