@@ -7,6 +7,7 @@ import * as AppSelectors from '../../selectors/app';
 import createStore from '../../app-logic/create-store';
 import { withAnalyticsMock } from '../fixtures/mocks/analytics';
 
+import { tabSlugs } from 'firefox-profiler/app-logic/tabs-handling';
 import * as AppActions from '../../actions/app';
 
 describe('app actions', function () {
@@ -107,6 +108,37 @@ describe('app actions', function () {
 
       dispatch(AppActions.changeSelectedTab('js-tracer'));
       expect(AppSelectors.getIsSidebarOpen(getState())).toEqual(false);
+    });
+
+    it('has all sidebars closed by default on small screens', function () {
+      const originalInnerWidth = window.innerWidth;
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        writable: true,
+        value: 768,
+      });
+
+      try {
+        const { dispatch, getState } = storeWithSimpleProfile();
+
+        for (const tabSlug of tabSlugs) {
+          dispatch(AppActions.changeSelectedTab(tabSlug));
+          expect(AppSelectors.getIsSidebarOpen(getState())).toEqual(false);
+        }
+
+        // Opening the sidebar on one panel leaves other panels closed.
+        dispatch(AppActions.changeSidebarOpenState('calltree', true));
+        dispatch(AppActions.changeSelectedTab('calltree'));
+        expect(AppSelectors.getIsSidebarOpen(getState())).toEqual(true);
+        dispatch(AppActions.changeSelectedTab('marker-table'));
+        expect(AppSelectors.getIsSidebarOpen(getState())).toEqual(false);
+      } finally {
+        Object.defineProperty(window, 'innerWidth', {
+          configurable: true,
+          writable: true,
+          value: originalInnerWidth,
+        });
+      }
     });
 
     it('can change the state of the sidebar', function () {
