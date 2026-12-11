@@ -718,12 +718,61 @@ MenuButtons--publish--save = Spara
 MenuButtons--publish--compressing = Komprimerar…
 MenuButtons--publish--error-while-compressing = Fel vid komprimering, försök avmarkera några kryssrutor för att minska profilstorleken.
 
+## Publish panel, "Include source code" option
+
+# The tooltip of the "Include source code" checkbox when it is disabled
+# because none of the files can be included.
+MenuButtons--publish--source-code-nothing-to-include =
+    .title = Inga av källfilerna i den här profilen kan tas med. Deras innehåll finns inte i profilen och kan inte heller läsas in härifrån.
+
 ## Shown above the file tree of the "Include source code" option.
 
+# The heading of a collapsible section below the "Include additional data"
+# checkboxes, which holds the options of the "Include source code" checkbox:
+# which source files to include, and whether they still have to be loaded.
+MenuButtons--publish--source-code-details-heading = Inbäddad källkod
+# Shown next to a warning icon in the upload panel, since the uploaded profile
+# is public.
+MenuButtons--publish--source-code-rights-notice = Filerna blir offentliga. Ta bara med kod som du har rätt att dela.
 # Labels a drop-down menu that selects a ready-made set of source files to
 # include, like the current file or all files.
 MenuButtons--publish--source-code-preset-label = Inkludera:
+# The file shown in the source view.
+MenuButtons--publish--source-code-preset-current-file = Aktuell fil
+# The JavaScript files of web pages and extensions that ran on the threads
+# selected in the timeline, and the files their source maps produced. Leaves
+# out the browser's own code and native code.
+MenuButtons--publish--source-code-preset-web-code = Webbkod från valda trådar
+# The files with code that runs on the threads selected in the timeline.
+MenuButtons--publish--source-code-preset-selected-threads = Filer från valda trådar
 MenuButtons--publish--source-code-preset-all-files = Alla filer
+# Not something the user can pick. It's shown as the selected option once the
+# user has edited the file tree so that it no longer matches any of the others.
+MenuButtons--publish--source-code-preset-custom = Anpassad
+
+## Shown above the file tree of the "Include source code" option, when some
+## source files can't be included because one of the "Include additional data"
+## options is unchecked. Each is followed by a button that checks that option.
+
+# The files ran on web pages or in extensions, so their code could tell which
+# ones, which the unchecked "Include resource URLs and paths" option removes.
+# Variables:
+#   $fileCount (Number) - Number of source files left out
+MenuButtons--publish--source-code-excluded-by-urls =
+    { $fileCount ->
+        [one] { $fileCount } fil från webbsidor eller tillägg har utelämnats, eftersom resursadresser inte ingår.
+       *[other] { $fileCount } filer från webbsidor eller tillägg har utelämnats, eftersom resursadresser inte ingår.
+    }
+# The files belong to extensions, so their code could tell which extensions
+# are installed, which the unchecked "Include extension information" option
+# removes.
+# Variables:
+#   $fileCount (Number) - Number of source files left out
+MenuButtons--publish--source-code-excluded-by-extension =
+    { $fileCount ->
+        [one] { $fileCount } tilläggsfil utelämnas eftersom tilläggsinformation inte ingår.
+       *[other] { $fileCount } tilläggsfiler utelämnas eftersom tilläggsinformation inte ingår.
+    }
 
 ## NetworkSettings
 ## This is used in the network chart.
