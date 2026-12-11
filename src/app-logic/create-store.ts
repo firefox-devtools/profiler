@@ -4,7 +4,7 @@
 
 import { createStore, applyMiddleware, type Middleware } from 'redux';
 import { thunk, type ThunkMiddleware } from 'redux-thunk';
-import { createLogger } from 'redux-logger';
+import type * as ReduxLogger from 'redux-logger';
 import reducers from 'firefox-profiler/reducers';
 import type { Action, State, Store } from 'firefox-profiler/types';
 
@@ -16,6 +16,10 @@ import type { Action, State, Store } from 'firefox-profiler/types';
 export default function initializeStore(): Store {
   let loggerMiddleware: Middleware<Action> | null = null;
   if (process.env.NODE_ENV === 'development') {
+    // A static import would keep redux-logger in the production bundle, but
+    // esbuild doesn't bundle a require() inside a dead branch.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { createLogger } = require('redux-logger') as typeof ReduxLogger;
     loggerMiddleware = createLogger({
       collapsed: true,
       titleFormatter: (action, _time, duration) =>

@@ -704,6 +704,7 @@ MenuButtons--publish--renderCheckbox-label-private-browsing-warning-image =
 MenuButtons--publish--renderCheckbox-label-argument-values = Argumintwearden fan JavaScript-útfieringstrasearringfunksje opnimme
 MenuButtons--publish--renderCheckbox-label-argument-values-warning-image =
     .title = Dit profyl befettet funksjeargumintwearden, dy’t fan de side opnommen binne, dy't persoanlike gegevens befetsje kin
+MenuButtons--publish--renderCheckbox-label-source-code = Boarnekoade opnimme
 MenuButtons--publish--share-performance-profile = Prestaasjeprofyl diele
 MenuButtons--publish--reshare-performance-profile = Prestaasjeprofyl opnij diele
 MenuButtons--publish--save-performance-profile = Prestaasjeprofyl bewarje
@@ -721,6 +722,166 @@ MenuButtons--publish--message-try-again = Opnij probearje
 MenuButtons--publish--save = Bewarje
 MenuButtons--publish--compressing = Komprimearje…
 MenuButtons--publish--error-while-compressing = Flater by it komprimearjen. Probearje guon seleksjefakjes út te skeakeljen om de profylgrutte te ferlytsjen.
+
+## Publish panel, "Include source code" option
+
+# The tooltip of the "Include source code" checkbox when it is disabled
+# because none of the files can be included.
+MenuButtons--publish--source-code-nothing-to-include =
+    .title = Gjin fan de boarnebestannen yn dit profyl kin opnommen wurde. Harren ynhâld stiet net yn it profyl, en se kinne hjirwei net laden wurde.
+
+## Shown above the file tree of the "Include source code" option.
+
+# The heading of a collapsible section below the "Include additional data"
+# checkboxes, which holds the options of the "Include source code" checkbox:
+# which source files to include, and whether they still have to be loaded.
+MenuButtons--publish--source-code-details-heading = Ynbêde boarnekoade
+# Shown next to a warning icon in the upload panel, since the uploaded profile
+# is public.
+MenuButtons--publish--source-code-rights-notice = Dizze bestannen sille iepenbier wêze. Nim allinnich koade op dy’t jo diele meie.
+# Labels a drop-down menu that selects a ready-made set of source files to
+# include, like the current file or all files.
+MenuButtons--publish--source-code-preset-label = Opnimme:
+# The file shown in the source view.
+MenuButtons--publish--source-code-preset-current-file = Aktuele bestân
+# The JavaScript files of web pages and extensions that ran on the threads
+# selected in the timeline, and the files their source maps produced. Leaves
+# out the browser's own code and native code.
+MenuButtons--publish--source-code-preset-web-code = Webkoade fan de selektearre threads
+# The files with code that runs on the threads selected in the timeline.
+MenuButtons--publish--source-code-preset-selected-threads = Bestannen fan de selektearre threads
+MenuButtons--publish--source-code-preset-all-files = Alle bestannen
+# Not something the user can pick. It's shown as the selected option once the
+# user has edited the file tree so that it no longer matches any of the others.
+MenuButtons--publish--source-code-preset-custom = Oanpast
+
+## Shown above the file tree of the "Include source code" option, when some
+## source files can't be included because one of the "Include additional data"
+## options is unchecked. Each is followed by a button that checks that option.
+
+# The files ran on web pages or in extensions, so their code could tell which
+# ones, which the unchecked "Include resource URLs and paths" option removes.
+# Variables:
+#   $fileCount (Number) - Number of source files left out
+MenuButtons--publish--source-code-excluded-by-urls =
+    { $fileCount ->
+        [one] { $fileCount } bestân fan websiden of útwreidingen is weilitten, omdat boarne-URL’s net opnommen binne.
+       *[other] { $fileCount } bestannen fan websiden of útwreidingen binne weilitten, omdat boarne-URL’s net opnommen binne.
+    }
+# The files belong to extensions, so their code could tell which extensions
+# are installed, which the unchecked "Include extension information" option
+# removes.
+# Variables:
+#   $fileCount (Number) - Number of source files left out
+MenuButtons--publish--source-code-excluded-by-extension =
+    { $fileCount ->
+        [one] Der is { $fileCount } útwreidingsbestân weilitten, omdat ynformaasje oer de útwreiding net opnommen is.
+       *[other] { $fileCount } útwreidingsbestannen binne weilitten, omdat útwreidingsynformaasje net opnommen is.
+    }
+# A button that checks the "Include resource URLs and paths" option, so that the
+# source files of web pages and extensions can be included.
+MenuButtons--publish--source-code-include-urls = Boarne-URL’s opnimme
+# A button that checks the "Include extension information" option, so that the
+# source files of extensions can be included.
+MenuButtons--publish--source-code-include-extension = Utwreidingsynformaasje opnimme
+
+## Shown in the file tree of the "Include source code" option.
+
+# A badge next to the name of a file, for files that a source map recovered
+# from a bundled script. Their contents usually come with the source map, so
+# they are often loaded already even though the user never opened them.
+MenuButtons--publish--source-code-from-source-map = fan boarnekaart
+
+## Shown in the size column of the file tree, in place of a size.
+
+# For files whose contents aren’t in the profiler yet. If picked, they are
+# loaded from the browser that recorded the profile when sharing.
+MenuButtons--publish--source-code-from-browser = Fan { -firefox-brand-name }
+# For files whose contents aren’t in the profiler yet. If picked, they are
+# loaded from a symbol server running on the user’s computer when sharing.
+MenuButtons--publish--source-code-from-symbol-server = Fan symboalserver
+# For directories whose files would be loaded from different places.
+MenuButtons--publish--source-code-not-loaded = Noch net laden
+# For files that can't be included while the "Include resource URLs and paths"
+# option is unchecked, and for directories with such files.
+MenuButtons--publish--source-code-needs-urls = Boarne-URL’s fereaske
+# For files that can't be included while the "Include extension information"
+# option is unchecked, and for directories with such files.
+MenuButtons--publish--source-code-needs-extension = Utwreidingsynformaasje fereaske
+# For files that couldn't be loaded during this session.
+MenuButtons--publish--source-code-file-load-failed = Laden mislearre
+# For files that can't be loaded from here, and for directories where none of
+# the files can be.
+MenuButtons--publish--source-code-unavailable = Net beskikber
+    .title = It laden fereasket de browser dy’t it profyl opnommen hat of in lokale symboalserver.
+
+## The first status line under the file tree of the "Include source code"
+## option: how many source files are picked, and how much source code they add
+## to the shared profile. Picked files that haven't been loaded yet count as
+## files, but their size isn't known until they are loaded.
+## Variables:
+##   $fileCount (Number) - Number of picked source files
+##   $size (String) - Pretty-printed total size of the picked files that have been loaded, e.g. "12 kB"
+
+# When every picked file has been loaded.
+MenuButtons--publish--source-code-status =
+    { $fileCount ->
+        [one] { $fileCount } bestân, { $size } net komprimearre.
+       *[other] { $fileCount } bestannen, { $size } net komprimearre.
+    }
+# When some of the picked files haven't been loaded yet.
+MenuButtons--publish--source-code-status-at-least =
+    { $fileCount ->
+        [one] { $fileCount } bestân, op syn minst { $size } net komprimearre.
+       *[other] { $fileCount } bestannen, op syn minst { $size } net komprimearre.
+    }
+# When none of the picked files has been loaded yet, so there is no size.
+MenuButtons--publish--source-code-status-without-size =
+    { $fileCount ->
+        [one] { $fileCount } bestân.
+       *[other] { $fileCount } bestannen.
+    }
+# The tooltip of an info icon at the end of the status line.
+# Variables:
+#   $unavailableCount (Number) - Number of listed files that can’t be loaded from here
+MenuButtons--publish--source-code-left-out-unavailable =
+    { $unavailableCount ->
+        [one] { $unavailableCount } bestân kin hjirwei net laden wurde. It laden fereasket de browser dy’t it profyl opnommen hat of in lokale symboalserver.
+       *[other] { $unavailableCount }-bestannen kinne hjirwei net laden wurde. It laden fereasket de browser dy’t it profyl opnommen hat of in lokale symboalserver.
+    }
+
+## The second status line under the file tree of the "Include source code"
+## option, about the picked source files that haven't been loaded yet. They are
+## loaded from the browser that recorded the profile, or from a symbol server
+## running on the user’s computer.
+## Variables:
+##   $fileCount (Number) - Number of picked source files that haven't been loaded yet
+
+# Shown in the upload panel, followed by the "Load now" and "Leave out" buttons.
+MenuButtons--publish--source-code-status-to-load =
+    { $fileCount ->
+        [one] { $fileCount } bestân wurdt laden as jo it oplade.
+       *[other] { $fileCount } bestannen wurde laden as jo se oplade.
+    }
+# Shown in the save panel, followed by the "Load now" and "Leave out" buttons.
+MenuButtons--publish--source-code-status-to-load-when-saving =
+    { $fileCount ->
+        [one] { $fileCount } bestân wurdt laden as jo it bewarje.
+       *[other] { $fileCount } bestannen wurde laden as jo se bewarje.
+    }
+# A button that loads the picked files right away instead of when sharing.
+MenuButtons--publish--source-code-load-now = No lade
+# A button that unchecks the picked files that aren't loaded yet, so that only
+# the ones already loaded are included.
+MenuButtons--publish--source-code-leave-out = Weilitte
+# Shown while the picked files are being loaded, followed by a "Cancel" button.
+# Also shown in the upload progress while an upload waits for them.
+# Variables:
+#   $completedCount (Number) - Number of source files loaded so far
+#   $totalCount (Number) - Number of source files being loaded
+MenuButtons--publish--source-code-loading = Boarnebestannen lade… ({ $completedCount } fan { $totalCount })
+# A button that stops loading the picked source files.
+MenuButtons--publish--source-code-cancel-load = Annulearje
 
 ## NetworkSettings
 ## This is used in the network chart.
@@ -1219,6 +1380,11 @@ BottomBox--show-fullscreen =
     .title = Folslein skerm
 SourceView--close-button =
     .title = Boarnewerjefte slute
+# Displayed in the bottom box when the IonGraph view fails to load or render.
+# IonGraph is the name of a visualization of the IonMonkey JIT compiler graph and
+# shouldn't be translated.
+BottomBox--ion-graph-error-boundary-message =
+    .message = Oh-oh, der is in ûnbekende flater by it werjaan fan de IonGraph.
 
 ## Find bar
 ## The find bar is opened with Ctrl+F or Cmd+F in the source view and in the
@@ -1304,6 +1470,14 @@ SourceView--not-in-browser-error-when-obtaining-js-source = De browser koe it bo
 
 ## Toggle buttons in the top right corner of the bottom box
 
+# The {} toggle button for pretty-printing the JavaScript code in the source
+# view, while the code is shown as it is. Pretty-printing adds line breaks and
+# indentation to make minified code easier to read.
+SourceView--pretty-print-show-button =
+    .title = Koade lêsber opmeitsje
+# The {} toggle button for pretty-printing, while the code is pretty-printed.
+SourceView--pretty-print-hide-button =
+    .title = Koade sûnder opmaak toane
 # The toggle button for the assembly view, while the assembly view is hidden.
 # Assembly refers to the low-level programming language.
 AssemblyView--show-button =

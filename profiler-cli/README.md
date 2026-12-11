@@ -18,7 +18,7 @@ Requires Node.js >= 24.
 profiler-cli self-update
 ```
 
-npm installs are updated with npm. Copies installed by `./mach bootstrap` are replaced with the latest profiler-cli toolchain build from Firefox CI, which only changes when Firefox updates its pinned profiler revision. Running sessions keep using the old version until they are restarted.
+npm installs are updated with npm. Copies installed by `./mach bootstrap` are replaced with the newest profiler-cli toolchain build on autoland or mozilla-central in Firefox CI, which only changes when Firefox updates its pinned profiler revision. Running sessions keep using the old version until they are restarted.
 
 ## Quick Start
 

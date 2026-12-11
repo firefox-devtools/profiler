@@ -278,19 +278,20 @@ describeFakeSamply('load --with-samply', () => {
     expect(await waitFor(() => !isAlive(samplyPid))).toBe(true);
   });
 
-  it('stops a samply that is still starting when the daemon is stopped', async () => {
+  it('stops the daemon and a samply that is still starting when the load times out', async () => {
     const fake = await fakeSamplyOnPath('hang');
-    // The daemon gives samply 15s, so the client gives up first and the
-    // daemon is left waiting on samply.
-    ctx.env.PROFILER_CLI_LOAD_TIMEOUT_MS = '100';
+    // The daemon gives samply 15s, so the client gives up first while the
+    // daemon is still waiting on samply. The timeout leaves samply enough time
+    // to start and write its pid before the daemon is stopped.
+    ctx.env.PROFILER_CLI_LOAD_TIMEOUT_MS = '2000';
 
     const result = await cliFail(ctx, ['load', PROFILE, '--with-samply']);
-    expect(result.stderr).toMatch(/Profile load timeout after 100ms/);
+    expect(result.stderr).toMatch(/Profile load timeout after 2000ms/);
     const samplyPid = await readSamplyPid(fake);
-    expect(isAlive(samplyPid)).toBe(true);
-
-    await cli(ctx, ['stop']);
     expect(await waitFor(() => !isAlive(samplyPid))).toBe(true);
+
+    const sessions = await cli(ctx, ['session', 'list']);
+    expect(sessions.stdout).toContain('Found 0 running sessions');
   });
 
   it('rejects URLs and --symbol-server without starting anything', async () => {

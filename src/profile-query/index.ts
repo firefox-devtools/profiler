@@ -76,7 +76,7 @@ import {
 } from 'firefox-profiler/selectors/publish';
 import { updateSharingOption } from 'firefox-profiler/actions/publish';
 import * as path from 'path';
-import { getAnyLibForFunc, getLibNameForFunc } from './function-list';
+import { getLibNameForFunc, getLibsForFunc } from './function-list';
 import {
   MarkerMap,
   expandMarkerHandleSpecsDetailed,
@@ -426,7 +426,24 @@ export class ProfileQuerier {
   }
 
   /**
-   * Push a view range selection (commit a range).
+   * Resolve a time value as "zoom push" accepts it: "2.7", "2.7s", "2700ms",
+   * "10%" or a timestamp name like "ts-6". Returns an absolute timestamp.
+   */
+  _resolveTimeValue(value: string): number {
+    const rootRange = getProfileRootRange(this._store.getState());
+    const parsed = parseTimeValue(value, rootRange);
+    if (parsed !== null) {
+      return parsed;
+    }
+    const ts = this._timestampManager.timestampForName(value);
+    if (ts === null) {
+      throw new Error(`Unknown timestamp name: "${value}"`);
+    }
+    return ts;
+  }
+
+  /**
+   * Resolve a range spec as "zoom push" accepts it into absolute timestamps.
    * Supports multiple formats:
    * - Marker handle: "m-1" (uses marker's start/end times)
    * - Timestamp names: "ts-6,ts-7"
@@ -434,17 +451,14 @@ export class ProfileQuerier {
    * - Milliseconds: "2700ms,3100ms"
    * - Percentage: "10%,20%"
    */
-  async pushViewRange(rangeName: string): Promise<ViewRangeResult> {
-    const state = this._store.getState();
-    const rootRange = getProfileRootRange(state);
-    const zeroAt = rootRange.start;
-
-    let startTimestamp: number;
-    let endTimestamp: number;
-    let markerInfo: ViewRangeResult['markerInfo'] = undefined;
-
+  _resolveRangeSpec(rangeName: string): {
+    start: number;
+    end: number;
+    markerInfo: ViewRangeResult['markerInfo'];
+  } {
     // Check if it's a marker handle (e.g., "m-1")
     if (rangeName.startsWith('m-') && !rangeName.includes(',')) {
+      const state = this._store.getState();
       // Look up the marker
       const { threadIndexes, markerIndex } =
         this._markerMap.markerForHandle(rangeName);
@@ -463,53 +477,54 @@ export class ProfileQuerier {
         );
       }
 
-      startTimestamp = marker.start;
-      endTimestamp = marker.end;
-
-      // Store marker info for enhanced output
-      const threadHandle =
-        this._threadMap.handleForThreadIndexes(threadIndexes);
-      const friendlyThreadName = threadSelectors.getFriendlyThreadName(state);
-      markerInfo = {
-        markerHandle: rangeName,
-        markerName: marker.name,
-        threadHandle,
-        threadName: friendlyThreadName,
+      return {
+        start: marker.start,
+        end: marker.end,
+        markerInfo: {
+          markerHandle: rangeName,
+          markerName: marker.name,
+          threadHandle: this._threadMap.handleForThreadIndexes(threadIndexes),
+          threadName: threadSelectors.getFriendlyThreadName(state),
+        },
       };
-    } else {
-      // Split at comma for traditional range format
-      const parts = rangeName.split(',').map((s) => s.trim());
-      if (parts.length !== 2) {
-        throw new Error(
-          `Invalid range format: "${rangeName}". Expected a marker handle (e.g., "m-1") or two comma-separated values (e.g., "2.7,3.1" or "ts-6,ts-7")`
-        );
-      }
-
-      // Parse start and end values (supports multiple formats)
-      const parsedStart = parseTimeValue(parts[0], rootRange);
-      const parsedEnd = parseTimeValue(parts[1], rootRange);
-
-      // If parseTimeValue returns null, it's a timestamp name - look it up
-      startTimestamp =
-        parsedStart ??
-        (() => {
-          const ts = this._timestampManager.timestampForName(parts[0]);
-          if (ts === null) {
-            throw new Error(`Unknown timestamp name: "${parts[0]}"`);
-          }
-          return ts;
-        })();
-
-      endTimestamp =
-        parsedEnd ??
-        (() => {
-          const ts = this._timestampManager.timestampForName(parts[1]);
-          if (ts === null) {
-            throw new Error(`Unknown timestamp name: "${parts[1]}"`);
-          }
-          return ts;
-        })();
     }
+
+    // Split at comma for traditional range format
+    const parts = rangeName.split(',').map((s) => s.trim());
+    if (parts.length !== 2) {
+      throw new Error(
+        `Invalid range format: "${rangeName}". Expected a marker handle (e.g., "m-1") or two comma-separated values (e.g., "2.7,3.1" or "ts-6,ts-7")`
+      );
+    }
+    const start = this._resolveTimeValue(parts[0]);
+    const end = this._resolveTimeValue(parts[1]);
+    if (end < start) {
+      throw new Error(
+        `Invalid range "${rangeName}": it ends before it starts. Put the earlier time first.`
+      );
+    }
+    if (end === start) {
+      throw new Error(
+        `Invalid range "${rangeName}": it starts and ends at the same time.`
+      );
+    }
+    return { start, end, markerInfo: undefined };
+  }
+
+  /**
+   * Push a view range selection (commit a range). Accepts the same range specs
+   * as `_resolveRangeSpec`.
+   */
+  async pushViewRange(rangeName: string): Promise<ViewRangeResult> {
+    const state = this._store.getState();
+    const rootRange = getProfileRootRange(state);
+    const zeroAt = rootRange.start;
+
+    const {
+      start: startTimestamp,
+      end: endTimestamp,
+      markerInfo,
+    } = this._resolveRangeSpec(rangeName);
 
     // Warn if the requested range extends outside the profile bounds
     let warning: string | undefined;
@@ -540,7 +555,8 @@ export class ProfileQuerier {
     // Calculate duration
     const duration = endTimestamp - startTimestamp;
 
-    const message = `Pushed view range: ${startName} (${this._timestampManager.timestampString(startTimestamp)}) to ${endName} (${this._timestampManager.timestampString(endTimestamp)})`;
+    const range = { start: startTimestamp, end: endTimestamp };
+    const message = `Pushed view range: ${startName} (${this._timestampManager.timestampString(startTimestamp, range)}) to ${endName} (${this._timestampManager.timestampString(endTimestamp, range)})`;
 
     return {
       type: 'view-range',
@@ -586,7 +602,8 @@ export class ProfileQuerier {
     const startName = this._timestampManager.nameForTimestamp(absoluteStart);
     const endName = this._timestampManager.nameForTimestamp(absoluteEnd);
 
-    const message = `Popped view range: ${startName} (${this._timestampManager.timestampString(absoluteStart)}) to ${endName} (${this._timestampManager.timestampString(absoluteEnd)})`;
+    const range = { start: absoluteStart, end: absoluteEnd };
+    const message = `Popped view range: ${startName} (${this._timestampManager.timestampString(absoluteStart, range)}) to ${endName} (${this._timestampManager.timestampString(absoluteEnd, range)})`;
 
     return {
       type: 'view-range',
@@ -623,7 +640,7 @@ export class ProfileQuerier {
           end: rootRange.end,
           endName,
         },
-        message: `Already at full profile view: ${startName} (${this._timestampManager.timestampString(rootRange.start)}) to ${endName} (${this._timestampManager.timestampString(rootRange.end)})`,
+        message: `Already at full profile view: ${startName} (${this._timestampManager.timestampString(rootRange.start, rootRange)}) to ${endName} (${this._timestampManager.timestampString(rootRange.end, rootRange)})`,
       };
     }
 
@@ -634,7 +651,7 @@ export class ProfileQuerier {
     const startName = this._timestampManager.nameForTimestamp(rootRange.start);
     const endName = this._timestampManager.nameForTimestamp(rootRange.end);
 
-    const message = `Cleared all view ranges, returned to full profile: ${startName} (${this._timestampManager.timestampString(rootRange.start)}) to ${endName} (${this._timestampManager.timestampString(rootRange.end)})`;
+    const message = `Cleared all view ranges, returned to full profile: ${startName} (${this._timestampManager.timestampString(rootRange.start, rootRange)}) to ${endName} (${this._timestampManager.timestampString(rootRange.end, rootRange)})`;
 
     return {
       type: 'view-range',
@@ -1530,7 +1547,6 @@ export class ProfileQuerier {
     const hasResource = (funcFlags & FuncFlag.HasResource) !== 0;
 
     let resource: FunctionInfoResult['resource'];
-    let library: FunctionInfoResult['library'];
 
     if (hasResource) {
       const resourceIndex = funcTable.resource[funcIndex];
@@ -1540,22 +1556,22 @@ export class ProfileQuerier {
       };
     }
 
-    const lib = getAnyLibForFunc(
+    const libraries = getLibsForFunc(
       funcIndex,
       profile.shared.frameTable,
       profile.libs
-    );
-    if (lib) {
-      library = {
-        name: lib.name,
-        path: lib.path,
-        debugName: lib.debugName,
-        debugPath: lib.debugPath,
-        breakpadId: lib.breakpadId,
-      };
-    }
+    ).map((lib) => ({
+      name: lib.name,
+      path: lib.path,
+      debugName: lib.debugName,
+      debugPath: lib.debugPath,
+      breakpadId: lib.breakpadId,
+    }));
 
-    const fullName = lib ? `${lib.name}!${funcName}` : funcName;
+    // The libs of a func share its library resource, so they also share a
+    // name, and the first one gives the same prefix as any other.
+    const fullName =
+      libraries.length > 0 ? `${libraries[0].name}!${funcName}` : funcName;
 
     return {
       type: 'function-info',
@@ -1566,7 +1582,7 @@ export class ProfileQuerier {
       isJS,
       relevantForJS,
       resource,
-      library,
+      libraries,
       categoryBreakdown: collectFunctionCategoryBreakdowns(
         this._store,
         this._threadMap,

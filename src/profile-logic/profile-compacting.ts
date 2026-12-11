@@ -64,22 +64,19 @@ type TypedColumnDescription<TCol> =
 type ColumnDescription<TCol> =
   | TypedColumnDescription<TCol>
   | (null extends (TCol extends Array<infer E> ? E : never)
-      ?
-          | { type: 'INDEX_REF_OR_NULL'; referencedTable: TableCompactionState }
-          | { type: 'NO_REF' }
+      ? | { type: 'INDEX_REF_OR_NULL'; referencedTable: TableCompactionState }
+        | { type: 'NO_REF' }
       : Int32Array<ArrayBuffer> extends TCol
-        ?
-            | { type: 'INDEX_REF_INT32'; referencedTable: TableCompactionState }
-            | {
-                type: 'INDEX_REF_INT32_GATED_BY_FLAG';
-                referencedTable: TableCompactionState;
-                flagBit: number;
-              }
-            | { type: 'SELF_RELATIVE_PARENT' }
-            | { type: 'NO_REF' }
-        :
-            | { type: 'INDEX_REF'; referencedTable: TableCompactionState }
-            | { type: 'NO_REF' });
+        ? | { type: 'INDEX_REF_INT32'; referencedTable: TableCompactionState }
+          | {
+              type: 'INDEX_REF_INT32_GATED_BY_FLAG';
+              referencedTable: TableCompactionState;
+              flagBit: number;
+            }
+          | { type: 'SELF_RELATIVE_PARENT' }
+          | { type: 'NO_REF' }
+        : | { type: 'INDEX_REF'; referencedTable: TableCompactionState }
+          | { type: 'NO_REF' });
 
 type TableDescription<T> = {
   [

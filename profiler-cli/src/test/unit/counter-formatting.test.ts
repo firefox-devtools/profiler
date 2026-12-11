@@ -210,8 +210,27 @@ describe('formatCounterInfoResult', function () {
         rangeEnd: 200,
       })
     );
-    expect(output).toContain('Time span: 91.810ms');
-    expect(output).not.toContain('82.610ms'); // 91.81 - 9.2, if subtracted twice
+    expect(output).toContain('Time span: 0.092s → 0.200s');
+    expect(output).not.toContain('0.083s'); // 91.81 - 9.2, if subtracted twice
+  });
+
+  it('renders the time span with a precision that follows the view', function () {
+    const output = formatCounterInfoResult(
+      makeInfo({
+        context: {
+          ...createContext(),
+          currentViewRange: {
+            start: 91,
+            startName: 'ts-1',
+            end: 92,
+            endName: 'ts-2',
+          },
+        },
+        rangeStart: 91.2346,
+        rangeEnd: 91.8111,
+      })
+    );
+    expect(output).toContain('Time span: 0.091235s → 0.091811s');
   });
 
   it('shows a CO2e estimate next to a stat when present', function () {

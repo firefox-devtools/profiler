@@ -60,9 +60,9 @@ import type { StartEndRange } from 'firefox-profiler/types';
 import { assertExhaustiveCheck } from 'firefox-profiler/utils/types';
 import { truncateFunctionName } from '../../src/profile-query/function-list';
 import { describeSpec } from '../../src/profile-query/filter-stack';
+import { createViewTimestampFormatter } from '../../src/profile-query/timestamps';
 import {
   formatTimestamp as formatDuration,
-  formatSeconds,
   formatBytes,
 } from 'firefox-profiler/utils/format-numbers';
 
@@ -93,14 +93,9 @@ function createTimestampFormatter(context: {
   currentViewRange: StartEndRange | null;
   rootRange: StartEndRange;
 }) {
-  const range = context.currentViewRange ?? context.rootRange;
-  // Resolve a thousandth of the view, with at least millisecond precision
-  // and a nanosecond floor to avoid exposing floating-point noise.
-  const precision = Math.max(
-    0.000001,
-    Math.min(1, (range.end - range.start) / 1000)
+  return createViewTimestampFormatter(
+    context.currentViewRange ?? context.rootRange
   );
-  return (time: number) => formatSeconds(time, 5, 3, precision);
 }
 
 /**
@@ -393,17 +388,17 @@ Function ${result.functionHandle}:
     output += `\n  Resource: ${result.resource.name}`;
   }
 
-  if (result.library) {
-    output += `\n  Library: ${result.library.name}`;
-    output += `\n  Library path: ${result.library.path}`;
-    if (result.library.debugName) {
-      output += `\n  Debug name: ${result.library.debugName}`;
+  for (const library of result.libraries) {
+    output += `\n  Library: ${library.name}`;
+    output += `\n  Library path: ${library.path}`;
+    if (library.debugName) {
+      output += `\n  Debug name: ${library.debugName}`;
     }
-    if (result.library.debugPath) {
-      output += `\n  Debug path: ${result.library.debugPath}`;
+    if (library.debugPath) {
+      output += `\n  Debug path: ${library.debugPath}`;
     }
-    if (result.library.breakpadId) {
-      output += `\n  Breakpad ID: ${result.library.breakpadId}`;
+    if (library.breakpadId) {
+      output += `\n  Breakpad ID: ${library.breakpadId}`;
     }
   }
 
@@ -1086,6 +1081,7 @@ export function formatCounterInfoResult(
   result: WithContext<CounterInfoResult>
 ): string {
   const contextHeader = formatContextHeader(result.context);
+  const formatTimestamp = createTimestampFormatter(result.context);
   const lines = [
     contextHeader,
     '',
@@ -1109,7 +1105,7 @@ export function formatCounterInfoResult(
   );
   if (result.rangeStart !== null && result.rangeEnd !== null) {
     lines.push(
-      `  Time span: ${formatDuration(result.rangeStart)} → ${formatDuration(result.rangeEnd)}`
+      `  Time span: ${formatTimestamp(result.rangeStart)} → ${formatTimestamp(result.rangeEnd)}`
     );
   }
   if (result.stats.length > 0) {
@@ -2368,6 +2364,7 @@ export function formatThreadPageLoadResult(
   result: WithContext<ThreadPageLoadResult>
 ): string {
   const lines: string[] = [formatContextHeader(result.context), ''];
+  const formatTimestamp = createTimestampFormatter(result.context);
 
   if (result.navigationTotal === 0) {
     lines.push(
@@ -2447,7 +2444,7 @@ export function formatThreadPageLoadResult(
         const drawPos = Math.min(pos, TIMELINE_WIDTH - 1);
         bar = '─'.repeat(Math.max(0, drawPos)) + '│';
       }
-      lines.push(`  ${label} ${handle}  ${bar}  ${formatDuration(m.timeMs)}`);
+      lines.push(`  ${label} ${handle}  ${bar}  ${formatTimestamp(m.timeMs)}`);
     }
   }
 
@@ -2535,7 +2532,7 @@ export function formatThreadPageLoadResult(
     const shown = result.jankPeriods.length;
     result.jankPeriods.forEach((jank, idx) => {
       lines.push(
-        `  Jank ${idx + 1} (${jank.markerHandle})   at ${formatDuration(jank.startMs)}   ${formatDuration(jank.durationMs)} duration   [${jank.startHandle} → ${jank.endHandle}]`
+        `  Jank ${idx + 1} (${jank.markerHandle})   at ${formatTimestamp(jank.startMs)}   ${formatDuration(jank.durationMs)} duration   [${jank.startHandle} → ${jank.endHandle}]`
       );
 
       if (jank.topFunctions.length > 0) {

@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import classNames from 'classnames';
 
 import { SourceView } from '../shared/SourceView';
@@ -12,9 +12,9 @@ import { ResizableWithSplitter } from '../shared/ResizableWithSplitter';
 import { AssemblyViewToggleButton } from './AssemblyViewToggleButton';
 import { PrettyPrintToggleButton } from './PrettyPrintToggleButton';
 import { AssemblyViewNativeSymbolNavigator } from './AssemblyViewNativeSymbolNavigator';
-import { IonGraphView } from '../shared/IonGraphView';
 import { CodeLoadingOverlay } from './CodeLoadingOverlay';
 import { CodeErrorOverlay } from './CodeErrorOverlay';
+import { LocalizedErrorBoundary } from './ErrorBoundary';
 import {
   getSourceViewScrollGeneration,
   getSourceViewScrollToLineNumber,
@@ -42,7 +42,10 @@ import {
   getSourceViewFormatDialect,
   getSourceViewFormatting,
 } from 'firefox-profiler/selectors/code';
-import type { SourceViewFormatting } from 'firefox-profiler/profile-logic/js-format/formatted-source';
+import type {
+  SourceViewFormatting,
+  FormattedLineLabels,
+} from 'firefox-profiler/profile-logic/js-format/formatted-source';
 import {
   getSourceViewFile,
   getSourceViewStartLine,
@@ -64,6 +67,12 @@ import type { CodeErrorOverlayProps } from './CodeErrorOverlay';
 import { Localized } from '@fluent/react';
 
 import './BottomBox.css';
+
+const IonGraphView = lazy(() =>
+  import('../shared/IonGraphView').then((module) => ({
+    default: module.IonGraphView,
+  }))
+);
 
 type StateProps = {
   readonly isFullscreen: boolean;
@@ -98,6 +107,7 @@ type Props = ConnectedProps<{}, StateProps, DispatchProps>;
 
 type DisplayedLines = {
   formattedLines: string[] | null;
+  formattedLineLabels: FormattedLineLabels | null;
   startLine: number;
   scrollToLineNumber?: number;
   highlightedLine: number | null;
@@ -119,14 +129,16 @@ function _getDisplayedLines(
   if (formatting === null) {
     return {
       formattedLines: null,
+      formattedLineLabels: null,
       startLine,
       scrollToLineNumber,
       highlightedLine,
     };
   }
-  const { lines, mapPositionToLine } = formatting;
+  const { lines, mapPositionToLine, lineLabels } = formatting;
   return {
     formattedLines: lines,
+    formattedLineLabels: lineLabels,
     startLine: 1,
     scrollToLineNumber:
       scrollToLineNumber !== undefined
@@ -343,16 +355,30 @@ class BottomBoxImpl extends React.PureComponent<Props> {
           </div>
           <div className="bottom-sourceview-wrapper">
             {displayIonGraph ? (
-              <IonGraphView
-                timings={globalLineTimings}
-                sourceCode={sourceCode}
-              />
+              <Localized
+                id="BottomBox--ion-graph-error-boundary-message"
+                attrs={{ message: true }}
+              >
+                <LocalizedErrorBoundary
+                  key={sourceViewFile}
+                  message="Uh oh, some unknown error happened while displaying the IonGraph."
+                >
+                  <Suspense fallback={null}>
+                    <IonGraphView
+                      timings={globalLineTimings}
+                      sourceCode={sourceCode}
+                    />
+                  </Suspense>
+                </LocalizedErrorBoundary>
+              </Localized>
             ) : null}
             {displaySourceView ? (
               <SourceView
                 timings={globalLineTimings}
                 sourceCode={sourceCode}
                 formattedLines={sourceViewLines.formattedLines}
+                formattedLineLabels={sourceViewLines.formattedLineLabels}
+                canPrettyPrint={sourceViewCanPrettyPrint}
                 filePath={path}
                 scrollGeneration={sourceViewScrollGeneration}
                 scrollToLineNumber={sourceViewLines.scrollToLineNumber}
