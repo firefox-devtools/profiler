@@ -12,6 +12,37 @@ https://main--perf-html.netlify.app. Every pull request will be deployed as well
 separate domain, whose link will be added automatically to the PR:
 ![The link to the preview deployment is in the sections where checks are](images/netlify-link.png)
 
+## Automatic deploys of main to production
+
+Every push to `main` runs the
+[Auto-deploy to production](../.github/workflows/auto-deploy-production.yml)
+workflow, which merges `main` into `production` with
+[`.github/scripts/auto-deploy-production.mjs`](../.github/scripts/auto-deploy-production.mjs).
+
+The merge is skipped when the changes on `main` that aren't on `production` yet
+contain any of the following:
+
+- a new or changed string in `locales/en-US/app.ftl`. Comments and removed
+  strings don't count.
+- a different `GECKO_PROFILE_VERSION` or `PROCESSED_PROFILE_VERSION`.
+- a different version in `profiler-cli/package.json`.
+
+All the undeployed changes are checked, not only the latest push. So once one
+of these changes lands, nothing is deployed automatically anymore until the
+next [manual release](#the-release-step-by-step). The summary of each workflow
+run says what was deployed or why it wasn't.
+
+The automatic merge commits are titled `Deploy <COMMIT> automatically` and list
+the merged changes. The workflow pushes them with the deploy key stored in the
+`L10N_SYNC_SSH_KEY` secret, which needs to be allowed to push to the
+`production` branch.
+
+To see what the workflow would do right now, without changing anything:
+
+```
+node .github/scripts/auto-deploy-production.mjs --dry-run --remote upstream
+```
+
 ## The release, step by step
 
 A release happens in this order. The first two steps land on `main` **before**
