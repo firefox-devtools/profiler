@@ -2297,28 +2297,39 @@ async function announceDeployment(
 }
 
 /**
- * Describe the deployment at the tip of production for the steps that follow
- * its merge.
+ * Describe the latest deployment that this script merged into production, for
+ * the steps that follow its merge. The automatic deployments that were merged
+ * after it are skipped.
  */
 function findProductionDeployment(upstream: string): {
   deployment: DeploymentResult;
   cliPlan: CliDeploymentPlan;
 } {
   const production = `${upstream}/production`;
+  const deploymentMerge = gitOutput(
+    'log',
+    '--first-parent',
+    '-1',
+    '--format=%H',
+    '--extended-regexp',
+    '--grep=^Deploy .+ \\(#[0-9]+\\)$',
+    production
+  );
+  if (!deploymentMerge) {
+    throw new Error(`${production} has no deployment merge commit.`);
+  }
   const [mergeCommit, previousProduction, commit] = gitOutput(
     'rev-list',
     '--parents',
     '-n',
     '1',
-    production
+    deploymentMerge
   ).split(' ');
   const date = /^Deploy (.+) \(#\d+\)$/.exec(
-    gitOutput('log', '-1', '--format=%s', production)
+    gitOutput('log', '-1', '--format=%s', deploymentMerge)
   )?.[1];
   if (!commit || !date) {
-    throw new Error(
-      `The tip of ${production} is not a deployment merge commit.`
-    );
+    throw new Error(`${deploymentMerge} is not a deployment merge commit.`);
   }
   logAction(`Resuming the steps after the production merge ${mergeCommit}.`);
   const version = cliVersionAtRef(commit);
@@ -2326,7 +2337,7 @@ function findProductionDeployment(upstream: string): {
     deployment: {
       commit,
       mergeCommit,
-      body: gitOutput('log', '-1', '--format=%b', production),
+      body: gitOutput('log', '-1', '--format=%b', deploymentMerge),
       date,
       url: null,
     },
