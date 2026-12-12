@@ -101,7 +101,7 @@ export function generateHtmlPlugin(options) {
       const { outdir, publicPath } = build.initialOptions;
       build.initialOptions.metafile = true;
       build.onEnd((result) => {
-        const { entryPoint, templateHTML, filename } = options;
+        const { entryPoint, templateHTML, filename, preloadedLocale } = options;
         const metafile = result.metafile;
 
         if (!metafile?.outputs) {
@@ -126,6 +126,17 @@ export function generateHtmlPlugin(options) {
         }
 
         const headTags = [];
+
+        if (preloadedLocale) {
+          // LOCALE_FILE_PATHS is null when the files keep their names.
+          const localeFilePaths = JSON.parse(
+            build.initialOptions.define?.LOCALE_FILE_PATHS ?? 'null'
+          );
+          const localePath =
+            localeFilePaths?.[preloadedLocale] ??
+            `/locales/${preloadedLocale}/app.ftl`;
+          headTags.push(`<link rel="preload" href="${localePath}" as="fetch">`);
+        }
 
         headTags.push(
           `<script src="${convertPath(mainBundlePath)}" type="module"></script>`

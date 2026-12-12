@@ -63,7 +63,8 @@ const RTL_LOCALES = ['ar', 'he', 'fa', 'ps', 'ur'];
  * Returns the locale and the ftl string grouped as an Array.
  */
 export async function fetchMessages(locale: string): Promise<[string, string]> {
-  const response = await fetch(`/locales/${locale}/app.ftl`, {
+  const path = LOCALE_FILE_PATHS?.[locale] ?? `/locales/${locale}/app.ftl`;
+  const response = await fetch(path, {
     // We want to be able to preload some files. However there are some
     // browser limitations when using preloading for fetched resources:
     // * ideally we'd just use "crossorigin" on the <link rel="preload">
@@ -78,6 +79,14 @@ export async function fetchMessages(locale: string): Promise<[string, string]> {
     // See https://bugs.chromium.org/p/chromium/issues/detail?id=1473611
     credentials: 'include',
   });
+  if (!response.ok) {
+    throw new Error(`Fetching ${path} failed with status ${response.status}`);
+  }
+  if (response.headers.get('Content-Type')?.startsWith('text/html')) {
+    // Netlify answers requests for missing files with index.html, for example
+    // for the file of a previous deploy.
+    throw new Error(`Fetching ${path} returned HTML`);
+  }
   const messages = await response.text();
   return [locale, messages];
 }

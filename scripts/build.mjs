@@ -9,26 +9,35 @@ import {
   getSourceMapWorkerPath,
   formatWorkerConfig,
   getFormatWorkerPath,
+  getMainBundlePlugins,
 } from './lib/esbuild-configs.mjs';
-import { cleanDist, saveMetafile } from './lib/build-utils.mjs';
+import {
+  cleanDist,
+  copyLocaleFilesWithHashes,
+  saveMetafile,
+} from './lib/build-utils.mjs';
 
 async function build() {
   cleanDist();
+  const isProduction = process.env.NODE_ENV === 'production';
 
   // Build the workers first so we can read their output paths from the
   // metafiles and inject them into the main bundle via SOURCE_MAP_WORKER_PATH
   // and FORMAT_WORKER_PATH.
-  const workerEntryNames =
-    process.env.NODE_ENV === 'production' ? '[name]-[hash]' : '[name]';
+  const workerEntryNames = isProduction ? '[name]-[hash]' : '[name]';
   const [workerResult, formatWorkerResult] = await Promise.all([
     esbuild.build({ ...sourceMapWorkerConfig, entryNames: workerEntryNames }),
     esbuild.build({ ...formatWorkerConfig, entryNames: workerEntryNames }),
   ]);
 
+  const localeFilePaths = isProduction ? copyLocaleFilesWithHashes() : null;
+
   const buildResult = await esbuild.build({
     ...mainBundleConfig,
+    plugins: getMainBundlePlugins({ copyLocaleFiles: !isProduction }),
     define: {
       ...mainBundleConfig.define,
+      LOCALE_FILE_PATHS: JSON.stringify(localeFilePaths),
       SOURCE_MAP_WORKER_PATH: JSON.stringify(
         getSourceMapWorkerPath(workerResult.metafile)
       ),

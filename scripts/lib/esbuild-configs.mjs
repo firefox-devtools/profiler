@@ -60,6 +60,44 @@ const templateHTML = fs.readFileSync(
   'utf8'
 );
 
+/**
+ * The production build passes copyLocaleFiles: false, because it copies the
+ * locale files itself with hashed names.
+ */
+export function getMainBundlePlugins({ copyLocaleFiles }) {
+  return [
+    externalChromeUrlsPlugin(),
+    circularDependencyPlugin(),
+    wasmLoader(),
+    copy({
+      resolveFrom: projectRoot,
+      assets: [
+        { from: ['res/_headers'], to: ['dist'] },
+        { from: ['res/_redirects'], to: ['dist'] },
+        { from: ['res/contribute.json'], to: ['dist'] },
+        { from: ['res/robots.txt'], to: ['dist'] },
+        { from: ['res/service-worker-compat.js'], to: ['dist'] },
+        { from: ['res/img/favicon.png'], to: ['dist/res/img'] },
+        { from: ['docs-user/**/*'], to: ['dist/docs'] },
+        ...(copyLocaleFiles
+          ? [{ from: ['locales/**/*'], to: ['dist/locales'] }]
+          : []),
+        {
+          from: ['node_modules/source-map/lib/mappings.wasm'],
+          to: ['dist'],
+        },
+      ],
+    }),
+    generateHtmlPlugin({
+      filename: 'index.html',
+      entryPoint: 'src/index.tsx',
+      templateHTML,
+      // The app always fetches en-US, the fallback locale.
+      preloadedLocale: 'en-US',
+    }),
+  ];
+}
+
 export const mainBundleConfig = {
   ...baseConfig,
   format: 'esm',
@@ -85,38 +123,15 @@ export const mainBundleConfig = {
     // In production, build.mjs overrides this after building the worker first.
     SOURCE_MAP_WORKER_PATH: JSON.stringify('/source-map.worker.js'),
     FORMAT_WORKER_PATH: JSON.stringify('/format.worker.js'),
+    // Watched builds keep the locale file names. The one-off production
+    // build copies them with hashed names and overrides this.
+    LOCALE_FILE_PATHS: 'null',
     'process.env.ENABLE_SERVICE_WORKER': JSON.stringify(
       process.env.ENABLE_SERVICE_WORKER || 'true'
     ),
   },
   external: ['zlib'],
-  plugins: [
-    externalChromeUrlsPlugin(),
-    circularDependencyPlugin(),
-    wasmLoader(),
-    copy({
-      resolveFrom: projectRoot,
-      assets: [
-        { from: ['res/_headers'], to: ['dist'] },
-        { from: ['res/_redirects'], to: ['dist'] },
-        { from: ['res/contribute.json'], to: ['dist'] },
-        { from: ['res/robots.txt'], to: ['dist'] },
-        { from: ['res/service-worker-compat.js'], to: ['dist'] },
-        { from: ['res/img/favicon.png'], to: ['dist/res/img'] },
-        { from: ['docs-user/**/*'], to: ['dist/docs'] },
-        { from: ['locales/**/*'], to: ['dist/locales'] },
-        {
-          from: ['node_modules/source-map/lib/mappings.wasm'],
-          to: ['dist'],
-        },
-      ],
-    }),
-    generateHtmlPlugin({
-      filename: 'index.html',
-      entryPoint: 'src/index.tsx',
-      templateHTML,
-    }),
-  ],
+  plugins: getMainBundlePlugins({ copyLocaleFiles: true }),
 };
 
 // Source map worker bundle configuration.

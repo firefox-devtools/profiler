@@ -68,13 +68,21 @@ class AppLocalizationFetcher extends React.PureComponent<FetchProps> {
     // fetch more locales than necessary, so let's slice to that entry.
     const indexOfDefaultLocale = languages.indexOf(DEFAULT_LOCALE); // Guaranteed to be positive
     const localesToFetch = languages.slice(0, indexOfDefaultLocale + 1);
-    const fetchedMessages = await Promise.all(
-      localesToFetch.map(fetchMessages)
-    );
+    const results = await Promise.allSettled(localesToFetch.map(fetchMessages));
+    // Missing locales are skipped, so that the next locale is used instead,
+    // for example when we're offline and a locale isn't cached.
+    const fetchedMessages = [];
+    for (const result of results) {
+      if (result.status === 'fulfilled') {
+        fetchedMessages.push(result.value);
+      } else {
+        console.error(result.reason);
+      }
+    }
     const bundles = lazilyParsedBundles(fetchedMessages, pseudoStrategy);
     const localization = new ReactLocalization(bundles);
 
-    const primaryLocale = languages[0];
+    const primaryLocale = fetchedMessages[0]?.[0] ?? DEFAULT_LOCALE;
     const direction = getLocaleDirection(primaryLocale, pseudoStrategy);
     receiveL10n(localization, primaryLocale, direction);
   }

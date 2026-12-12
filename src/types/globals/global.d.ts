@@ -6,6 +6,9 @@
 declare const AVAILABLE_STAGING_LOCALES: string[] | null;
 declare const SOURCE_MAP_WORKER_PATH: string;
 declare const FORMAT_WORKER_PATH: string;
+// Maps each locale to the URL path of its FTL file. null if the files keep the
+// names they have in the repository.
+declare const LOCALE_FILE_PATHS: Record<string, string> | null;
 
 declare module '*.worker.js' {
   const content: string;
