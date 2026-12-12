@@ -127,7 +127,7 @@ import {
   toUint8OrUint16Array,
 } from 'firefox-profiler/utils/typed-arrays';
 import { bytesToBase64 } from 'firefox-profiler/utils/base64';
-import { ValueSummaryReader } from 'devtools-reps';
+import { ValueSummaryReader } from 'devtools-reps/reps/value-summary-reader.mjs';
 
 /**
  * Various helpers for dealing with the profile as a data structure.
