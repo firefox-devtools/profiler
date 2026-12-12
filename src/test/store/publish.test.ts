@@ -6,6 +6,7 @@ import {
   attemptToPublish,
   publishPanelOpened,
   encodeSanitizedProfile,
+  refreshSanitizedProfileEncodings,
   resetUploadState,
   updateSharingOption,
   updateSourceFilesToShare,
@@ -112,8 +113,18 @@ import type {
   UploadPhase,
 } from 'firefox-profiler/types';
 
-import { decompress } from 'firefox-profiler/utils/gz';
 import { unserializeProfileOfArbitraryFormat } from 'firefox-profiler/profile-logic/process-profile';
+import { decompress } from 'firefox-profiler/utils/gz';
+
+// jsdom's Blob has no arrayBuffer(), so go through a FileReader.
+function readBlob(blob: Blob): Promise<ArrayBuffer> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as ArrayBuffer);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsArrayBuffer(blob);
+  });
+}
 
 import { autoMockIndexedDB } from 'firefox-profiler/test/fixtures/mocks/indexeddb';
 autoMockIndexedDB();
@@ -248,30 +259,26 @@ describe('encodeSanitizedProfile', function () {
     const { profile } = getProfileFromTextSamples('A');
     const { dispatch } = storeWithProfile(profile);
 
-    const first = dispatch(encodeSanitizedProfile('upload'));
-    const second = dispatch(encodeSanitizedProfile('upload'));
+    const first = dispatch(encodeSanitizedProfile('upload', 'jslb'));
+    const second = dispatch(encodeSanitizedProfile('upload', 'jslb'));
 
-    expect(second.encodingPromise).toBe(first.encodingPromise);
-    await first.encodingPromise;
+    expect(second).toBe(first);
+    await first;
   });
 
   it('keeps a separate encoding per sharing mode', async function () {
     const { profile } = getProfileFromTextSamples('A');
     const { dispatch } = storeWithProfile(profile);
 
-    const download = dispatch(encodeSanitizedProfile('download'));
-    const upload = dispatch(encodeSanitizedProfile('upload'));
-    expect(upload.encodingPromise).not.toBe(download.encodingPromise);
+    const download = dispatch(encodeSanitizedProfile('download', 'jslb'));
+    const upload = dispatch(encodeSanitizedProfile('upload', 'jslb'));
+    expect(upload).not.toBe(download);
 
     // Reopening a panel reuses its own encoding instead of starting another.
-    expect(dispatch(encodeSanitizedProfile('download')).encodingPromise).toBe(
-      download.encodingPromise
-    );
-    expect(dispatch(encodeSanitizedProfile('upload')).encodingPromise).toBe(
-      upload.encodingPromise
-    );
+    expect(dispatch(encodeSanitizedProfile('download', 'jslb'))).toBe(download);
+    expect(dispatch(encodeSanitizedProfile('upload', 'jslb'))).toBe(upload);
 
-    await Promise.all([download.encodingPromise, upload.encodingPromise]);
+    await Promise.all([download, upload]);
   });
 
   it("never gives a sharing mode the other mode's encoded profile", async function () {
@@ -287,23 +294,81 @@ describe('encodeSanitizedProfile', function () {
     const { dispatch, getState } = storeWithProfile(profile);
 
     dispatch(updateSharingOption('upload', 'includeUrls', true));
-    await dispatch(encodeSanitizedProfile('upload')).encodingPromise;
-    expect(getSanitizedProfileEncodingState(getState(), 'upload').phase).toBe(
-      'DONE'
-    );
-    expect(getSanitizedProfileEncodingState(getState(), 'download').phase).toBe(
-      'INITIAL'
-    );
+    await dispatch(encodeSanitizedProfile('upload', 'jslb'));
+    expect(
+      getSanitizedProfileEncodingState(getState(), 'upload', 'jslb').phase
+    ).toBe('DONE');
+    expect(
+      getSanitizedProfileEncodingState(getState(), 'download', 'jslb').phase
+    ).toBe('INITIAL');
 
-    await dispatch(encodeSanitizedProfile('download')).encodingPromise;
+    await dispatch(encodeSanitizedProfile('download', 'jslb'));
     const getEncodedBlob = (mode: SharingMode) => {
-      const encodingState = getSanitizedProfileEncodingState(getState(), mode);
+      const encodingState = getSanitizedProfileEncodingState(
+        getState(),
+        mode,
+        'jslb'
+      );
       if (encodingState.phase !== 'DONE') {
         throw new Error(`Expected the ${mode} encoding to be DONE.`);
       }
       return encodingState.profileData;
     };
     expect(getEncodedBlob('download')).not.toBe(getEncodedBlob('upload'));
+  });
+
+  it('encodes the json format as gzipped JSON', async function () {
+    const { profile } = getProfileFromTextSamples('A');
+    const { dispatch } = storeWithProfile(profile);
+
+    const result = await dispatch(encodeSanitizedProfile('download', 'json'));
+    if (result.type !== 'SUCCESS') {
+      throw new Error('Expected the encoding to succeed.');
+    }
+    const bytes = await decompress(
+      new Uint8Array(await readBlob(result.profileData))
+    );
+    const json = JSON.parse(new TextDecoder().decode(bytes));
+    expect(json.meta.version).toBe(profile.meta.version);
+  });
+
+  it('only keeps the JSON encoding up to date once something asked for it', async function () {
+    const { profile } = getProfileFromTextSamples('A');
+    profile.pages = [
+      {
+        tabID: 1,
+        innerWindowID: 1,
+        url: 'https://example.com/private-page',
+        embedderInnerWindowID: 0,
+      },
+    ];
+    const { dispatch, getState } = storeWithProfile(profile);
+    const getJsonState = () =>
+      getSanitizedProfileEncodingState(getState(), 'download', 'json');
+
+    dispatch(refreshSanitizedProfileEncodings('download'));
+    expect(getJsonState().phase).toBe('INITIAL');
+
+    await dispatch(encodeSanitizedProfile('download', 'json'));
+    const jsonState = getJsonState();
+    if (jsonState.phase !== 'DONE') {
+      throw new Error('Expected the JSON encoding to be DONE.');
+    }
+
+    const { includeUrls } = getCheckedSharingOptions(getState(), 'download');
+    dispatch(updateSharingOption('download', 'includeUrls', !includeUrls));
+    dispatch(refreshSanitizedProfileEncodings('download'));
+    const refreshedJsonState = getJsonState();
+    if (refreshedJsonState.phase !== 'ENCODING') {
+      throw new Error('Expected the JSON encoding to have started again.');
+    }
+    expect(refreshedJsonState.sanitizedProfile).not.toBe(
+      jsonState.sanitizedProfile
+    );
+    await Promise.all([
+      refreshedJsonState.encodingPromise,
+      dispatch(encodeSanitizedProfile('download', 'jslb')),
+    ]);
   });
 });
 
@@ -798,17 +863,7 @@ describe('attemptToPublish', function () {
         uploadedData,
         'Expected the upload to have been started.'
       ) as Blob;
-      // jsdom's Blob has no arrayBuffer(), so go through a FileReader.
-      const buffer = await new Promise<ArrayBuffer>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result as ArrayBuffer);
-        reader.onerror = () => reject(reader.error);
-        reader.readAsArrayBuffer(blob);
-      });
-      const json = new TextDecoder().decode(
-        await decompress(new Uint8Array(buffer))
-      );
-      return unserializeProfileOfArbitraryFormat(json);
+      return unserializeProfileOfArbitraryFormat(await readBlob(blob));
     }
 
     return {
@@ -1207,7 +1262,8 @@ describe('attemptToPublish', function () {
         ]);
         const encodingState = getSanitizedProfileEncodingState(
           getState(),
-          'download'
+          'download',
+          'jslb'
         );
         expect(encodingState).toMatchObject({
           phase: 'ENCODING',
@@ -1220,7 +1276,11 @@ describe('attemptToPublish', function () {
 
       async function waitForEncodings(state: State) {
         for (const mode of ['download', 'upload'] as const) {
-          const encodingState = getSanitizedProfileEncodingState(state, mode);
+          const encodingState = getSanitizedProfileEncodingState(
+            state,
+            mode,
+            'jslb'
+          );
           if (encodingState.phase === 'ENCODING') {
             await encodingState.encodingPromise;
           }
@@ -1259,7 +1319,7 @@ describe('attemptToPublish', function () {
 
         const fetchPromise = dispatch(fetchSourceFilesToShare('upload'));
         // The Save panel gets opened while the Share panel's fetch runs.
-        dispatch(encodeSanitizedProfile('download'));
+        dispatch(encodeSanitizedProfile('download', 'jslb'));
         resolveFetch(NATIVE_SOURCE);
         await fetchPromise;
 
@@ -1271,7 +1331,7 @@ describe('attemptToPublish', function () {
           NATIVE_SOURCE
         );
         expect(
-          getSanitizedProfileEncodingState(getState(), 'download')
+          getSanitizedProfileEncodingState(getState(), 'download', 'jslb')
         ).toMatchObject({ sanitizedProfile: downloadProfile });
         await waitForEncodings(getState());
       });

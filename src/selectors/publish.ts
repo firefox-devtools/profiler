@@ -80,6 +80,7 @@ import type {
   SourceFileTreeNode,
   OfferedSourceSharingPreset,
   SourceSharingPreset,
+  PublishProfileFormat,
 } from 'firefox-profiler/types';
 import { getThreadSelectors } from './per-thread';
 
@@ -104,7 +105,10 @@ export const getCheckedSharingOptions: DangerousSelectorWithArguments<
   SharingMode
 > = (state, mode) => getPublishState(state).checkedSharingOptions[mode];
 
-export const getFilenameString: Selector<string> = createSelector(
+/**
+ * The file name for a saved profile, without the extension.
+ */
+export const getFilenameStem: Selector<string> = createSelector(
   getProfile,
   getProfileRootRange,
   (profile, rootRange) => {
@@ -122,8 +126,7 @@ export const getFilenameString: Selector<string> = createSelector(
     const min = pad(date.getMinutes());
     const dateString = `${year}-${month}-${day} ${hour}.${min}`;
 
-    // Return the final file name
-    return `${product} ${dateString} profile.json`;
+    return `${product} ${dateString} profile`;
   }
 );
 
@@ -688,16 +691,34 @@ export const getSanitizedProfile: DangerousSelectorWithArguments<
   )
 );
 
-export const getSanitizedProfileEncodingState: DangerousSelectorWithArguments<
-  SanitizedProfileEncodingState,
-  SharingMode
-> = (state, mode) => getPublishState(state).sanitizedProfileEncodingState[mode];
+export function getSanitizedProfileEncodingState(
+  state: State,
+  mode: SharingMode,
+  format: PublishProfileFormat
+): SanitizedProfileEncodingState {
+  return getPublishState(state).sanitizedProfileEncodingState[mode][format];
+}
 
 export const getUploadState: Selector<UploadState> = (state) =>
   getPublishState(state).upload;
 
 export const getUploadPhase: Selector<UploadPhase> = (state) =>
   getUploadState(state).phase;
+
+/**
+ * The options of the share panel stay fixed while its upload is running. The
+ * save panel has its own options, which the upload doesn't use.
+ */
+export const getAreSharingOptionsLocked: DangerousSelectorWithArguments<
+  boolean,
+  SharingMode
+> = (state, mode) => {
+  const uploadPhase = getUploadPhase(state);
+  return (
+    mode === 'upload' &&
+    (uploadPhase === 'uploading' || uploadPhase === 'compressing')
+  );
+};
 
 export const getUploadGeneration: Selector<number> = (state) =>
   getUploadState(state).generation;

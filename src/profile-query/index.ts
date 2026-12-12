@@ -70,7 +70,7 @@ import {
 import { assertExhaustiveCheck } from 'firefox-profiler/utils/types';
 import { encodeProfileForFilename } from 'firefox-profiler/profile-logic/profile-file-encoding';
 import {
-  getFilenameString,
+  getFilenameStem,
   getCheckedSharingOptions,
   getSanitizedProfile,
 } from 'firefox-profiler/selectors/publish';
@@ -755,7 +755,7 @@ export class ProfileQuerier {
 
     let outPath = absPath;
     if (targetStat?.isDirectory()) {
-      outPath = path.join(absPath, `${getFilenameString(state)}.gz`);
+      outPath = path.join(absPath, `${getFilenameStem(state)}.json.gz`);
     } else if (wantsDirectory) {
       throw new Error(`Directory not found: ${absPath}`);
     } else if (!fs.statSync(path.dirname(absPath), { throwIfNoEntry: false })) {

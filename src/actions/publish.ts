@@ -77,12 +77,15 @@ import type {
   ProfileIndexTranslationMaps,
   ProfileEncodingResult,
   SharingMode,
+  PublishProfileFormat,
   IndexIntoSourceTable,
   OfferedSourceSharingPreset,
   SourceCodeExclusion,
 } from 'firefox-profiler/types';
-import { compress } from 'firefox-profiler/utils/gz';
-import { serializeProfileToJsonString } from 'firefox-profiler/profile-logic/process-profile';
+import {
+  encodeProfile,
+  type ProfileFileFormat,
+} from 'firefox-profiler/profile-logic/profile-file-encoding';
 
 export function publishPanelOpened(mode: SharingMode): ThunkAction<void> {
   return (dispatch, getState) => {
@@ -128,12 +131,14 @@ export function updateSourceFilesToShare(
 
 export function sanitizedProfileEncodingStarted(
   mode: SharingMode,
+  format: PublishProfileFormat,
   sanitizedProfile: Profile,
   encodingPromise: Promise<ProfileEncodingResult>
 ): Action {
   return {
     type: 'SANITIZED_PROFILE_ENCODING_STARTED',
     mode,
+    format,
     sanitizedProfile,
     encodingPromise,
   };
@@ -141,12 +146,14 @@ export function sanitizedProfileEncodingStarted(
 
 export function sanitizedProfileEncodingCompleted(
   mode: SharingMode,
+  format: PublishProfileFormat,
   sanitizedProfile: Profile,
   profileData: Blob
 ): Action {
   return {
     type: 'SANITIZED_PROFILE_ENCODING_COMPLETED',
     mode,
+    format,
     sanitizedProfile,
     profileData,
   };
@@ -154,12 +161,14 @@ export function sanitizedProfileEncodingCompleted(
 
 export function sanitizedProfileEncodingFailed(
   mode: SharingMode,
+  format: PublishProfileFormat,
   sanitizedProfile: Profile,
   error: Error
 ): Action {
   return {
     type: 'SANITIZED_PROFILE_ENCODING_FAILED',
     mode,
+    format,
     sanitizedProfile,
     error,
   };
@@ -323,11 +332,6 @@ function unwrapEncodedProfile(encodingResult: ProfileEncodingResult): Blob {
   return encodingResult.profileData;
 }
 
-export type InflightProfileEncoding = {
-  sanitizedProfile: Profile;
-  encodingPromise: Promise<ProfileEncodingResult>;
-};
-
 /**
  * Kick off "encoding" of the sanitized profile. Specifically this means:
  * - Compute the sanitized profile
@@ -336,7 +340,7 @@ export type InflightProfileEncoding = {
  *
  * The asynchronous compression can take a few seconds, so we kick it off
  * immediately when the download or share panel is opened. The in-flight
- * compression is tracked in the redux state, so opening the other panel or
+ * compression is tracked in the redux state, so reopening the panel or
  * pressing Upload reuses it (for the same sanitized profile) instead of
  * compressing again. The returned promise lets the caller wait on the
  * compressed result.
@@ -345,67 +349,106 @@ export type InflightProfileEncoding = {
  */
 export function encodeSanitizedProfile(
   mode: SharingMode,
+  format: PublishProfileFormat,
   // The state to take the profile from, when it isn't the current one.
   stateToShare: State | null = null
-): ThunkAction<InflightProfileEncoding> {
-  return (dispatch, getState): InflightProfileEncoding => {
+): ThunkAction<Promise<ProfileEncodingResult>> {
+  return (dispatch, getState): Promise<ProfileEncodingResult> => {
     const state = getState();
     const sanitizedProfile = getSanitizedProfile(
       stateToShare ?? state,
       mode
     ).profile;
 
-    const encodingState = getSanitizedProfileEncodingState(state, mode);
+    const encodingState = getSanitizedProfileEncodingState(state, mode, format);
     if (
       encodingState.phase === 'ENCODING' &&
       encodingState.sanitizedProfile === sanitizedProfile
     ) {
       // A compression for this profile is already in-flight; reuse it.
-      return {
-        sanitizedProfile,
-        encodingPromise: encodingState.encodingPromise,
-      };
+      return encodingState.encodingPromise;
     }
     if (
       encodingState.phase === 'DONE' &&
       encodingState.sanitizedProfile === sanitizedProfile
     ) {
       // We already have an encoded version of this profile in our state! Use it.
-      return {
-        sanitizedProfile,
-        encodingPromise: Promise.resolve({
-          type: 'SUCCESS',
-          profileData: encodingState.profileData,
-        }),
-      };
+      return Promise.resolve({
+        type: 'SUCCESS',
+        profileData: encodingState.profileData,
+      });
     }
 
     // Kick off a new encoding for this profile. Don't await the promise,
-    // just return it as part of the InflightProfileEncoding.
+    // just hand it back to the caller.
     const encodingPromise: Promise<ProfileEncodingResult> = (async function () {
       // Yield so the ENCODING phase (dispatched below) is in the store before a
       // synchronous failure here could dispatch FAILED, which the reducer drops.
       await Promise.resolve();
       try {
-        const gzipData = await compress(
-          serializeProfileToJsonString(sanitizedProfile)
+        const gzipData = await encodeProfile(
+          sanitizedProfile,
+          _getProfileFileFormat(format)
         );
         const blob = new Blob([gzipData], { type: 'application/octet-binary' });
         dispatch(
-          sanitizedProfileEncodingCompleted(mode, sanitizedProfile, blob)
+          sanitizedProfileEncodingCompleted(
+            mode,
+            format,
+            sanitizedProfile,
+            blob
+          )
         );
         return { type: 'SUCCESS', profileData: blob };
       } catch (error) {
-        dispatch(sanitizedProfileEncodingFailed(mode, sanitizedProfile, error));
+        dispatch(
+          sanitizedProfileEncodingFailed(mode, format, sanitizedProfile, error)
+        );
         console.error('Error while compressing the profile data', error);
         return { type: 'ERROR', error };
       }
     })();
 
     dispatch(
-      sanitizedProfileEncodingStarted(mode, sanitizedProfile, encodingPromise)
+      sanitizedProfileEncodingStarted(
+        mode,
+        format,
+        sanitizedProfile,
+        encodingPromise
+      )
     );
-    return { sanitizedProfile, encodingPromise };
+    return encodingPromise;
+  };
+}
+
+function _getProfileFileFormat(
+  format: PublishProfileFormat
+): ProfileFileFormat {
+  switch (format) {
+    case 'jslb':
+      return 'jslb-gz';
+    case 'json':
+      return 'json-gz';
+    default:
+      throw assertExhaustiveCheck(format);
+  }
+}
+
+/**
+ * Bring the panel's encodings up to date after its sanitized profile changed.
+ * The JSON encoding is only kept up to date once something asked for it.
+ */
+export function refreshSanitizedProfileEncodings(
+  mode: SharingMode
+): ThunkAction<void> {
+  return (dispatch, getState) => {
+    dispatch(encodeSanitizedProfile(mode, 'jslb'));
+    if (
+      getSanitizedProfileEncodingState(getState(), mode, 'json').phase !==
+      'INITIAL'
+    ) {
+      dispatch(encodeSanitizedProfile(mode, 'json'));
+    }
   };
 }
 
@@ -441,7 +484,7 @@ export function turnOnSourceCodeSharing(
       return false;
     }
     dispatch(updateSourceFilesToShare(mode, filesForPresets[preset], preset));
-    dispatch(encodeSanitizedProfile(mode));
+    dispatch(refreshSanitizedProfileEncodings(mode));
     return true;
   };
 }
@@ -499,7 +542,7 @@ export function includeExcludedSourceCode(
         )
       );
     }
-    dispatch(encodeSanitizedProfile(mode));
+    dispatch(refreshSanitizedProfileEncodings(mode));
   };
 }
 
@@ -584,7 +627,7 @@ export function fetchSourceFilesToShare(
 
     // The profile to share has changed, even after a cancellation since the
     // fetches that were in flight still landed in the cache.
-    dispatch(encodeSanitizedProfile(mode));
+    dispatch(refreshSanitizedProfileEncodings(mode));
     if (isCancelled()) {
       return { wasCancelled: true };
     }
@@ -665,10 +708,9 @@ export function attemptToPublish(): ThunkAction<Promise<boolean>> {
         code: getState().code,
       };
       const sanitizedInformation = getSanitizedProfile(stateToShare, 'upload');
-      const profileEncoding = dispatch(
-        encodeSanitizedProfile('upload', stateToShare)
+      const encodingResult = await dispatch(
+        encodeSanitizedProfile('upload', 'jslb', stateToShare)
       );
-      const encodingResult = await profileEncoding.encodingPromise;
 
       // The previous line was async, check to make sure that this request is still valid.
       // The upload could have been aborted while we were compressing the data.
