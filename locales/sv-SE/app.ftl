@@ -836,6 +836,14 @@ MenuButtons--publish--source-code-status-without-size =
         [one] { $fileCount } fil.
        *[other] { $fileCount } filer.
     }
+# The tooltip of an info icon at the end of the status line.
+# Variables:
+#   $unavailableCount (Number) - Number of listed files that can’t be loaded from here
+MenuButtons--publish--source-code-left-out-unavailable =
+    { $unavailableCount ->
+        [one] { $unavailableCount } fil kan inte läsas in härifrån. För att läsa in den krävs den webbläsare som registrerade profilen, eller en lokal symbolserver.
+       *[other] { $unavailableCount } filer kan inte läsas in härifrån. För att läsa in dem krävs den webbläsare som registrerade profilen, eller en lokal symbolserver.
+    }
 
 ## The second status line under the file tree of the "Include source code"
 ## option, about the picked source files that haven't been loaded yet. They are
@@ -844,6 +852,29 @@ MenuButtons--publish--source-code-status-without-size =
 ## Variables:
 ##   $fileCount (Number) - Number of picked source files that haven't been loaded yet
 
+# Shown in the upload panel, followed by the "Load now" and "Leave out" buttons.
+MenuButtons--publish--source-code-status-to-load =
+    { $fileCount ->
+        [one] { $fileCount } fil kommer att läsas in när du laddar upp.
+       *[other] { $fileCount } filer kommer att läsas in när du laddar upp.
+    }
+# Shown in the save panel, followed by the "Load now" and "Leave out" buttons.
+MenuButtons--publish--source-code-status-to-load-when-saving =
+    { $fileCount ->
+        [one] { $fileCount } fil kommer att läsas in när du sparar.
+       *[other] { $fileCount } filer kommer att läsas in när du sparar.
+    }
+# A button that loads the picked files right away instead of when sharing.
+MenuButtons--publish--source-code-load-now = Läs in nu
+# A button that unchecks the picked files that aren't loaded yet, so that only
+# the ones already loaded are included.
+MenuButtons--publish--source-code-leave-out = Ta inte med
+# Shown while the picked files are being loaded, followed by a "Cancel" button.
+# Also shown in the upload progress while an upload waits for them.
+# Variables:
+#   $completedCount (Number) - Number of source files loaded so far
+#   $totalCount (Number) - Number of source files being loaded
+MenuButtons--publish--source-code-loading = Källfiler läses in… ({ $completedCount } av { $totalCount })
 # A button that stops loading the picked source files.
 MenuButtons--publish--source-code-cancel-load = Avbryt
 
@@ -1344,6 +1375,11 @@ BottomBox--show-fullscreen =
     .title = Helskärm
 SourceView--close-button =
     .title = Stäng källvyn
+# Displayed in the bottom box when the IonGraph view fails to load or render.
+# IonGraph is the name of a visualization of the IonMonkey JIT compiler graph and
+# shouldn't be translated.
+BottomBox--ion-graph-error-boundary-message =
+    .message = Hoppsan, ett okänt fel uppstod när IonGraph skulle visas.
 
 ## Find bar
 ## The find bar is opened with Ctrl+F or Cmd+F in the source view and in the
