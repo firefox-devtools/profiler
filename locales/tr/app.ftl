@@ -625,9 +625,11 @@ MenuButtons--publish--renderCheckbox-label-preference = Tercih değerlerini dahi
 MenuButtons--publish--renderCheckbox-label-private-browsing = Gizli gezinti pencerelerindeki verileri dahil et
 MenuButtons--publish--renderCheckbox-label-private-browsing-warning-image =
     .title = Bu profil gizli gezinti verileri içeriyor
+MenuButtons--publish--renderCheckbox-label-source-code = Kaynak kodunu dahil et
 MenuButtons--publish--share-performance-profile = Performans Profilini Paylaş
 MenuButtons--publish--reshare-performance-profile = Performans Profilini Yeniden Paylaş
 MenuButtons--publish--save-performance-profile = Performans profilini kaydet
+MenuButtons--publish--local-profile-description = Bu profil henüz yüklenmediğinden bu sekmeyi kapattığınızda kaybolacak. Profili saklamak için bilgisayarınıza kaydedin veya Paylaş seçeneğini kullanarak yükleyin.
 MenuButtons--publish--info-description = Profilinizi yükleyerek bağlantıya sahip herkesin erişmesini sağlayın.
 MenuButtons--publish--download-info-description = Bu profili bilgisayarınıza dosya olarak kaydedin.
 MenuButtons--publish--info-description-default = Varsayılan olarak kişisel verileriniz kaldırılır.
@@ -641,6 +643,110 @@ MenuButtons--publish--message-try-again = Yeniden dene
 MenuButtons--publish--save = Kaydet
 MenuButtons--publish--compressing = Sıkıştırılıyor…
 MenuButtons--publish--error-while-compressing = Sıkıştırma sırasında hata oluştu. Profil boyutunu küçültmek için bazı onay kutularının işaretini kaldırmayı deneyin.
+
+## Publish panel, "Include source code" option
+
+# The tooltip of the "Include source code" checkbox when it is disabled
+# because none of the files can be included.
+MenuButtons--publish--source-code-nothing-to-include =
+    .title = Bu profildeki kaynak dosyaların hiçbiri dahil edilemez. Dosya içerikleri profilde bulunmuyor ve buradan yüklenemiyor.
+
+## Shown above the file tree of the "Include source code" option.
+
+# The heading of a collapsible section below the "Include additional data"
+# checkboxes, which holds the options of the "Include source code" checkbox:
+# which source files to include, and whether they still have to be loaded.
+MenuButtons--publish--source-code-details-heading = Gömülü kaynak kodu
+# Shown next to a warning icon in the upload panel, since the uploaded profile
+# is public.
+MenuButtons--publish--source-code-rights-notice = Bu dosyaları herkes görebilecektir. Yalnızca paylaşma yetkiniz olan kodları ekleyin.
+# The file shown in the source view.
+MenuButtons--publish--source-code-preset-current-file = Geçerli dosya
+# The JavaScript files of web pages and extensions that ran on the threads
+# selected in the timeline, and the files their source maps produced. Leaves
+# out the browser's own code and native code.
+MenuButtons--publish--source-code-preset-web-code = Seçili iş parçacıklarındaki web kodu
+# The files with code that runs on the threads selected in the timeline.
+MenuButtons--publish--source-code-preset-selected-threads = Seçili iş parçacıklarındaki dosyalar
+MenuButtons--publish--source-code-preset-all-files = Tüm dosyalar
+# Not something the user can pick. It's shown as the selected option once the
+# user has edited the file tree so that it no longer matches any of the others.
+MenuButtons--publish--source-code-preset-custom = Özel
+
+## Shown above the file tree of the "Include source code" option, when some
+## source files can't be included because one of the "Include additional data"
+## options is unchecked. Each is followed by a button that checks that option.
+
+# A button that checks the "Include resource URLs and paths" option, so that the
+# source files of web pages and extensions can be included.
+MenuButtons--publish--source-code-include-urls = Kaynak URL’lerini dahil et
+# A button that checks the "Include extension information" option, so that the
+# source files of extensions can be included.
+MenuButtons--publish--source-code-include-extension = Uzantı bilgilerini dahil et
+
+## Shown in the size column of the file tree, in place of a size.
+
+# For files whose contents aren’t in the profiler yet. If picked, they are
+# loaded from a symbol server running on the user’s computer when sharing.
+MenuButtons--publish--source-code-from-symbol-server = Sembol sunucusundan
+# For directories whose files would be loaded from different places.
+MenuButtons--publish--source-code-not-loaded = Henüz yüklenmedi
+# For files that can't be included while the "Include resource URLs and paths"
+# option is unchecked, and for directories with such files.
+MenuButtons--publish--source-code-needs-urls = Kaynak URL’leri gerekli
+# For files that can't be included while the "Include extension information"
+# option is unchecked, and for directories with such files.
+MenuButtons--publish--source-code-needs-extension = Uzantı bilgisi gerekli
+# For files that couldn't be loaded during this session.
+MenuButtons--publish--source-code-file-load-failed = Yüklenemedi
+
+## The first status line under the file tree of the "Include source code"
+## option: how many source files are picked, and how much source code they add
+## to the shared profile. Picked files that haven't been loaded yet count as
+## files, but their size isn't known until they are loaded.
+## Variables:
+##   $fileCount (Number) - Number of picked source files
+##   $size (String) - Pretty-printed total size of the picked files that have been loaded, e.g. "12 kB"
+
+# When none of the picked files has been loaded yet, so there is no size.
+MenuButtons--publish--source-code-status-without-size =
+    { $fileCount ->
+        [one] { $fileCount } dosya.
+       *[other] { $fileCount } dosya.
+    }
+
+## The second status line under the file tree of the "Include source code"
+## option, about the picked source files that haven't been loaded yet. They are
+## loaded from the browser that recorded the profile, or from a symbol server
+## running on the user’s computer.
+## Variables:
+##   $fileCount (Number) - Number of picked source files that haven't been loaded yet
+
+# Shown in the upload panel, followed by the "Load now" and "Leave out" buttons.
+MenuButtons--publish--source-code-status-to-load =
+    { $fileCount ->
+        [one] Gönderdiğinizde { $fileCount } dosya yüklenecektir.
+       *[other] Gönderdiğinizde { $fileCount } dosya yüklenecektir.
+    }
+# Shown in the save panel, followed by the "Load now" and "Leave out" buttons.
+MenuButtons--publish--source-code-status-to-load-when-saving =
+    { $fileCount ->
+        [one] Kaydettiğinizde { $fileCount } dosya yüklenecektir.
+       *[other] Kaydettiğinizde { $fileCount } dosya yüklenecektir.
+    }
+# A button that loads the picked files right away instead of when sharing.
+MenuButtons--publish--source-code-load-now = Şimdi yükle
+# A button that unchecks the picked files that aren't loaded yet, so that only
+# the ones already loaded are included.
+MenuButtons--publish--source-code-leave-out = Dahil etme
+# Shown while the picked files are being loaded, followed by a "Cancel" button.
+# Also shown in the upload progress while an upload waits for them.
+# Variables:
+#   $completedCount (Number) - Number of source files loaded so far
+#   $totalCount (Number) - Number of source files being loaded
+MenuButtons--publish--source-code-loading = Kaynak dosyalar yükleniyor… ({ $completedCount } / { $totalCount })
+# A button that stops loading the picked source files.
+MenuButtons--publish--source-code-cancel-load = Vazgeç
 
 ## NetworkSettings
 ## This is used in the network chart.
@@ -1125,6 +1231,11 @@ BottomBox--show-fullscreen =
     .title = Tam ekran
 SourceView--close-button =
     .title = Kaynak görünümünü kapat
+# Displayed in the bottom box when the IonGraph view fails to load or render.
+# IonGraph is the name of a visualization of the IonMonkey JIT compiler graph and
+# shouldn't be translated.
+BottomBox--ion-graph-error-boundary-message =
+    .message = IonGraph görüntülenirken bilinmeyen bir hata oluştu.
 
 ## Find bar
 ## The find bar is opened with Ctrl+F or Cmd+F in the source view and in the
