@@ -38,6 +38,7 @@ import {
   deriveMarkersFromRawMarkerTable,
   correlateIPCMarkers,
   getMarkerTypesForDisplay,
+  computeTimeMarkerFieldsByDataType,
 } from './marker-data';
 import { computeStringIndexMarkerFieldsByDataType } from './marker-schema';
 import { ensureExists, getFirstItemFromSet } from '../utils/types';
@@ -297,7 +298,8 @@ export function mergeProfilesForDiffing(
     );
     thread.markers = adjustMarkerTimestamps(
       thread.markers,
-      startTimeAdjustment
+      startTimeAdjustment,
+      computeTimeMarkerFieldsByDataType(profile.meta.markerSchema)
     );
     thread.registerTime += startTimeAdjustment;
     thread.processStartupTime += startTimeAdjustment;

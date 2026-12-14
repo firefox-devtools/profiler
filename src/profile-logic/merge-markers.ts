@@ -4,6 +4,7 @@
 
 import { adjustMarkerTimestamps } from './process-profile';
 import { computeStringIndexMarkerFieldsByDataType } from './marker-schema';
+import { computeTimeMarkerFieldsByDataType } from './marker-data';
 import {
   getRawMarkerTableBuilderFromExisting,
   finishRawMarkerTableBuilder,
@@ -153,6 +154,10 @@ export function mergeMarkersFromProfile(
     source.meta.markerSchema
   );
 
+  const timeFieldsByDataType = computeTimeMarkerFieldsByDataType(
+    source.meta.markerSchema
+  );
+
   function translateData(data: MarkerPayload | null): MarkerPayload | null {
     if (data === null) {
       return null;
@@ -189,7 +194,11 @@ export function mergeMarkersFromProfile(
     const builder = getRawMarkerTableBuilderFromExisting(thread.markers);
     for (const sourceThread of sourceThreads) {
       mergedThreadNames.push(sourceThread.name);
-      const sourceMarkers = adjustMarkerTimestamps(sourceThread.markers, delta);
+      const sourceMarkers = adjustMarkerTimestamps(
+        sourceThread.markers,
+        delta,
+        timeFieldsByDataType
+      );
       for (let i = 0; i < sourceMarkers.length; i++) {
         builder.data.push(translateData(sourceMarkers.data[i]));
         builder.name.push(

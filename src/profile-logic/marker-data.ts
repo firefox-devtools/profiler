@@ -966,6 +966,29 @@ export function computeCombinedMarkerSchemaList(
 }
 
 /**
+ * Returns a map of marker schema name -> array of field keys, listing the
+ * fields with the `time` format. This takes the schemas from the profile and
+ * combines them with the front-end schemas. If a marker schema has no such
+ * fields, then we don't put an entry for it in the returned map.
+ */
+export function computeTimeMarkerFieldsByDataType(
+  markerSchemaFromProfile: MarkerSchema[]
+): Map<string, string[]> {
+  const timeMarkerFieldsByDataType = new Map<string, string[]>();
+  for (const { name, fields } of computeCombinedMarkerSchemaList(
+    markerSchemaFromProfile
+  )) {
+    const timeFields = fields
+      .filter((field) => field.format === 'time')
+      .map((field) => field.key);
+    if (timeFields.length !== 0) {
+      timeMarkerFieldsByDataType.set(name, timeFields);
+    }
+  }
+  return timeMarkerFieldsByDataType;
+}
+
+/**
  * Create a Set from the list, with the key being schema.name.
  */
 export function computeMarkerSchemaByName(
