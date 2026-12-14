@@ -72,6 +72,8 @@ profiler-cli marker stack <handle>         # Show full stack trace for a marker
 profiler-cli function expand <handle>      # Show full untruncated function name (e.g., f-123)
 profiler-cli function info <handle>        # Show detailed function information and category breakdown
 profiler-cli function annotate <handle>    # Show annotated source/assembly with timing data [--mode src|asm|all] [--context 2|file|N] [--symbol-server <url>]
+profiler-cli screenshot list               # List screenshot frames (m-N handles) by window [--range] [--at] [--search] [--limit]
+profiler-cli screenshot save [m-N...] -o <dir> # Save screenshots as image files into a directory [--range] [--at] [--search] [--all]
 profiler-cli zoom push <range>             # Push a zoom range (e.g., 2.7,3.1 or ts-g,ts-G or m-158)
 profiler-cli zoom pop                      # Pop the most recent zoom range
 profiler-cli zoom clear                    # Clear all zoom ranges (return to full profile)

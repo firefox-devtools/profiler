@@ -28,6 +28,7 @@ import {
   computeStringIndexMarkerFieldsByDataType,
   formatFromMarkerSchema,
   getLabelGetter,
+  getScreenshotImageData,
   isStringIndexFormat,
   isStringIndexMarkerField,
 } from 'firefox-profiler/profile-logic/marker-schema';
@@ -1501,6 +1502,8 @@ export function collectMarkerInfo(
     fields,
     schema: schemaInfo,
     stack,
+    isScreenshot:
+      getScreenshotImageData(marker.data, markerSchemaByName) !== null,
   };
 }
 

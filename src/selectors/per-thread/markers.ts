@@ -554,25 +554,43 @@ export function getMarkerSelectorsPerThread(
     getTimelineMarkerIndexesBySchemaLocation('timeline-screenshots');
 
   /**
+   * This groups the indexes of screenshot markers by their marker name, which
+   * identifies a screenshot track on this thread.
+   */
+  const getRangeFilteredScreenshotIndexesByName: Selector<
+    Map<string, MarkerIndex[]>
+  > = createSelector(
+    getMarkerGetter,
+    getRangeFilteredScreenshotMarkerIndexes,
+    (getMarker, markerIndexes) => {
+      const indexesByName = new Map<string, MarkerIndex[]>();
+      for (const markerIndex of markerIndexes) {
+        const { name } = getMarker(markerIndex);
+        let indexes = indexesByName.get(name);
+        if (indexes === undefined) {
+          indexes = [];
+          indexesByName.set(name, indexes);
+        }
+        indexes.push(markerIndex);
+      }
+      return indexesByName;
+    }
+  );
+
+  /**
    * This groups screenshot markers by their name.
    */
   const getRangeFilteredScreenshotsByName: Selector<Map<string, Marker[]>> =
     createSelector(
       getMarkerGetter,
-      getRangeFilteredScreenshotMarkerIndexes,
-      (getMarker, markerIndexes) => {
-        const screenshotsByName = new Map<string, Marker[]>();
-        for (const markerIndex of markerIndexes) {
-          const marker = getMarker(markerIndex);
-          let screenshots = screenshotsByName.get(marker.name);
-          if (screenshots === undefined) {
-            screenshots = [];
-            screenshotsByName.set(marker.name, screenshots);
-          }
-          screenshots.push(marker);
-        }
-        return screenshotsByName;
-      }
+      getRangeFilteredScreenshotIndexesByName,
+      (getMarker, indexesByName) =>
+        new Map(
+          Array.from(indexesByName, ([name, indexes]) => [
+            name,
+            indexes.map(getMarker),
+          ])
+        )
     );
 
   /**
@@ -812,6 +830,7 @@ export function getMarkerSelectorsPerThread(
     getTimelineIPCMarkerIndexes,
     getTimelineMarkerIndexesBySchemaLocation,
     getNetworkTrackTiming,
+    getRangeFilteredScreenshotIndexesByName,
     getRangeFilteredScreenshotsByName,
     getSearchFilteredMarkerIndexes,
     getPreviewFilteredMarkerIndexes,

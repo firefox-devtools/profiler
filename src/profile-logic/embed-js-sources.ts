@@ -9,7 +9,7 @@
 
 import { applySourceMapSymbolicationResponse } from 'firefox-profiler/profile-logic/source-maps/symbolication';
 import { parseSourceMapFileContents } from 'firefox-profiler/profile-logic/source-maps/matching';
-import { base64StringToBytes } from 'firefox-profiler/utils/base64';
+import { decodeDataUrl } from 'firefox-profiler/utils/base64';
 import { StringTable } from 'firefox-profiler/utils/string-table';
 
 import type { SourceMap } from 'firefox-profiler/profile-logic/source-maps/store';
@@ -25,22 +25,6 @@ import type {
  * Returns the text of the file at this URL, or null if it can't be read.
  */
 export type SourceReader = (url: string) => Promise<string | null>;
-
-function _decodeDataUrl(url: string): string | null {
-  const commaIndex = url.indexOf(',');
-  if (commaIndex === -1) {
-    return null;
-  }
-  const mediaType = url.slice('data:'.length, commaIndex);
-  const data = url.slice(commaIndex + 1);
-  try {
-    return mediaType.endsWith(';base64')
-      ? new TextDecoder().decode(base64StringToBytes(data))
-      : decodeURIComponent(data);
-  } catch {
-    return null;
-  }
-}
 
 // Matches the source map annotation at the end of a compiled file, which may
 // only be followed by whitespace.
@@ -77,9 +61,14 @@ async function _readSourceMap(
   readSource: SourceReader
 ): Promise<SourceMap | null> {
   const isInline = resolvedSourceMapURL.startsWith('data:');
-  const sourceMapText = isInline
-    ? _decodeDataUrl(resolvedSourceMapURL)
-    : await readSource(resolvedSourceMapURL);
+  let sourceMapText;
+  if (isInline) {
+    const decoded = decodeDataUrl(resolvedSourceMapURL);
+    sourceMapText =
+      decoded === null ? null : new TextDecoder().decode(decoded.bytes);
+  } else {
+    sourceMapText = await readSource(resolvedSourceMapURL);
+  }
   const sourceMap =
     sourceMapText === null ? null : parseSourceMapFileContents(sourceMapText);
   if (sourceMap === null) {
