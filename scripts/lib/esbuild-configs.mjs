@@ -101,7 +101,6 @@ export const mainBundleConfig = {
         { from: ['res/_redirects'], to: ['dist'] },
         { from: ['res/contribute.json'], to: ['dist'] },
         { from: ['res/robots.txt'], to: ['dist'] },
-        { from: ['res/service-worker-compat.js'], to: ['dist'] },
         { from: ['res/img/favicon.png'], to: ['dist/res/img'] },
         { from: ['docs-user/**/*'], to: ['dist/docs'] },
         { from: ['locales/**/*'], to: ['dist/locales'] },
