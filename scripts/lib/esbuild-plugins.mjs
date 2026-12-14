@@ -135,7 +135,8 @@ export function generateHtmlPlugin(options) {
       const { outdir, publicPath } = build.initialOptions;
       build.initialOptions.metafile = true;
       build.onEnd((result) => {
-        const { entryPoint, templateHTML, filename } = options;
+        const { entryPoint, templateHTML, filename, preloadedLocalePath } =
+          options;
         const metafile = result.metafile;
 
         if (!metafile?.outputs) {
@@ -155,6 +156,12 @@ export function generateHtmlPlugin(options) {
         }
 
         const headTags = [];
+
+        if (preloadedLocalePath) {
+          headTags.push(
+            `<link rel="preload" href="${preloadedLocalePath}" as="fetch">`
+          );
+        }
 
         headTags.push(
           `<script src="${convertPath(mainBundlePath)}" type="module"></script>`
