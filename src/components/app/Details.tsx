@@ -49,8 +49,6 @@ type DispatchProps = {
 
 type Props = ConnectedProps<{}, StateProps, DispatchProps>;
 
-const SMALL_SCREEN_WIDTH = 768;
-
 class ProfileViewerImpl extends PureComponent<Props> {
   _onSelectTab = (selectedTab: string) => {
     const { changeSelectedTab } = this.props;
@@ -65,15 +63,6 @@ class ProfileViewerImpl extends PureComponent<Props> {
     const { selectedTab, isSidebarOpen, changeSidebarOpenState } = this.props;
     changeSidebarOpenState(selectedTab, !isSidebarOpen);
   };
-
-  override componentDidMount() {
-    const width = window.innerWidth;
-    const { selectedTab, isSidebarOpen, changeSidebarOpenState } = this.props;
-
-    if (width <= SMALL_SCREEN_WIDTH && isSidebarOpen) {
-      changeSidebarOpenState(selectedTab, false);
-    }
-  }
 
   override render() {
     const { visibleTabs, selectedTab, isSidebarOpen } = this.props;
