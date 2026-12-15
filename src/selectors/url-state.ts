@@ -33,6 +33,7 @@ import type {
   IndexIntoSourceTable,
   MarkerIndex,
   IndexIntoFuncTable,
+  IndexIntoFlowTable,
 } from 'firefox-profiler/types';
 
 import type { TabSlug } from '../app-logic/tabs-handling';
@@ -137,6 +138,8 @@ export const getNetworkSearchString: Selector<string> = (state) =>
   getProfileSpecificState(state).networkSearchString;
 export const getSelectedTab: Selector<TabSlug> = (state) =>
   getUrlState(state).selectedTab;
+export const getActiveFlows: Selector<IndexIntoFlowTable[]> = (state) =>
+  getProfileSpecificState(state).activeFlows;
 export const getInvertCallstack: Selector<boolean> = (state) => {
   const tab = getSelectedTab(state);
   const profileSpecific = getProfileSpecificState(state);

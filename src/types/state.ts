@@ -32,6 +32,7 @@ import type {
   LocalTrack,
   TrackIndex,
   MarkerIndex,
+  IndexIntoFlowTable,
   ThreadsKey,
   NativeSymbolInfo,
   OfferedSourceSharingPreset,
@@ -448,6 +449,7 @@ export type ProfileSpecificUrlState = {
   selectedFunctions: SelectedFunctionsPerThread;
   markerTableSort: SingleColumnSortState[] | null;
   functionListSort: SingleColumnSortState[] | null;
+  activeFlows: IndexIntoFlowTable[];
 };
 
 export type UrlState = {
