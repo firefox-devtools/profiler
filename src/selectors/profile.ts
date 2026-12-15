@@ -521,6 +521,14 @@ export const getHasPreferenceMarkers: Selector<boolean> = createSelector(
   }
 );
 
+export const getHasLogMarkers: Selector<boolean> = createSelector(
+  getThreads,
+  (threads) =>
+    threads.some(({ markers }) =>
+      markers.data.some((data) => data?.type === 'Log')
+    )
+);
+
 /**
  * This finds a GlobalTrack from its TrackReference. No memoization is needed
  * as this is a simple value look-up.

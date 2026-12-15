@@ -485,12 +485,21 @@ function sanitizeThreadPII(
   if (
     PIIToBeRemoved.shouldRemoveUrls ||
     PIIToBeRemoved.shouldRemovePreferenceValues ||
+    PIIToBeRemoved.shouldRemoveLogMessages ||
     PIIToBeRemoved.shouldRemoveExtensions ||
     PIIToBeRemoved.shouldRemoveThreadsWithScreenshots.size > 0 ||
     PIIToBeRemoved.shouldRemovePrivateBrowsingData
   ) {
     for (let i = 0; i < markerTable.length; i++) {
       let currentMarker = markerTable.data[i];
+
+      if (
+        PIIToBeRemoved.shouldRemoveLogMessages &&
+        currentMarker?.type === 'Log'
+      ) {
+        markersToDelete.add(i);
+        continue;
+      }
 
       if (currentMarker) {
         const markerSchema = getSchemaFromMarker(

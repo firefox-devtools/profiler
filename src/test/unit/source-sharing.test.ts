@@ -483,6 +483,7 @@ function sharingOptions(
     includeUrls,
     includeExtension,
     includePreferenceValues: true,
+    includeLogMessages: true,
     includePrivateBrowsingData: true,
     includeArgumentValues: true,
   };

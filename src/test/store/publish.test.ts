@@ -153,6 +153,7 @@ describe('getCheckedSharingOptions', function () {
       includeScreenshots: false,
       includeUrls: false,
       includePreferenceValues: false,
+      includeLogMessages: false,
       includePrivateBrowsingData: false,
     };
     const isNotFiltering = {
@@ -164,6 +165,8 @@ describe('getCheckedSharingOptions', function () {
       includeScreenshots: true,
       includeUrls: true,
       includePreferenceValues: true,
+      // Log messages are never uploaded by default.
+      includeLogMessages: false,
       includePrivateBrowsingData: false,
     };
     function getDefaultsWith(updateChannel: string) {
