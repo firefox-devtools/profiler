@@ -100,6 +100,17 @@ type DispatchProps = {
 
 type PublishProps = ConnectedProps<OwnProps, StateProps, DispatchProps>;
 
+function _getFileExtension(format: PublishProfileFormat): string {
+  switch (format) {
+    case 'jslb-gz':
+      return '.jslb.gz';
+    case 'json-gz':
+      return '.json.gz';
+    default:
+      throw assertExhaustiveCheck(format);
+  }
+}
+
 class PublishPanelImpl extends React.PureComponent<PublishProps, {}> {
   _isMounted = false;
   // Revoked once the panel closes rather than right after the click, since
@@ -150,7 +161,7 @@ class PublishPanelImpl extends React.PureComponent<PublishProps, {}> {
   };
 
   _onSaveWithSourceFiles = () => {
-    this._saveWithSourceFiles('jslb');
+    this._saveWithSourceFiles('jslb-gz');
   };
 
   _saveProfileBlob(blob: Blob, format: PublishProfileFormat) {
@@ -158,23 +169,23 @@ class PublishPanelImpl extends React.PureComponent<PublishProps, {}> {
     this._savedProfileBlobUrl = URL.createObjectURL(blob);
     const downloadLink = document.createElement('a');
     downloadLink.href = this._savedProfileBlobUrl;
-    downloadLink.download = `${this.props.downloadFileName}.${format}.gz`;
+    downloadLink.download = `${this.props.downloadFileName}${_getFileExtension(format)}`;
     downloadLink.click();
   }
 
   _onSaveAsJson = () => {
     const { hasSourceFilesToFetch, jsonEncodingState } = this.props;
     if (hasSourceFilesToFetch) {
-      this._saveWithSourceFiles('json');
+      this._saveWithSourceFiles('json-gz');
     } else if (jsonEncodingState.phase === 'DONE') {
-      this._saveProfileBlob(jsonEncodingState.profileData, 'json');
+      this._saveProfileBlob(jsonEncodingState.profileData, 'json-gz');
     }
   };
 
   _onSaveFormatsMenuShow = () => {
     // With picked files still to load, saving encodes once they're loaded.
     if (!this.props.hasSourceFilesToFetch) {
-      this.props.encodeSanitizedProfile(this.props.mode, 'json');
+      this.props.encodeSanitizedProfile(this.props.mode, 'json-gz');
     }
   };
 
@@ -565,12 +576,12 @@ export const PublishPanel = explicitConnect<
     sanitizedProfileEncodingState: getSanitizedProfileEncodingState(
       state,
       ownProps.mode,
-      'jslb'
+      'jslb-gz'
     ),
     jsonEncodingState: getSanitizedProfileEncodingState(
       state,
       ownProps.mode,
-      'json'
+      'json-gz'
     ),
     uploadPhase: getUploadPhase(state),
     areSharingOptionsLocked: getAreSharingOptionsLocked(state, ownProps.mode),

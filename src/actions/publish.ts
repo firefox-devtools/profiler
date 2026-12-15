@@ -82,10 +82,7 @@ import type {
   OfferedSourceSharingPreset,
   SourceCodeExclusion,
 } from 'firefox-profiler/types';
-import {
-  encodeProfile,
-  type ProfileFileFormat,
-} from 'firefox-profiler/profile-logic/profile-file-encoding';
+import { encodeProfile } from 'firefox-profiler/profile-logic/profile-file-encoding';
 
 export function publishPanelOpened(mode: SharingMode): ThunkAction<void> {
   return (dispatch, getState) => {
@@ -386,10 +383,7 @@ export function encodeSanitizedProfile(
       // synchronous failure here could dispatch FAILED, which the reducer drops.
       await Promise.resolve();
       try {
-        const gzipData = await encodeProfile(
-          sanitizedProfile,
-          _getProfileFileFormat(format)
-        );
+        const gzipData = await encodeProfile(sanitizedProfile, format);
         const blob = new Blob([gzipData], { type: 'application/octet-binary' });
         dispatch(
           sanitizedProfileEncodingCompleted(
@@ -421,19 +415,6 @@ export function encodeSanitizedProfile(
   };
 }
 
-function _getProfileFileFormat(
-  format: PublishProfileFormat
-): ProfileFileFormat {
-  switch (format) {
-    case 'jslb':
-      return 'jslb-gz';
-    case 'json':
-      return 'json-gz';
-    default:
-      throw assertExhaustiveCheck(format);
-  }
-}
-
 /**
  * Bring the panel's encodings up to date after its sanitized profile changed.
  * The JSON encoding is only kept up to date once something asked for it.
@@ -442,12 +423,12 @@ export function refreshSanitizedProfileEncodings(
   mode: SharingMode
 ): ThunkAction<void> {
   return (dispatch, getState) => {
-    dispatch(encodeSanitizedProfile(mode, 'jslb'));
+    dispatch(encodeSanitizedProfile(mode, 'jslb-gz'));
     if (
-      getSanitizedProfileEncodingState(getState(), mode, 'json').phase !==
+      getSanitizedProfileEncodingState(getState(), mode, 'json-gz').phase !==
       'INITIAL'
     ) {
-      dispatch(encodeSanitizedProfile(mode, 'json'));
+      dispatch(encodeSanitizedProfile(mode, 'json-gz'));
     }
   };
 }
@@ -709,7 +690,7 @@ export function attemptToPublish(): ThunkAction<Promise<boolean>> {
       };
       const sanitizedInformation = getSanitizedProfile(stateToShare, 'upload');
       const encodingResult = await dispatch(
-        encodeSanitizedProfile('upload', 'jslb', stateToShare)
+        encodeSanitizedProfile('upload', 'jslb-gz', stateToShare)
       );
 
       // The previous line was async, check to make sure that this request is still valid.

@@ -310,8 +310,8 @@ const _initialFormatEncodingStates: Record<
   PublishProfileFormat,
   SanitizedProfileEncodingState
 > = {
-  jslb: { phase: 'INITIAL' },
-  json: { phase: 'INITIAL' },
+  'jslb-gz': { phase: 'INITIAL' },
+  'json-gz': { phase: 'INITIAL' },
 };
 
 const sanitizedProfileEncodingState: Reducer<

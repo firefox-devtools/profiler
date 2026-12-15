@@ -397,7 +397,7 @@ describe('app/MenuButtons', function () {
       // its store update doesn't happen outside of act().
       const waitForEncoding = async () => {
         for (const mode of ['download', 'upload'] as const) {
-          for (const format of ['jslb', 'json'] as const) {
+          for (const format of ['jslb-gz', 'json-gz'] as const) {
             const encodingState = getSanitizedProfileEncodingState(
               setupResult.getState(),
               mode,
@@ -1068,7 +1068,7 @@ describe('app/MenuButtons', function () {
         const encodingState = getSanitizedProfileEncodingState(
           getState(),
           'download',
-          'jslb'
+          'jslb-gz'
         );
         if (encodingState.phase !== 'DONE') {
           throw new Error('Expected the profile to be encoded.');
@@ -1555,7 +1555,8 @@ describe('app/MenuButtons', function () {
 
       // The JSON encoding only starts once the menu is open.
       expect(
-        getSanitizedProfileEncodingState(getState(), 'download', 'json').phase
+        getSanitizedProfileEncodingState(getState(), 'download', 'json-gz')
+          .phase
       ).toBe('INITIAL');
       fireFullClick(
         screen.getByRole('button', { name: 'Save in another format' })

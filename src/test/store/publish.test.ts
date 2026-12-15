@@ -259,8 +259,8 @@ describe('encodeSanitizedProfile', function () {
     const { profile } = getProfileFromTextSamples('A');
     const { dispatch } = storeWithProfile(profile);
 
-    const first = dispatch(encodeSanitizedProfile('upload', 'jslb'));
-    const second = dispatch(encodeSanitizedProfile('upload', 'jslb'));
+    const first = dispatch(encodeSanitizedProfile('upload', 'jslb-gz'));
+    const second = dispatch(encodeSanitizedProfile('upload', 'jslb-gz'));
 
     expect(second).toBe(first);
     await first;
@@ -270,13 +270,15 @@ describe('encodeSanitizedProfile', function () {
     const { profile } = getProfileFromTextSamples('A');
     const { dispatch } = storeWithProfile(profile);
 
-    const download = dispatch(encodeSanitizedProfile('download', 'jslb'));
-    const upload = dispatch(encodeSanitizedProfile('upload', 'jslb'));
+    const download = dispatch(encodeSanitizedProfile('download', 'jslb-gz'));
+    const upload = dispatch(encodeSanitizedProfile('upload', 'jslb-gz'));
     expect(upload).not.toBe(download);
 
     // Reopening a panel reuses its own encoding instead of starting another.
-    expect(dispatch(encodeSanitizedProfile('download', 'jslb'))).toBe(download);
-    expect(dispatch(encodeSanitizedProfile('upload', 'jslb'))).toBe(upload);
+    expect(dispatch(encodeSanitizedProfile('download', 'jslb-gz'))).toBe(
+      download
+    );
+    expect(dispatch(encodeSanitizedProfile('upload', 'jslb-gz'))).toBe(upload);
 
     await Promise.all([download, upload]);
   });
@@ -294,20 +296,20 @@ describe('encodeSanitizedProfile', function () {
     const { dispatch, getState } = storeWithProfile(profile);
 
     dispatch(updateSharingOption('upload', 'includeUrls', true));
-    await dispatch(encodeSanitizedProfile('upload', 'jslb'));
+    await dispatch(encodeSanitizedProfile('upload', 'jslb-gz'));
     expect(
-      getSanitizedProfileEncodingState(getState(), 'upload', 'jslb').phase
+      getSanitizedProfileEncodingState(getState(), 'upload', 'jslb-gz').phase
     ).toBe('DONE');
     expect(
-      getSanitizedProfileEncodingState(getState(), 'download', 'jslb').phase
+      getSanitizedProfileEncodingState(getState(), 'download', 'jslb-gz').phase
     ).toBe('INITIAL');
 
-    await dispatch(encodeSanitizedProfile('download', 'jslb'));
+    await dispatch(encodeSanitizedProfile('download', 'jslb-gz'));
     const getEncodedBlob = (mode: SharingMode) => {
       const encodingState = getSanitizedProfileEncodingState(
         getState(),
         mode,
-        'jslb'
+        'jslb-gz'
       );
       if (encodingState.phase !== 'DONE') {
         throw new Error(`Expected the ${mode} encoding to be DONE.`);
@@ -321,7 +323,9 @@ describe('encodeSanitizedProfile', function () {
     const { profile } = getProfileFromTextSamples('A');
     const { dispatch } = storeWithProfile(profile);
 
-    const result = await dispatch(encodeSanitizedProfile('download', 'json'));
+    const result = await dispatch(
+      encodeSanitizedProfile('download', 'json-gz')
+    );
     if (result.type !== 'SUCCESS') {
       throw new Error('Expected the encoding to succeed.');
     }
@@ -344,12 +348,12 @@ describe('encodeSanitizedProfile', function () {
     ];
     const { dispatch, getState } = storeWithProfile(profile);
     const getJsonState = () =>
-      getSanitizedProfileEncodingState(getState(), 'download', 'json');
+      getSanitizedProfileEncodingState(getState(), 'download', 'json-gz');
 
     dispatch(refreshSanitizedProfileEncodings('download'));
     expect(getJsonState().phase).toBe('INITIAL');
 
-    await dispatch(encodeSanitizedProfile('download', 'json'));
+    await dispatch(encodeSanitizedProfile('download', 'json-gz'));
     const jsonState = getJsonState();
     if (jsonState.phase !== 'DONE') {
       throw new Error('Expected the JSON encoding to be DONE.');
@@ -367,7 +371,7 @@ describe('encodeSanitizedProfile', function () {
     );
     await Promise.all([
       refreshedJsonState.encodingPromise,
-      dispatch(encodeSanitizedProfile('download', 'jslb')),
+      dispatch(encodeSanitizedProfile('download', 'jslb-gz')),
     ]);
   });
 });
@@ -1263,7 +1267,7 @@ describe('attemptToPublish', function () {
         const encodingState = getSanitizedProfileEncodingState(
           getState(),
           'download',
-          'jslb'
+          'jslb-gz'
         );
         expect(encodingState).toMatchObject({
           phase: 'ENCODING',
@@ -1279,7 +1283,7 @@ describe('attemptToPublish', function () {
           const encodingState = getSanitizedProfileEncodingState(
             state,
             mode,
-            'jslb'
+            'jslb-gz'
           );
           if (encodingState.phase === 'ENCODING') {
             await encodingState.encodingPromise;
@@ -1319,7 +1323,7 @@ describe('attemptToPublish', function () {
 
         const fetchPromise = dispatch(fetchSourceFilesToShare('upload'));
         // The Save panel gets opened while the Share panel's fetch runs.
-        dispatch(encodeSanitizedProfile('download', 'jslb'));
+        dispatch(encodeSanitizedProfile('download', 'jslb-gz'));
         resolveFetch(NATIVE_SOURCE);
         await fetchPromise;
 
@@ -1331,7 +1335,7 @@ describe('attemptToPublish', function () {
           NATIVE_SOURCE
         );
         expect(
-          getSanitizedProfileEncodingState(getState(), 'download', 'jslb')
+          getSanitizedProfileEncodingState(getState(), 'download', 'jslb-gz')
         ).toMatchObject({ sanitizedProfile: downloadProfile });
         await waitForEncodings(getState());
       });
