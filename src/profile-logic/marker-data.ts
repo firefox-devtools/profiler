@@ -40,6 +40,7 @@ import type {
   IndexIntoCategoryList,
   CategoryList,
   Marker,
+  Milliseconds,
   MarkerIndex,
   MarkerPayload,
   IPCSharedData,
@@ -966,6 +967,29 @@ export function computeCombinedMarkerSchemaList(
 }
 
 /**
+ * Returns a map of marker schema name -> array of field keys, listing the
+ * fields with the `time` format. This takes the schemas from the profile and
+ * combines them with the front-end schemas. If a marker schema has no such
+ * fields, then we don't put an entry for it in the returned map.
+ */
+export function computeTimeMarkerFieldsByDataType(
+  markerSchemaFromProfile: MarkerSchema[]
+): Map<string, string[]> {
+  const timeMarkerFieldsByDataType = new Map<string, string[]>();
+  for (const { name, fields } of computeCombinedMarkerSchemaList(
+    markerSchemaFromProfile
+  )) {
+    const timeFields = fields
+      .filter((field) => field.format === 'time')
+      .map((field) => field.key);
+    if (timeFields.length !== 0) {
+      timeMarkerFieldsByDataType.set(name, timeFields);
+    }
+  }
+  return timeMarkerFieldsByDataType;
+}
+
+/**
  * Create a Set from the list, with the key being schema.name.
  */
 export function computeMarkerSchemaByName(
@@ -1549,6 +1573,27 @@ export function filterMarkerByDisplayLocation(
     const schemaName = marker.data ? (marker.data.type ?? null) : null;
     return schemaName !== null && markerTypes.has(schemaName);
   });
+}
+
+/**
+ * Find the screenshot that was on screen at `time`: the latest one that started
+ * at or before it, unless that one already ended. `screenshots` must be the
+ * markers of a single screenshot track, sorted by start time.
+ */
+export function findScreenshotAtTime(
+  screenshots: Marker[],
+  time: Milliseconds
+): number | null {
+  for (let i = screenshots.length - 1; i >= 0; i--) {
+    const { start, end } = screenshots[i];
+    if (time >= start) {
+      if (time > (end ?? Infinity)) {
+        return null;
+      }
+      return i;
+    }
+  }
+  return null;
 }
 
 /**

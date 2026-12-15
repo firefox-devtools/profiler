@@ -60,6 +60,46 @@ const templateHTML = fs.readFileSync(
   'utf8'
 );
 
+/**
+ * localeFilePaths is the value of LOCALE_FILE_PATHS. null means that the locale
+ * files are copied with the names they have in the repository. Otherwise the
+ * caller has already copied them to the given paths.
+ */
+export function getMainBundlePlugins({ localeFilePaths }) {
+  // The app always fetches en-US, the fallback locale.
+  const preloadedLocalePath =
+    localeFilePaths?.['en-US'] ?? '/locales/en-US/app.ftl';
+  return [
+    externalChromeUrlsPlugin(),
+    circularDependencyPlugin(),
+    wasmLoader(),
+    copy({
+      resolveFrom: projectRoot,
+      assets: [
+        { from: ['res/_headers'], to: ['dist'] },
+        { from: ['res/_redirects'], to: ['dist'] },
+        { from: ['res/contribute.json'], to: ['dist'] },
+        { from: ['res/robots.txt'], to: ['dist'] },
+        { from: ['res/img/favicon.png'], to: ['dist/res/img'] },
+        { from: ['docs-user/**/*'], to: ['dist/docs'] },
+        ...(localeFilePaths === null
+          ? [{ from: ['locales/**/*'], to: ['dist/locales'] }]
+          : []),
+        {
+          from: ['node_modules/source-map/lib/mappings.wasm'],
+          to: ['dist'],
+        },
+      ],
+    }),
+    generateHtmlPlugin({
+      filename: 'index.html',
+      entryPoint: 'src/index.tsx',
+      templateHTML,
+      preloadedLocalePath,
+    }),
+  ];
+}
+
 export const mainBundleConfig = {
   ...baseConfig,
   format: 'esm',
@@ -85,38 +125,15 @@ export const mainBundleConfig = {
     // In production, build.mjs overrides this after building the worker first.
     SOURCE_MAP_WORKER_PATH: JSON.stringify('/source-map.worker.js'),
     FORMAT_WORKER_PATH: JSON.stringify('/format.worker.js'),
+    // Watched builds keep the locale file names. The one-off production
+    // build copies them with hashed names and overrides this.
+    LOCALE_FILE_PATHS: 'null',
     'process.env.ENABLE_SERVICE_WORKER': JSON.stringify(
       process.env.ENABLE_SERVICE_WORKER || 'true'
     ),
   },
   external: ['zlib'],
-  plugins: [
-    externalChromeUrlsPlugin(),
-    circularDependencyPlugin(),
-    wasmLoader(),
-    copy({
-      resolveFrom: projectRoot,
-      assets: [
-        { from: ['res/_headers'], to: ['dist'] },
-        { from: ['res/_redirects'], to: ['dist'] },
-        { from: ['res/contribute.json'], to: ['dist'] },
-        { from: ['res/robots.txt'], to: ['dist'] },
-        { from: ['res/service-worker-compat.js'], to: ['dist'] },
-        { from: ['res/img/favicon.png'], to: ['dist/res/img'] },
-        { from: ['docs-user/**/*'], to: ['dist/docs'] },
-        { from: ['locales/**/*'], to: ['dist/locales'] },
-        {
-          from: ['node_modules/source-map/lib/mappings.wasm'],
-          to: ['dist'],
-        },
-      ],
-    }),
-    generateHtmlPlugin({
-      filename: 'index.html',
-      entryPoint: 'src/index.tsx',
-      templateHTML,
-    }),
-  ],
+  plugins: getMainBundlePlugins({ localeFilePaths: null }),
 };
 
 // Source map worker bundle configuration.

@@ -5,6 +5,7 @@
 import {
   base64StringToBytes,
   bytesToBase64,
+  decodeDataUrl,
 } from 'firefox-profiler/utils/base64';
 
 describe('bytesToBase64', function () {
@@ -59,5 +60,26 @@ describe('bytesToBase64', function () {
         prototype.toBase64 = original;
       }
     }
+  });
+});
+
+describe('decodeDataUrl', function () {
+  it('decodes binary base64 data and its media type', function () {
+    expect(decodeDataUrl('data:image/png;base64,AgAAABL/gH8=')).toEqual({
+      mediaType: 'image/png',
+      bytes: new Uint8Array([0x02, 0x00, 0x00, 0x00, 0x12, 0xff, 0x80, 0x7f]),
+    });
+  });
+
+  it('decodes percent-encoded data', function () {
+    const decoded = decodeDataUrl('data:application/json,%7B%22a%22%3A1%7D');
+    expect(decoded?.mediaType).toBe('application/json');
+    expect(new TextDecoder().decode(decoded?.bytes)).toBe('{"a":1}');
+  });
+
+  it('returns null for something that is not a data URL', function () {
+    expect(decodeDataUrl('data:image/png;base64')).toBeNull();
+    expect(decodeDataUrl('https://example.com/a,b')).toBeNull();
+    expect(decodeDataUrl('data:text/plain,%E0%A4%A')).toBeNull();
   });
 });

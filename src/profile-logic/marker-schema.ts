@@ -17,6 +17,7 @@ import {
 import { ensureExists } from '../utils/types';
 import type {
   CategoryList,
+  IndexIntoStringTable,
   MarkerFormatType,
   MarkerSchema,
   MarkerSchemaByName,
@@ -173,6 +174,12 @@ const markerSchemaFrontEndOnlyWithoutPII: MarkerSchema[] = [
       { key: 'sendThreadName', label: 'From', format: 'string' },
       { key: 'recvThreadName', label: 'To', format: 'string' },
       { key: 'otherPid', label: 'Other Pid', format: 'pid' },
+      { key: 'startTime', format: 'time', hidden: true },
+      { key: 'endTime', format: 'time', hidden: true },
+      // The following fields are added by correlateIPCMarkers.
+      { key: 'sendStartTime', format: 'time', hidden: true },
+      { key: 'sendEndTime', format: 'time', hidden: true },
+      { key: 'recvEndTime', format: 'time', hidden: true },
     ],
   },
   {
@@ -207,6 +214,18 @@ const markerSchemaFrontEndOnlyWithoutPII: MarkerSchema[] = [
         label: 'Delivery Type',
         hidden: true,
       },
+      { key: 'startTime', format: 'time', hidden: true },
+      { key: 'fetchStart', format: 'time', hidden: true },
+      { key: 'domainLookupStart', format: 'time', hidden: true },
+      { key: 'domainLookupEnd', format: 'time', hidden: true },
+      { key: 'connectStart', format: 'time', hidden: true },
+      { key: 'tcpConnectEnd', format: 'time', hidden: true },
+      { key: 'secureConnectionStart', format: 'time', hidden: true },
+      { key: 'connectEnd', format: 'time', hidden: true },
+      { key: 'requestStart', format: 'time', hidden: true },
+      { key: 'responseStart', format: 'time', hidden: true },
+      { key: 'responseEnd', format: 'time', hidden: true },
+      { key: 'endTime', format: 'time', hidden: true },
     ],
   },
 ];
@@ -225,6 +244,35 @@ export function getSchemaFromMarker(
 ): MarkerSchema | null {
   const schemaName = markerData ? markerData.type : null;
   return schemaName ? (markerSchemaByName[schemaName] ?? null) : null;
+}
+
+/**
+ * Find the image of a screenshot marker through its schema: the field with a
+ * `screenshot-data-url` format holds the image, and the field it names in
+ * `sizeFieldForAspectRatio` holds its size. Returns null for markers without
+ * such a field, and for the end markers that only close a screenshot.
+ */
+export function getScreenshotImageData(
+  payload: MarkerPayload | null,
+  markerSchemaByName: MarkerSchemaByName
+): {
+  url: IndexIntoStringTable;
+  size: { width: number; height: number };
+} | null {
+  const schema = getSchemaFromMarker(markerSchemaByName, payload);
+  if (!payload || !schema) {
+    return null;
+  }
+  for (const { key, format } of schema.fields) {
+    if (typeof format === 'object' && format.type === 'screenshot-data-url') {
+      const url = (payload as any)[key] as IndexIntoStringTable | undefined;
+      const size = (payload as any)[format.sizeFieldForAspectRatio] as
+        | { width: number; height: number }
+        | undefined;
+      return url === undefined || size === undefined ? null : { url, size };
+    }
+  }
+  return null;
 }
 
 // Matches ternary expressions inside marker labels, ie {marker.data.field ? 'truthy' : 'falsy'}
@@ -761,6 +809,10 @@ export function markerPayloadMatchesSearch(
     const { format } = payloadField;
     if (typeof format === 'object' && format.type === 'screenshot-data-url') {
       // Searching a base64-encoded image isn't useful.
+      continue;
+    }
+    if (format === 'time') {
+      // A raw timestamp would match any search for a number.
       continue;
     }
     if (format === 'screenshot-size') {

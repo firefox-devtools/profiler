@@ -185,6 +185,40 @@ describe('makeOptionsFromArgv', function () {
     );
   });
 
+  it('recognizes optional --set-build-id and --set-source-url', function () {
+    const options = makeOptionsFromArgv([
+      ...commonArgs,
+      '-i',
+      '/path/to/profile.json',
+      '-o',
+      '/path/to/output.json',
+      '--set-build-id',
+      '20261209093000',
+      '--set-source-url',
+      'https://github.com/mozilla-firefox/firefox/commit/abc123',
+    ]);
+    expect(options.setBuildId).toEqual('20261209093000');
+    expect(options.setSourceUrl).toEqual(
+      'https://github.com/mozilla-firefox/firefox/commit/abc123'
+    );
+  });
+
+  it('throws when --set-source-url is not an http(s) URL', function () {
+    // Commander writes the error to stderr before throwing.
+    jest.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    expect(() =>
+      makeOptionsFromArgv([
+        ...commonArgs,
+        '-i',
+        '/path/to/profile.json',
+        '-o',
+        '/path/to/output.json',
+        '--set-source-url',
+        'abc123',
+      ])
+    ).toThrow();
+  });
+
   it('throws when no input is provided', function () {
     expect(() =>
       makeOptionsFromArgv([...commonArgs, '-o', '/path/to/output.json'])

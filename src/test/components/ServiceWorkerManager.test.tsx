@@ -56,7 +56,7 @@ describe('app/ServiceWorkerManager', () => {
     // We don't need a fullfledged service worker object because we're mocking
     // the workbox library. But we need _something_ so that the app will try to
     // add a service worker in the first place.
-    (navigator as any).serviceWorker = {};
+    (navigator as any).serviceWorker = { ready: new Promise(() => {}) };
   });
 
   afterEach(() => {

@@ -217,4 +217,37 @@ describe('AppLocalizationProvider', () => {
     );
     expect(window.fetchMock.callHistory.callLogs.length).toBe(2);
   });
+
+  it.each([
+    ['is missing', { status: 404, body: 'Not found' }],
+    [
+      'is answered with HTML',
+      {
+        status: 200,
+        body: '<!doctype html>',
+        headers: { 'Content-Type': 'text/html; charset=utf-8' },
+      },
+    ],
+  ])(
+    'falls back on en-US if the file of the primary locale %s',
+    async (_description, deResponse) => {
+      jest.spyOn(console, 'error').mockImplementation(() => {});
+      jest.spyOn(window.navigator, 'languages', 'get').mockReturnValue(['de']);
+      window.fetchMock
+        .get('/locales/de/app.ftl', deResponse)
+        .get('/locales/en-US/app.ftl', 'test-id = This is en-US Text');
+
+      render(
+        <AppLocalizationProvider>
+          <Localized id="test-id">
+            <span>Fallback String</span>
+          </Localized>
+        </AppLocalizationProvider>
+      );
+
+      expect(await screen.findByText('This is en-US Text')).toBeInTheDocument();
+      expect(document.documentElement).toHaveAttribute('lang', 'en-US');
+      expect(console.error).toHaveBeenCalledTimes(1);
+    }
+  );
 });
