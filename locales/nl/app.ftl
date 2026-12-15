@@ -1503,3 +1503,13 @@ AssemblyView--position-label = { $current } van { $total }
 ## See: https://profiler.firefox.com/uploaded-recordings/
 
 UploadedRecordingsHome--title = Geüploade opnamen
+
+## ZipFileViewer
+## This is shown when a profile is loaded from a zip archive. It lists the
+## profiles in the archive, so that the user can choose one to open.
+
+ZipFileViewer--choose-profile = Kies een profiel uit dit archief
+# Button shown below an error message. It goes back to the list of profiles
+# found in the zip archive, where the user can choose another one.
+ZipFileViewer--back-to-profile-list = ← Terug naar de lijst met profielen
+ZipFileViewer--error-no-archive = Fout: er is geen archiefbestand gevonden.
