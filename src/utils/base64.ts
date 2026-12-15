@@ -26,6 +26,32 @@ export async function dataUrlToBytes(dataUrl: string): Promise<ArrayBuffer> {
   return res.arrayBuffer();
 }
 
+/**
+ * Decode a data URL synchronously into its media type and bytes. Both base64
+ * and percent-encoded data are supported. Returns null for a malformed one.
+ */
+export function decodeDataUrl(
+  dataUrl: string
+): { mediaType: string; bytes: Uint8Array } | null {
+  const commaIndex = dataUrl.indexOf(',');
+  if (!dataUrl.startsWith('data:') || commaIndex === -1) {
+    return null;
+  }
+  const header = dataUrl.slice('data:'.length, commaIndex);
+  const data = dataUrl.slice(commaIndex + 1);
+  try {
+    return {
+      // RFC 2397 makes a missing media type mean text/plain.
+      mediaType: header.split(';')[0] || 'text/plain',
+      bytes: header.endsWith(';base64')
+        ? new Uint8Array(base64StringToBytes(data))
+        : new TextEncoder().encode(decodeURIComponent(data)),
+    };
+  } catch {
+    return null;
+  }
+}
+
 function base64StringToBytesFallback(base64: string): ArrayBuffer {
   const binaryString = atob(base64);
   const bytes = new Uint8Array(binaryString.length);

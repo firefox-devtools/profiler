@@ -82,11 +82,15 @@ const hasZoomedViaMousewheel: Reducer<boolean> = (state = false, action) => {
   }
 };
 
+const SMALL_SCREEN_WIDTH = 768;
+
 function _getSidebarInitialState(): IsOpenPerPanelState {
   const state = {} as IsOpenPerPanelState;
   tabSlugs.forEach((tabSlug) => (state[tabSlug] = false));
-  state.calltree = true;
-  state['marker-table'] = true;
+  if (typeof window === 'undefined' || window.innerWidth > SMALL_SCREEN_WIDTH) {
+    state.calltree = true;
+    state['marker-table'] = true;
+  }
   return state;
 }
 

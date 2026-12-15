@@ -717,6 +717,22 @@ MenuButtons--publish--save = Αποθήκευση
 MenuButtons--publish--compressing = Συμπίεση…
 MenuButtons--publish--error-while-compressing = Σφάλμα κατά τη συμπίεση, δοκιμάστε να καταργήσετε μερικές επιλογές για να μειώσετε το μέγεθος του προφίλ.
 
+## Shown in the size column of the file tree, in place of a size.
+
+# For files whose contents aren’t in the profiler yet. If picked, they are
+# loaded from the browser that recorded the profile when sharing.
+MenuButtons--publish--source-code-from-browser = Από το { -firefox-brand-name }
+
+## The second status line under the file tree of the "Include source code"
+## option, about the picked source files that haven't been loaded yet. They are
+## loaded from the browser that recorded the profile, or from a symbol server
+## running on the user’s computer.
+## Variables:
+##   $fileCount (Number) - Number of picked source files that haven't been loaded yet
+
+# A button that stops loading the picked source files.
+MenuButtons--publish--source-code-cancel-load = Ακύρωση
+
 ## NetworkSettings
 ## This is used in the network chart.
 

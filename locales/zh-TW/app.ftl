@@ -1365,3 +1365,24 @@ AssemblyView--position-label = 第 { $current } 個，共 { $total } 個
 ## See: https://profiler.firefox.com/uploaded-recordings/
 
 UploadedRecordingsHome--title = 已上傳的紀錄檔
+
+## ZipFileViewer
+## This is shown when a profile is loaded from a zip archive. It lists the
+## profiles in the archive, so that the user can choose one to open.
+
+ZipFileViewer--choose-profile = 從這個壓縮檔中選擇效能分析檔
+# Button shown below an error message. It goes back to the list of profiles
+# found in the zip archive, where the user can choose another one.
+ZipFileViewer--back-to-profile-list = ← 返回效能檢測檔清單
+ZipFileViewer--error-no-archive = 錯誤：找不到壓縮檔。
+ZipFileViewer--loading-profile = 正在從壓縮檔載入效能檢測資料…
+# Error shown when the file was found in the zip archive, but it couldn't be
+# loaded as a profile, for example because it isn't a profile or is damaged.
+# Variables:
+#   $path (String) - Path of the profile inside the archive, for example "/profile.json".
+ZipFileViewer--error-unable-to-load = 無法載入此路徑中的效能檢測檔：<path>{ $path }</path>
+# Error shown when the URL points to a file inside the zip archive, but the
+# archive contains no file at that path.
+# Variables:
+#   $path (String) - Path of the file inside the archive, for example "/profile.json".
+ZipFileViewer--error-file-not-found = 無法於 ZIP 檔中找到下列路徑的檔案：<path>{ $path }</path>

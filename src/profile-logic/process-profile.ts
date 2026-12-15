@@ -66,6 +66,7 @@ import {
   computeStringIndexMarkerFieldsByDataType,
   extensionTextMarkerSchema,
 } from '../profile-logic/marker-schema';
+import { computeTimeMarkerFieldsByDataType } from '../profile-logic/marker-data';
 import { convertJsTracerToThread } from '../profile-logic/js-tracer';
 import {
   compositorScreenshotMarkerSchema,
@@ -1679,7 +1680,8 @@ export function adjustProfilerOverheadTimestamps<
  */
 export function adjustMarkerTimestamps(
   markers: RawMarkerTable,
-  delta: Milliseconds
+  delta: Milliseconds,
+  timeFieldsByDataType: Map<string, string[]>
 ): RawMarkerTable {
   function adjustTimes(
     times: Array<number | null> | Float64Array<ArrayBuffer>
@@ -1702,13 +1704,13 @@ export function adjustMarkerTimestamps(
       if (!data) {
         return data;
       }
+      const timeFields = timeFieldsByDataType.get(data.type);
+      const hasCauseTime =
+        'cause' in data && data.cause && data.cause.time !== undefined;
+      if (timeFields === undefined && !hasCauseTime) {
+        return data;
+      }
       const newData = immutableUpdate(data);
-      if ('startTime' in newData && typeof newData.startTime === 'number') {
-        newData.startTime += delta;
-      }
-      if ('endTime' in newData && typeof newData.endTime === 'number') {
-        newData.endTime += delta;
-      }
       if (
         'cause' in newData &&
         newData.cause &&
@@ -1716,40 +1718,15 @@ export function adjustMarkerTimestamps(
       ) {
         newData.cause.time += delta;
       }
-      if (newData.type === 'Network') {
-        if (typeof newData.domainLookupStart === 'number') {
-          newData.domainLookupStart += delta;
-        }
-        if (typeof newData.domainLookupEnd === 'number') {
-          newData.domainLookupEnd += delta;
-        }
-        if (typeof newData.connectStart === 'number') {
-          newData.connectStart += delta;
-        }
-        if (typeof newData.tcpConnectEnd === 'number') {
-          newData.tcpConnectEnd += delta;
-        }
-        if (typeof newData.secureConnectionStart === 'number') {
-          newData.secureConnectionStart += delta;
-        }
-        if (typeof newData.connectEnd === 'number') {
-          newData.connectEnd += delta;
-        }
-        if (typeof newData.requestStart === 'number') {
-          newData.requestStart += delta;
-        }
-        if (typeof newData.responseStart === 'number') {
-          newData.responseStart += delta;
-        }
-        if (typeof newData.responseEnd === 'number') {
-          newData.responseEnd += delta;
+      if (timeFields !== undefined) {
+        const fields = newData as Record<string, unknown>;
+        for (const key of timeFields) {
+          const value = fields[key];
+          if (typeof value === 'number') {
+            fields[key] = value + delta;
+          }
         }
       }
-      // Note: When adding code for new fields here, you may need to fix up
-      // existing processed profiles that were missing the relevant adjustments.
-      // This should be done by adding an upgrader in processed-profile-versioning.js.
-      // In fact, that file already includes code duplicated from this function
-      // for at least two cases where we forgot to do the adjustment initially.
       return newData;
     }),
   };
@@ -2037,6 +2014,8 @@ export function processGeckoProfile(geckoProfile: GeckoProfile): Profile {
       ...markerSchema,
       compositorScreenshotMarkerSchema,
     ]);
+  const timeMarkerFieldsByDataType =
+    computeTimeMarkerFieldsByDataType(markerSchema);
 
   const extensions: ExtensionTable = geckoProfile.meta.extensions
     ? _toStructOfArrays(geckoProfile.meta.extensions)
@@ -2087,7 +2066,8 @@ export function processGeckoProfile(geckoProfile: GeckoProfile): Profile {
       );
       newThread.markers = adjustMarkerTimestamps(
         newThread.markers,
-        adjustTimestampsBy
+        adjustTimestampsBy,
+        timeMarkerFieldsByDataType
       );
       if (newThread.jsTracer) {
         newThread.jsTracer = _adjustJsTracerTimestamps(

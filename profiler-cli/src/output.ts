@@ -36,6 +36,8 @@ import {
   formatStrategySelectResult,
   formatCounterListResult,
   formatCounterInfoResult,
+  formatScreenshotListResult,
+  formatScreenshotSaveResult,
   formatSourceMapSourcesResult,
   formatApplySourceMapResult,
   formatProfileSaveResult,
@@ -136,6 +138,10 @@ function formatText(result: string | CommandResult): string {
       return formatCounterListResult(result);
     case 'counter-info':
       return formatCounterInfoResult(result);
+    case 'screenshot-list':
+      return formatScreenshotListResult(result);
+    case 'screenshot-save':
+      return formatScreenshotSaveResult(result);
     case 'sourcemap-sources':
       return formatSourceMapSourcesResult(result);
     case 'sourcemap-applied':

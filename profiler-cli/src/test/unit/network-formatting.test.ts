@@ -576,6 +576,7 @@ describe('formatProfileInfoResult network by-thread breakdown', function () {
       ],
       cpuActivity: null,
       networkActivity,
+      screenshots: [],
     };
   }
 

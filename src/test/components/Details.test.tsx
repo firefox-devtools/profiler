@@ -4,7 +4,11 @@
 
 import { Provider } from 'react-redux';
 
-import { render, act } from 'firefox-profiler/test/fixtures/testing-library';
+import {
+  render,
+  act,
+  screen,
+} from 'firefox-profiler/test/fixtures/testing-library';
 import { Details } from '../../components/app/Details';
 import { changeSelectedTab, changeSidebarOpenState } from '../../actions/app';
 import { storeWithProfile } from '../fixtures/stores';
@@ -97,5 +101,55 @@ describe('app/Details', function () {
       store.dispatch(changeSelectedTab('calltree'));
     });
     expect(getByTitle(/sidebar/i)).toMatchSnapshot();
+  });
+
+  it('starts with the sidebar closed on small screens across all panels', function () {
+    const originalInnerWidth = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      writable: true,
+      value: 768,
+    });
+
+    try {
+      // Loading on calltree and switching to marker-table keeps the sidebar closed.
+      const firstView = setup();
+      expect(screen.getByTitle('Open the sidebar')).toBeInTheDocument();
+
+      act(() => {
+        firstView.store.dispatch(changeSelectedTab('marker-table'));
+      });
+      expect(screen.getByTitle('Open the sidebar')).toBeInTheDocument();
+      firstView.unmount();
+
+      // Loading on flame-graph and switching to calltree or marker-table keeps it closed.
+      const { profile } = getProfileFromTextSamples(`
+        A  A  A
+        B  B  B
+      `);
+      const store = storeWithProfile(profile);
+      store.dispatch(changeSelectedTab('flame-graph'));
+      render(
+        <Provider store={store}>
+          <Details />
+        </Provider>
+      );
+
+      act(() => {
+        store.dispatch(changeSelectedTab('calltree'));
+      });
+      expect(screen.getByTitle('Open the sidebar')).toBeInTheDocument();
+
+      act(() => {
+        store.dispatch(changeSelectedTab('marker-table'));
+      });
+      expect(screen.getByTitle('Open the sidebar')).toBeInTheDocument();
+    } finally {
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        writable: true,
+        value: originalInnerWidth,
+      });
+    }
   });
 });

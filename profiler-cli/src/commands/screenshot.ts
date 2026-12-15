@@ -1,0 +1,105 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+/**
+ * `profiler-cli screenshot` command.
+ */
+
+import * as path from 'path';
+import type { Command } from 'commander';
+import { addGlobalOptions, runCommand } from './shared';
+import { parseLimitArg } from '../utils/parse';
+
+const DEFAULT_FRAME_LIMIT = 20;
+
+function addSelectionOptions(command: Command): Command {
+  return command
+    .option(
+      '--range <range>',
+      'Only frames on screen during a range, with the "zoom push" syntax (e.g. 2.7,3.1 or m-158)'
+    )
+    .option(
+      '--at <time>',
+      'Only the frame on screen at a time, one per window (e.g. 2.5, 2500ms or ts-6)'
+    )
+    .option(
+      '--search <text>',
+      'Only windows whose screenshot marker name contains this text'
+    );
+}
+
+export function registerScreenshotCommand(
+  program: Command,
+  sessionDir: string
+): void {
+  const screenshot = program
+    .command('screenshot')
+    .description('List screenshots and save them as image files');
+
+  addGlobalOptions(
+    addSelectionOptions(
+      screenshot
+        .command('list')
+        .description(
+          'List the screenshot frames of the current view (m-N handles), grouped by window'
+        )
+        .option(
+          '--limit <N>',
+          `Frames to show per window (default: ${DEFAULT_FRAME_LIMIT}, 0 = no limit)`
+        )
+    )
+  ).action(async (opts) => {
+    const limit =
+      opts.limit === undefined
+        ? DEFAULT_FRAME_LIMIT
+        : parseLimitArg('--limit', opts.limit);
+    await runCommand(
+      sessionDir,
+      {
+        command: 'screenshot',
+        subcommand: 'list',
+        options: { range: opts.range, at: opts.at, search: opts.search },
+        limit,
+      },
+      opts
+    );
+  });
+
+  addGlobalOptions(
+    addSelectionOptions(
+      screenshot
+        .command('save [handles...]')
+        .description(
+          'Save screenshots as image files into the --output directory, ' +
+            'named "<time>-<m-N>.<ext>". Pass marker handles (e.g. m-88, ' +
+            'm-88..m-92), or select frames with --range or --at, or pass ' +
+            '--all to save every frame of the current view.'
+        )
+        .requiredOption(
+          '-o, --output <dir>',
+          'Directory to write the images into, created when missing'
+        )
+        .option('--all', 'Save every frame of the current view')
+    )
+  ).action(async (markers: string[], opts) => {
+    // Resolved here: the daemon runs with a different cwd.
+    const dir = path.resolve(opts.output);
+    await runCommand(
+      sessionDir,
+      {
+        command: 'screenshot',
+        subcommand: 'save',
+        markers,
+        options: {
+          range: opts.range,
+          at: opts.at,
+          search: opts.search,
+          all: opts.all,
+        },
+        dir,
+      },
+      opts
+    );
+  });
+}
