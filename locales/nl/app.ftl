@@ -1503,3 +1503,24 @@ AssemblyView--position-label = { $current } van { $total }
 ## See: https://profiler.firefox.com/uploaded-recordings/
 
 UploadedRecordingsHome--title = Geüploade opnamen
+
+## ZipFileViewer
+## This is shown when a profile is loaded from a zip archive. It lists the
+## profiles in the archive, so that the user can choose one to open.
+
+ZipFileViewer--choose-profile = Kies een profiel uit dit archief
+# Button shown below an error message. It goes back to the list of profiles
+# found in the zip archive, where the user can choose another one.
+ZipFileViewer--back-to-profile-list = ← Terug naar de lijst met profielen
+ZipFileViewer--error-no-archive = Fout: er is geen archiefbestand gevonden.
+ZipFileViewer--loading-profile = Profiel laden vanuit het archief…
+# Error shown when the file was found in the zip archive, but it couldn't be
+# loaded as a profile, for example because it isn't a profile or is damaged.
+# Variables:
+#   $path (String) - Path of the profile inside the archive, for example "/profile.json".
+ZipFileViewer--error-unable-to-load = Kan het profiel op dit pad niet laden: <path>{ $path }</path>
+# Error shown when the URL points to a file inside the zip archive, but the
+# archive contains no file at that path.
+# Variables:
+#   $path (String) - Path of the file inside the archive, for example "/profile.json".
+ZipFileViewer--error-file-not-found = Geen enkel bestand in het zip-bestand komt overeen met het volgende pad: <path>{ $path }</path>
