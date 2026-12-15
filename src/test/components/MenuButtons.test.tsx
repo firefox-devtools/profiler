@@ -1572,6 +1572,33 @@ describe('app/MenuButtons', function () {
       clickDownloadLink.mockRestore();
     });
 
+    it('only encodes JSON again once the menu reopens', async () => {
+      const { openDownloadPanel, waitForEncoding, getState } =
+        setupForPublish();
+      await openDownloadPanel();
+      await waitForEncoding();
+      const arrowButton = screen.getByRole('button', {
+        name: 'Save in another format',
+      });
+      const getJsonState = () =>
+        getSanitizedProfileEncodingState(getState(), 'download', 'json-gz');
+
+      fireFullClick(arrowButton);
+      await screen.findByRole('menuitem', { name: /^Save as JSON \(.+\)$/ });
+      fireFullClick(arrowButton);
+      const firstJsonState = getJsonState();
+
+      fireFullClick(
+        screen.getByRole('checkbox', { name: /Include hidden threads/ })
+      );
+      await waitForEncoding();
+      expect(getJsonState()).toBe(firstJsonState);
+
+      fireFullClick(arrowButton);
+      await screen.findByRole('menuitem', { name: /^Save as JSON \(.+\)$/ });
+      expect(getJsonState()).not.toBe(firstJsonState);
+    });
+
     it('reopens the save formats menu from the keyboard after closing it with the mouse', async () => {
       const { openDownloadPanel, waitForEncoding } = setupForPublish();
       await openDownloadPanel();

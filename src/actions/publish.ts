@@ -416,24 +416,6 @@ export function encodeSanitizedProfile(
 }
 
 /**
- * Bring the panel's encodings up to date after its sanitized profile changed.
- * The JSON encoding is only kept up to date once something asked for it.
- */
-export function refreshSanitizedProfileEncodings(
-  mode: SharingMode
-): ThunkAction<void> {
-  return (dispatch, getState) => {
-    dispatch(encodeSanitizedProfile(mode, 'jslb-gz'));
-    if (
-      getSanitizedProfileEncodingState(getState(), mode, 'json-gz').phase !==
-      'INITIAL'
-    ) {
-      dispatch(encodeSanitizedProfile(mode, 'json-gz'));
-    }
-  };
-}
-
-/**
  * Turn the "Include source code" option on, starting from the narrowest
  * preset that picks something, so that opting in shares as little as possible.
  * When `requiredSources` is given, it starts from the narrowest preset that
@@ -465,7 +447,7 @@ export function turnOnSourceCodeSharing(
       return false;
     }
     dispatch(updateSourceFilesToShare(mode, filesForPresets[preset], preset));
-    dispatch(refreshSanitizedProfileEncodings(mode));
+    dispatch(encodeSanitizedProfile(mode, 'jslb-gz'));
     return true;
   };
 }
@@ -523,7 +505,7 @@ export function includeExcludedSourceCode(
         )
       );
     }
-    dispatch(refreshSanitizedProfileEncodings(mode));
+    dispatch(encodeSanitizedProfile(mode, 'jslb-gz'));
   };
 }
 
@@ -608,7 +590,7 @@ export function fetchSourceFilesToShare(
 
     // The profile to share has changed, even after a cancellation since the
     // fetches that were in flight still landed in the cache.
-    dispatch(refreshSanitizedProfileEncodings(mode));
+    dispatch(encodeSanitizedProfile(mode, 'jslb-gz'));
     if (isCancelled()) {
       return { wasCancelled: true };
     }

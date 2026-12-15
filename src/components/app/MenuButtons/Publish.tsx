@@ -10,7 +10,6 @@ import {
   attemptToPublish,
   resetUploadState,
   encodeSanitizedProfile,
-  refreshSanitizedProfileEncodings,
   fetchSourceFilesToShare,
 } from 'firefox-profiler/actions/publish';
 import {
@@ -31,6 +30,7 @@ import {
   getUploadError,
   getShouldSanitizeByDefault,
   getSanitizedProfileEncodingState,
+  getCurrentSanitizedProfileEncodingState,
   getHasSourceCodeToShare,
   getSourceCodeFetchState,
   getSourceFilesToFetch,
@@ -92,7 +92,6 @@ type DispatchProps = {
   readonly publishPanelOpened: typeof publishPanelOpened;
   readonly updateSharingOption: typeof updateSharingOption;
   readonly encodeSanitizedProfile: typeof encodeSanitizedProfile;
-  readonly refreshSanitizedProfileEncodings: typeof refreshSanitizedProfileEncodings;
   readonly attemptToPublish: typeof attemptToPublish;
   readonly resetUploadState: typeof resetUploadState;
   readonly fetchSourceFilesToShare: typeof fetchSourceFilesToShare;
@@ -120,7 +119,7 @@ class PublishPanelImpl extends React.PureComponent<PublishProps, {}> {
   override componentDidMount(): void {
     this._isMounted = true;
     this.props.publishPanelOpened(this.props.mode);
-    this.props.refreshSanitizedProfileEncodings(this.props.mode);
+    this.props.encodeSanitizedProfile(this.props.mode, 'jslb-gz');
   }
 
   override componentDidUpdate(prevProps: PublishProps): void {
@@ -128,7 +127,7 @@ class PublishPanelImpl extends React.PureComponent<PublishProps, {}> {
     // the source view. The download button then saves the encoded profile,
     // which has to carry them.
     if (prevProps.hasSourceFilesToFetch && !this.props.hasSourceFilesToFetch) {
-      this.props.refreshSanitizedProfileEncodings(this.props.mode);
+      this.props.encodeSanitizedProfile(this.props.mode, 'jslb-gz');
     }
   }
 
@@ -197,7 +196,7 @@ class PublishPanelImpl extends React.PureComponent<PublishProps, {}> {
       e.target.checked
     );
 
-    this.props.refreshSanitizedProfileEncodings(this.props.mode);
+    this.props.encodeSanitizedProfile(this.props.mode, 'jslb-gz');
   };
 
   _renderCheckbox(
@@ -578,7 +577,7 @@ export const PublishPanel = explicitConnect<
       ownProps.mode,
       'jslb-gz'
     ),
-    jsonEncodingState: getSanitizedProfileEncodingState(
+    jsonEncodingState: getCurrentSanitizedProfileEncodingState(
       state,
       ownProps.mode,
       'json-gz'
@@ -595,7 +594,6 @@ export const PublishPanel = explicitConnect<
     publishPanelOpened,
     updateSharingOption,
     encodeSanitizedProfile,
-    refreshSanitizedProfileEncodings,
     attemptToPublish,
     resetUploadState,
     fetchSourceFilesToShare,

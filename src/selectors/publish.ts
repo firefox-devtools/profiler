@@ -699,6 +699,30 @@ export function getSanitizedProfileEncodingState(
   return getPublishState(state).sanitizedProfileEncodingState[mode][format];
 }
 
+const _initialEncodingState: SanitizedProfileEncodingState = {
+  phase: 'INITIAL',
+};
+
+/**
+ * Like getSanitizedProfileEncodingState, but an encoding of an earlier
+ * sanitized profile counts as INITIAL. Use it for a format that isn't encoded
+ * again each time the sanitized profile changes.
+ */
+export function getCurrentSanitizedProfileEncodingState(
+  state: State,
+  mode: SharingMode,
+  format: PublishProfileFormat
+): SanitizedProfileEncodingState {
+  const encodingState = getSanitizedProfileEncodingState(state, mode, format);
+  if (
+    encodingState.phase !== 'INITIAL' &&
+    encodingState.sanitizedProfile !== getSanitizedProfile(state, mode).profile
+  ) {
+    return _initialEncodingState;
+  }
+  return encodingState;
+}
+
 export const getUploadState: Selector<UploadState> = (state) =>
   getPublishState(state).upload;
 

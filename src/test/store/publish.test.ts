@@ -6,7 +6,6 @@ import {
   attemptToPublish,
   publishPanelOpened,
   encodeSanitizedProfile,
-  refreshSanitizedProfileEncodings,
   resetUploadState,
   updateSharingOption,
   updateSourceFilesToShare,
@@ -33,6 +32,7 @@ import {
   getRemoveProfileInformation,
   getSanitizedProfile,
   getSanitizedProfileEncodingState,
+  getCurrentSanitizedProfileEncodingState,
   getSourceFilesToShare,
   getSourceFilesToFetch,
   getSourceCodeSharingFiles,
@@ -336,7 +336,7 @@ describe('encodeSanitizedProfile', function () {
     expect(json.meta.version).toBe(profile.meta.version);
   });
 
-  it('only keeps the JSON encoding up to date once something asked for it', async function () {
+  it('treats a JSON encoding of an earlier sanitized profile as not started', async function () {
     const { profile } = getProfileFromTextSamples('A');
     profile.pages = [
       {
@@ -348,31 +348,21 @@ describe('encodeSanitizedProfile', function () {
     ];
     const { dispatch, getState } = storeWithProfile(profile);
     const getJsonState = () =>
-      getSanitizedProfileEncodingState(getState(), 'download', 'json-gz');
-
-    dispatch(refreshSanitizedProfileEncodings('download'));
-    expect(getJsonState().phase).toBe('INITIAL');
+      getCurrentSanitizedProfileEncodingState(
+        getState(),
+        'download',
+        'json-gz'
+      );
 
     await dispatch(encodeSanitizedProfile('download', 'json-gz'));
-    const jsonState = getJsonState();
-    if (jsonState.phase !== 'DONE') {
-      throw new Error('Expected the JSON encoding to be DONE.');
-    }
+    expect(getJsonState().phase).toBe('DONE');
 
     const { includeUrls } = getCheckedSharingOptions(getState(), 'download');
     dispatch(updateSharingOption('download', 'includeUrls', !includeUrls));
-    dispatch(refreshSanitizedProfileEncodings('download'));
-    const refreshedJsonState = getJsonState();
-    if (refreshedJsonState.phase !== 'ENCODING') {
-      throw new Error('Expected the JSON encoding to have started again.');
-    }
-    expect(refreshedJsonState.sanitizedProfile).not.toBe(
-      jsonState.sanitizedProfile
-    );
-    await Promise.all([
-      refreshedJsonState.encodingPromise,
-      dispatch(encodeSanitizedProfile('download', 'jslb-gz')),
-    ]);
+    expect(getJsonState().phase).toBe('INITIAL');
+    expect(
+      getSanitizedProfileEncodingState(getState(), 'download', 'json-gz').phase
+    ).toBe('DONE');
   });
 });
 
