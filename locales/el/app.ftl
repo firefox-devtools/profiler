@@ -717,11 +717,30 @@ MenuButtons--publish--save = Αποθήκευση
 MenuButtons--publish--compressing = Συμπίεση…
 MenuButtons--publish--error-while-compressing = Σφάλμα κατά τη συμπίεση, δοκιμάστε να καταργήσετε μερικές επιλογές για να μειώσετε το μέγεθος του προφίλ.
 
+## Shown above the file tree of the "Include source code" option.
+
+MenuButtons--publish--source-code-preset-all-files = Όλα τα αρχεία
+
 ## Shown in the size column of the file tree, in place of a size.
 
 # For files whose contents aren’t in the profiler yet. If picked, they are
 # loaded from the browser that recorded the profile when sharing.
 MenuButtons--publish--source-code-from-browser = Από το { -firefox-brand-name }
+
+## The first status line under the file tree of the "Include source code"
+## option: how many source files are picked, and how much source code they add
+## to the shared profile. Picked files that haven't been loaded yet count as
+## files, but their size isn't known until they are loaded.
+## Variables:
+##   $fileCount (Number) - Number of picked source files
+##   $size (String) - Pretty-printed total size of the picked files that have been loaded, e.g. "12 kB"
+
+# When none of the picked files has been loaded yet, so there is no size.
+MenuButtons--publish--source-code-status-without-size =
+    { $fileCount ->
+        [one] { $fileCount } αρχείο.
+       *[other] { $fileCount } αρχεία.
+    }
 
 ## The second status line under the file tree of the "Include source code"
 ## option, about the picked source files that haven't been loaded yet. They are
@@ -730,6 +749,11 @@ MenuButtons--publish--source-code-from-browser = Από το { -firefox-brand-na
 ## Variables:
 ##   $fileCount (Number) - Number of picked source files that haven't been loaded yet
 
+# A button that loads the picked files right away instead of when sharing.
+MenuButtons--publish--source-code-load-now = Φόρτωση τώρα
+# A button that unchecks the picked files that aren't loaded yet, so that only
+# the ones already loaded are included.
+MenuButtons--publish--source-code-leave-out = Παράλειψη
 # A button that stops loading the picked source files.
 MenuButtons--publish--source-code-cancel-load = Ακύρωση
 
