@@ -719,6 +719,8 @@ MenuButtons--publish--error-while-compressing = Σφάλμα κατά τη συ�
 
 ## Shown above the file tree of the "Include source code" option.
 
+# The file shown in the source view.
+MenuButtons--publish--source-code-preset-current-file = Τρέχον αρχείο
 MenuButtons--publish--source-code-preset-all-files = Όλα τα αρχεία
 
 ## Shown in the size column of the file tree, in place of a size.
@@ -1372,3 +1374,12 @@ AssemblyView--position-label = { $current } από { $total }
 ## See: https://profiler.firefox.com/uploaded-recordings/
 
 UploadedRecordingsHome--title = Μεταφορτωμένες καταγραφές
+
+## ZipFileViewer
+## This is shown when a profile is loaded from a zip archive. It lists the
+## profiles in the archive, so that the user can choose one to open.
+
+# Button shown below an error message. It goes back to the list of profiles
+# found in the zip archive, where the user can choose another one.
+ZipFileViewer--back-to-profile-list = ← Επιστροφή στη λίστα προφίλ
+ZipFileViewer--loading-profile = Φόρτωση προφίλ από το συμπιεσμένο αρχείο…
