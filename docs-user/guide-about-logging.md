@@ -24,7 +24,7 @@ In the "Logging output" section, select "Logging to the Firefox Profiler". The l
 - Reproduce the problem you want to investigate.
 - Go back to `about:logging` and click "Stop Logging".
 
-On desktop, the profile is then opened in the Firefox Profiler, like a profile captured with the profiler button. On Firefox for Android, the profile is uploaded and a link to it is displayed on the page, so that you can open it or share it.
+On desktop, the profile is then opened in the Firefox Profiler, like a profile captured with the profiler button. On Firefox for Android, the page asks whether you want to save the profile data to a file or upload it. If you upload it, the page shows a link to the uploaded profile and a "Share URL" button, so that you can open it or share it.
 
 ## Looking at the logs in a profile
 
