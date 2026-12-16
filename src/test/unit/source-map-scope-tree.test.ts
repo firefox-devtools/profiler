@@ -268,6 +268,29 @@ describe('parseJsScopeTree', () => {
     expect(src.slice(lastLoc, lastLoc + 2)).toBe('cb');
   });
 
+  it('infers name when a comment precedes the initializer', () => {
+    const [direct] = parseJsScopeTree('const cb = /* keep */ () => {}');
+    expect(direct.lhsText).toBe('cb');
+    expect(direct.contributesTo).toBe(false);
+
+    const [wrapped] = parseJsScopeTree(
+      'const cb = /* @__PURE__ */ wrap(() => {})'
+    );
+    expect(wrapped.lhsText).toBe('cb');
+    expect(wrapped.contributesTo).toBe(true);
+
+    const [afterLineComment] = parseJsScopeTree(
+      'const cb = // keep\n  () => {}'
+    );
+    expect(afterLineComment.lhsText).toBe('cb');
+  });
+
+  it('points computedKeyLoc past a comment in the brackets', () => {
+    const src = 'obj[/* keep */ key] = () => {}';
+    const [fn] = parseJsScopeTree(src);
+    expect(src.slice(fn.computedKeyLoc!, fn.computedKeyLoc! + 3)).toBe('key');
+  });
+
   it('infers names for every function arg of a wrap call', () => {
     const src = 'const x = wrap(() => 1, () => 2)';
     const scopes = parseJsScopeTree(src);
