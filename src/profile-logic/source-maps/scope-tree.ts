@@ -236,6 +236,9 @@ function _lhsContextFromAssignment(
 function _computedMemberKeyLoc(memberExpr: SyntaxNode): number | null {
   let pastBracket = false;
   for (let c = memberExpr.firstChild; c; c = c.nextSibling) {
+    if (c.type.isSkipped) {
+      continue;
+    }
     if (c.name === '[') {
       pastBracket = true;
       continue;
@@ -483,6 +486,10 @@ function _processNode(
       let pendingId: SyntaxNode | null = null;
       let sawEquals = false;
       for (let child = node.firstChild; child; child = child.nextSibling) {
+        if (child.type.isSkipped) {
+          // Comments such as `/* @__PURE__ */` can sit between `=` and the init.
+          continue;
+        }
         if (child.name === 'VariableDefinition') {
           pendingId = child;
           sawEquals = false;
