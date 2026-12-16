@@ -952,6 +952,8 @@ export type RemoveProfileInformation = {
   readonly shouldRemoveExtensions: boolean;
   // Remove the preference values if it's true.
   readonly shouldRemovePreferenceValues: boolean;
+  // Remove the log markers if it's true.
+  readonly shouldRemoveLogMessages: boolean;
   // Remove the private browsing data if it's true.
   readonly shouldRemovePrivateBrowsingData: boolean;
   // Remove the argument values captured by the JS execution tracer if it's true.

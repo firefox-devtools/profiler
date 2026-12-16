@@ -758,6 +758,18 @@ MenuButtons--publish--renderCheckbox-label-include-screenshots = Include screens
 MenuButtons--publish--renderCheckbox-label-resource = Include resource URLs and paths
 MenuButtons--publish--renderCheckbox-label-extension = Include extension information
 MenuButtons--publish--renderCheckbox-label-preference = Include preference values
+MenuButtons--publish--renderCheckbox-label-log-messages = Include log messages
+# This warning is shown in the publish panel when the user tries to upload a
+# profile with the "Include log messages" checkbox checked. The upload only
+# starts once the user confirms with the "Upload" button.
+MenuButtons--publish--log-messages-upload-warning =
+    Logs may contain personally identifiable information and other critical
+    private information and will be available to anyone with the URL.
+# Button in the log messages upload warning that confirms and starts the upload.
+MenuButtons--publish--log-messages-upload-confirm = Upload
+# Button in the log messages upload warning that cancels the upload and returns
+# to the publish panel options.
+MenuButtons--publish--log-messages-upload-cancel = Cancel Upload
 MenuButtons--publish--renderCheckbox-label-private-browsing = Include the data from private browsing windows
 MenuButtons--publish--renderCheckbox-label-private-browsing-warning-image =
     .title = This profile contains private browsing data

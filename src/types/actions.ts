@@ -161,6 +161,7 @@ export type CheckedSharingOptions = {
   includeUrls: boolean;
   includeExtension: boolean;
   includePreferenceValues: boolean;
+  includeLogMessages: boolean;
   includePrivateBrowsingData: boolean;
   includeArgumentValues: boolean;
 };

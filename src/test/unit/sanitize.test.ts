@@ -81,6 +81,7 @@ describe('sanitizePII', function () {
       shouldFilterToCommittedRange: null,
       shouldRemoveExtensions: false,
       shouldRemovePreferenceValues: false,
+      shouldRemoveLogMessages: false,
       shouldRemovePrivateBrowsingData: false,
       shouldRemoveArgumentValues: false,
     };
@@ -881,6 +882,40 @@ describe('sanitizePII', function () {
         marker.type === 'PreferenceRead' &&
         marker.prefValue === 'preferenceValue'
     ).toBeTruthy();
+  });
+
+  describe('log messages', function () {
+    function getProfileWithLogMarkers() {
+      return getProfileWithMarkers([
+        [
+          'nsHttp',
+          0,
+          null,
+          { type: 'Log', module: 'D/nsHttp', name: 'secret log message' },
+        ],
+        ['Some text', 1, null, { type: 'Text', name: 'kept' }],
+      ]);
+    }
+
+    it('removes the log markers if requested', function () {
+      const { sanitizedProfile } = setup(
+        { shouldRemoveLogMessages: true },
+        getProfileWithLogMarkers()
+      );
+      const { markers } = sanitizedProfile.threads[0];
+      expect(markers.length).toEqual(1);
+      expect(markers.data[0]).toMatchObject({ type: 'Text' });
+    });
+
+    it('keeps the log markers if not requested', function () {
+      const { sanitizedProfile } = setup(
+        { shouldRemoveLogMessages: false },
+        getProfileWithLogMarkers()
+      );
+      const { markers } = sanitizedProfile.threads[0];
+      expect(markers.length).toEqual(2);
+      expect(markers.data[0]).toMatchObject({ type: 'Log' });
+    });
   });
 
   it('should sanitize preference values after upgrading an old processed profile', function () {

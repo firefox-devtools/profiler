@@ -16,6 +16,7 @@ import {
   getProfile,
   getProfileRootRange,
   getHasPreferenceMarkers,
+  getHasLogMarkers,
   getContainsPrivateBrowsingInformation,
   getHasJSTracingArgumentValues,
 } from 'firefox-profiler/selectors/profile';
@@ -65,6 +66,7 @@ type StateProps = {
   readonly profile: Profile;
   readonly rootRange: StartEndRange;
   readonly shouldShowPreferenceOption: boolean;
+  readonly shouldShowLogMessagesOption: boolean;
   readonly profileContainsPrivateBrowsingInformation: boolean;
   readonly profileHasJSTracingArgumentValues: boolean;
   readonly hasSourceCodeToShare: boolean;
@@ -92,7 +94,12 @@ type DispatchProps = {
 
 type PublishProps = ConnectedProps<OwnProps, StateProps, DispatchProps>;
 
-class PublishPanelImpl extends React.PureComponent<PublishProps, {}> {
+type PublishState = {
+  readonly isConfirmingLogUpload: boolean;
+};
+
+class PublishPanelImpl extends React.PureComponent<PublishProps, PublishState> {
+  override state: PublishState = { isConfirmingLogUpload: false };
   _isMounted = false;
   // Revoked once the panel closes rather than right after the click, since
   // the download can still be reading from it.
@@ -185,12 +192,74 @@ class PublishPanelImpl extends React.PureComponent<PublishProps, {}> {
   }
 
   _onSubmit = () => {
+    const { checkedSharingOptions, shouldShowLogMessagesOption } = this.props;
+    if (
+      checkedSharingOptions.includeLogMessages &&
+      shouldShowLogMessagesOption
+    ) {
+      this.setState({ isConfirmingLogUpload: true });
+      return;
+    }
     this.props.attemptToPublish();
   };
 
+  _onConfirmLogUpload = () => {
+    this.setState({ isConfirmingLogUpload: false });
+    this.props.attemptToPublish();
+  };
+
+  _onCancelLogUpload = () => {
+    this.setState({ isConfirmingLogUpload: false });
+  };
+
+  _renderLogUploadConfirmation() {
+    return (
+      <div
+        data-testid="PublishPanel-container"
+        className="publishPanelContent photon-body-10 confirmDialog"
+        role="alertdialog"
+        aria-labelledby="publishPanelLogUploadWarning"
+      >
+        <Localized id="MenuButtons--publish--log-messages-upload-warning">
+          <p id="publishPanelLogUploadWarning" className="confirmDialogContent">
+            Logs may contain personally identifiable information and other
+            critical private information and will be available to anyone with
+            the URL.
+          </p>
+        </Localized>
+        <div className="confirmDialogButtons">
+          <button
+            type="button"
+            className="photon-button photon-button-default"
+            onClick={this._onCancelLogUpload}
+            autoFocus
+          >
+            <Localized id="MenuButtons--publish--log-messages-upload-cancel">
+              Cancel Upload
+            </Localized>
+          </button>
+          <button
+            type="button"
+            className="photon-button photon-button-primary"
+            onClick={this._onConfirmLogUpload}
+          >
+            <Localized id="MenuButtons--publish--log-messages-upload-confirm">
+              Upload
+            </Localized>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   _renderPublishPanel() {
+    if (this.state.isConfirmingLogUpload) {
+      return this._renderLogUploadConfirmation();
+    }
+
     const {
       shouldShowPreferenceOption,
+      shouldShowLogMessagesOption,
       profileContainsPrivateBrowsingInformation,
       profileHasJSTracingArgumentValues,
       hasSourceCodeToShare,
@@ -295,6 +364,12 @@ class PublishPanelImpl extends React.PureComponent<PublishProps, {}> {
               ? this._renderCheckbox(
                   'includePreferenceValues',
                   'MenuButtons--publish--renderCheckbox-label-preference'
+                )
+              : null}
+            {shouldShowLogMessagesOption
+              ? this._renderCheckbox(
+                  'includeLogMessages',
+                  'MenuButtons--publish--renderCheckbox-label-log-messages'
                 )
               : null}
             {profileContainsPrivateBrowsingInformation
@@ -507,6 +582,7 @@ export const PublishPanel = explicitConnect<
     profile: getProfile(state),
     rootRange: getProfileRootRange(state),
     shouldShowPreferenceOption: getHasPreferenceMarkers(state),
+    shouldShowLogMessagesOption: getHasLogMarkers(state),
     profileContainsPrivateBrowsingInformation:
       getContainsPrivateBrowsingInformation(state),
     profileHasJSTracingArgumentValues: getHasJSTracingArgumentValues(state),

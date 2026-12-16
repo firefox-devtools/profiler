@@ -29,6 +29,7 @@ function _getSanitizingSharingOptions(): CheckedSharingOptions {
     includeUrls: false,
     includeExtension: false,
     includePreferenceValues: false,
+    includeLogMessages: false,
     includePrivateBrowsingData: false,
     includeArgumentValues: false,
   };
@@ -43,6 +44,7 @@ function _getMostlyNonSanitizingSharingOptions(): CheckedSharingOptions {
     includeUrls: true,
     includeExtension: true,
     includePreferenceValues: true,
+    includeLogMessages: true,
     // We always want to sanitize the private browsing data by default
     includePrivateBrowsingData: false,
     // We always want to sanitize the argument values by default since they may contain PII
@@ -53,7 +55,11 @@ function _getMostlyNonSanitizingSharingOptions(): CheckedSharingOptions {
 function _sharingOptionsForBothModes(
   options: CheckedSharingOptions
 ): Record<SharingMode, CheckedSharingOptions> {
-  return { download: options, upload: options };
+  // Logs are never uploaded by default, as they may contain PII.
+  return {
+    download: options,
+    upload: { ...options, includeLogMessages: false },
+  };
 }
 
 const checkedSharingOptions: Reducer<

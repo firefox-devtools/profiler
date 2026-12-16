@@ -7,6 +7,7 @@ import {
   screen,
   waitFor,
   waitForElementToBeRemoved,
+  within,
   act,
 } from '@testing-library/react';
 import { Provider } from 'react-redux';
@@ -186,6 +187,19 @@ describe('app/MenuButtons', function () {
           prefType: 'testing',
           prefValue: 'testing',
         },
+      ],
+    ]);
+    profile.meta.updateChannel = updateChannel;
+    return { profile };
+  }
+
+  function createLogProfile(updateChannel = 'nightly') {
+    const profile = getProfileWithMarkers([
+      [
+        'nsHttp',
+        0,
+        null,
+        { type: 'Log', module: 'D/nsHttp', name: 'a log message' },
       ],
     ]);
     profile.meta.updateChannel = updateChannel;
@@ -561,6 +575,85 @@ describe('app/MenuButtons', function () {
         setupForPublish(profile);
       await openPublishPanel();
       expect(queryPreferenceCheckbox()).toBeFalsy();
+    });
+
+    describe('log messages', function () {
+      const getLogCheckbox = () =>
+        screen.getByRole<HTMLInputElement>('checkbox', {
+          name: 'Include log messages',
+        });
+      const queryLogWarning = () =>
+        screen.queryByText(/Logs may contain personally identifiable/);
+
+      it('does not show the checkbox when there are no log markers', async () => {
+        const { profile } = createSimpleProfile('nightly');
+        const { openPublishPanel } = setupForPublish(profile);
+        await openPublishPanel();
+        expect(
+          screen.queryByRole('checkbox', { name: 'Include log messages' })
+        ).not.toBeInTheDocument();
+      });
+
+      it('includes them by default when saving a nightly profile', async () => {
+        const { profile } = createLogProfile('nightly');
+        const { openDownloadPanel } = setupForPublish(profile);
+        await openDownloadPanel();
+        expect(getLogCheckbox().checked).toBe(true);
+      });
+
+      it('does not include them by default when uploading a nightly profile', async () => {
+        const { profile } = createLogProfile('nightly');
+        const { openPublishPanel } = setupForPublish(profile);
+        await openPublishPanel();
+        expect(getLogCheckbox().checked).toBe(false);
+      });
+
+      it('does not warn when uploading without them', async () => {
+        const { profile } = createLogProfile();
+        const { openPublishPanel, getPanelForm, getCancelButton } =
+          setupForPublish(profile);
+        await openPublishPanel();
+        fireEvent.submit(getPanelForm());
+        expect(queryLogWarning()).not.toBeInTheDocument();
+        expect(getCancelButton()).toBeInTheDocument();
+      });
+
+      it('asks for confirmation before uploading them', async () => {
+        const { profile } = createLogProfile();
+        const {
+          openPublishPanel,
+          getPanelForm,
+          getCancelButton,
+          waitForEncoding,
+        } = setupForPublish(profile);
+        await openPublishPanel();
+        fireFullClick(getLogCheckbox());
+        await waitForEncoding();
+        const uploadMock = uploadBinaryProfileData as jest.Mock;
+        uploadMock.mockClear();
+
+        fireEvent.submit(getPanelForm());
+        const warning = screen.getByRole('alertdialog', {
+          name: /Logs may contain personally identifiable/,
+        });
+
+        fireFullClick(
+          within(warning).getByRole('button', { name: 'Cancel Upload' })
+        );
+        expect(queryLogWarning()).not.toBeInTheDocument();
+        expect(getLogCheckbox().checked).toBe(true);
+        expect(uploadMock).not.toHaveBeenCalled();
+
+        fireEvent.submit(getPanelForm());
+        fireFullClick(
+          within(screen.getByRole('alertdialog')).getByRole('button', {
+            name: 'Upload',
+          })
+        );
+        expect(queryLogWarning()).not.toBeInTheDocument();
+        expect(getCancelButton()).toBeInTheDocument();
+        await waitFor(() => expect(uploadMock).toHaveBeenCalledTimes(1));
+      });
     });
 
     it('Unchecks the Include Browsing Data checkbox in nightly when some private browsing data is in the profile', async () => {

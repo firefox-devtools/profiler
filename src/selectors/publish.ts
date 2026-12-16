@@ -12,6 +12,7 @@ import {
   getGlobalTracks,
   getLocalTracksByPid,
   getHasPreferenceMarkers,
+  getHasLogMarkers,
   getContainsPrivateBrowsingInformation,
   getHasJSTracingArgumentValues,
   getThreads,
@@ -492,6 +493,7 @@ export const getRemoveProfileInformation: DangerousSelectorWithArguments<
     getGlobalTracks,
     getLocalTracksByPid,
     getHasPreferenceMarkers,
+    getHasLogMarkers,
     getContainsPrivateBrowsingInformation,
     getHasJSTracingArgumentValues,
     (
@@ -503,16 +505,20 @@ export const getRemoveProfileInformation: DangerousSelectorWithArguments<
       globalTracks,
       localTracksByPid,
       hasPreferenceMarkers,
+      hasLogMarkers,
       containsPrivateBrowsingInformation,
       hasArgumentValues
     ) => {
       let isIncludingEverything = true;
       for (const [prop, value] of Object.entries(checkedSharingOptions)) {
-        // Do not include preference values, private browsing, or argument
-        // values checkboxes if they're hidden. Even though
+        // Do not include preference values, log messages, private browsing,
+        // or argument values checkboxes if they're hidden. Even though
         // `includePreferenceValues` is not taken into account, it is false, if
         // the profile updateChannel is not nightly or custom build.
         if (prop === 'includePreferenceValues' && !hasPreferenceMarkers) {
+          continue;
+        }
+        if (prop === 'includeLogMessages' && !hasLogMarkers) {
           continue;
         }
         if (
@@ -593,6 +599,7 @@ export const getRemoveProfileInformation: DangerousSelectorWithArguments<
         shouldRemoveExtensions: !checkedSharingOptions.includeExtension,
         shouldRemovePreferenceValues:
           !checkedSharingOptions.includePreferenceValues,
+        shouldRemoveLogMessages: !checkedSharingOptions.includeLogMessages,
         shouldRemovePrivateBrowsingData:
           !checkedSharingOptions.includePrivateBrowsingData,
         shouldRemoveArgumentValues:
