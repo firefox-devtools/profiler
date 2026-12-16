@@ -6,7 +6,8 @@ import { PureComponent } from 'react';
 import memoize from 'memoize-immutable';
 
 import explicitConnect from '../../utils/connect';
-import { ColumnSortState, TreeView } from '../shared/TreeView';
+import { TreeView } from '../shared/TreeView';
+import { ColumnSortState } from 'firefox-profiler/utils/column-sort-state';
 import { MarkerTableEmptyReasons } from './MarkerTableEmptyReasons';
 import {
   getZeroAt,
@@ -41,11 +42,11 @@ import type {
   TableViewOptions,
   SelectionContext,
 } from 'firefox-profiler/types';
+import type { Tree } from '../shared/TreeView';
 import type {
   SingleColumnSortState,
-  Tree,
   SortableColumn,
-} from '../shared/TreeView';
+} from 'firefox-profiler/utils/column-sort-state';
 
 import type { ConnectedProps } from '../../utils/connect';
 
