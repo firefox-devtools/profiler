@@ -33,6 +33,7 @@ import type {
 } from './profile-derived';
 import type { FuncToFuncsMap } from '../profile-logic/symbolication';
 import type { TemporaryError } from '../utils/errors';
+import type { FetchSourceResult } from '../utils/fetch-source';
 import type { Transform, TransformStacksPerThread } from './transforms';
 import type { IndexIntoZipFileTable } from '../profile-logic/zip-files';
 import type { CallNodeInfo } from '../profile-logic/call-node-info';
@@ -801,6 +802,11 @@ export type SourcesAction =
       readonly type: 'SOURCE_CODE_LOADING_ERROR';
       readonly sourceIndex: IndexIntoSourceTable;
       readonly errors: SourceCodeLoadingError[];
+      readonly generation: number;
+    }
+  | {
+      readonly type: 'SOURCE_CODE_LOADING_BATCH_FINISHED';
+      readonly results: ReadonlyMap<IndexIntoSourceTable, FetchSourceResult>;
       readonly generation: number;
     }
   | {
