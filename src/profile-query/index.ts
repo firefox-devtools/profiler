@@ -10,6 +10,7 @@
  * `./node.ts`, see the usage notes there.
  */
 
+import memoizeOne from 'memoize-one';
 import {
   getProfile,
   getProfileRootRange,
@@ -18,7 +19,6 @@ import {
 } from 'firefox-profiler/selectors/profile';
 import {
   getAllCommittedRanges,
-  getIncludeIdleSamples,
   getSelectedThreadIndexes,
   getTransformStack,
   getCurrentSearchString,
@@ -39,7 +39,6 @@ import {
   changeSelectedMarker,
   changeCallTreeSearchString,
   changeCallTreeSummaryStrategy,
-  changeIncludeIdleSamples,
   popTransformsFromStackForThreads,
 } from '../actions/profile-view';
 import { getThreadSelectors } from 'firefox-profiler/selectors/per-thread';
@@ -111,7 +110,10 @@ import { functionAnnotate as computeFunctionAnnotate } from './function-annotate
 import { withCallTreeSummaryStrategy } from './call-tree-strategy';
 import type {
   IndexIntoSourceTable,
+  ProfileSpecificUrlState,
+  ProfileViewState,
   StartEndRange,
+  State,
   ThreadIndex,
   ThreadsKey,
   UrlState,
@@ -188,7 +190,8 @@ const PROFILER_FRONTEND_ORIGIN = 'https://profiler.firefox.com';
 /**
  * Per-query settings that only exist as Redux state, so they are applied by
  * changing that state around a computation and restoring it afterwards. Any
- * field left unset keeps the session's value.
+ * field left unset keeps the session's value, except idle samples, which are
+ * excluded unless includeIdle is set.
  */
 type EphemeralViewOptions = {
   includeIdle?: boolean;
@@ -197,8 +200,89 @@ type EphemeralViewOptions = {
   strategy?: CallTreeSummaryStrategy;
 };
 
+/**
+ * Set the view settings that only change how the profiler UI shows the data
+ * (call tree inversion, implementation filter, idle samples, preview selection)
+ * to the values pq queries assume. The web app's store has whatever the user
+ * last toggled there, and the output describes itself with these values.
+ */
+function _pinProfileSpecificState(
+  profileSpecific: ProfileSpecificUrlState,
+  includeIdleSamples: boolean
+): ProfileSpecificUrlState {
+  if (
+    !profileSpecific.invertCallTree &&
+    !profileSpecific.invertFlameGraph &&
+    profileSpecific.implementation === 'combined' &&
+    profileSpecific.includeIdleSamples === includeIdleSamples
+  ) {
+    return profileSpecific;
+  }
+  return {
+    ...profileSpecific,
+    invertCallTree: false,
+    invertFlameGraph: false,
+    implementation: 'combined',
+    includeIdleSamples,
+  };
+}
+
+function _pinViewOptions(
+  viewOptions: ProfileViewState['viewOptions']
+): ProfileViewState['viewOptions'] {
+  if (viewOptions.previewSelection === null) {
+    return viewOptions;
+  }
+  return { ...viewOptions, previewSelection: null };
+}
+
+/**
+ * Wrap the store so that reading its state gives the pinned view settings,
+ * while actions still go to the store itself. The pinned state is memoized on
+ * the parts it's made from, so the selectors' caches keep working.
+ */
+function _createPinnedViewStore(
+  store: QuerierStore,
+  getIncludeIdleSamples: () => boolean
+): QuerierStore {
+  const pinProfileSpecificState = memoizeOne(_pinProfileSpecificState);
+  const pinViewOptions = memoizeOne(_pinViewOptions);
+  const assembleState = memoizeOne(
+    (
+      state: State,
+      profileSpecific: ProfileSpecificUrlState,
+      viewOptions: ProfileViewState['viewOptions']
+    ): State => ({
+      ...state,
+      urlState: { ...state.urlState, profileSpecific },
+      profileView: { ...state.profileView, viewOptions },
+    })
+  );
+  return {
+    getState: () => {
+      const state = store.getState();
+      const profileSpecific = pinProfileSpecificState(
+        state.urlState.profileSpecific,
+        getIncludeIdleSamples()
+      );
+      const viewOptions = pinViewOptions(state.profileView.viewOptions);
+      if (
+        profileSpecific === state.urlState.profileSpecific &&
+        viewOptions === state.profileView.viewOptions
+      ) {
+        return state;
+      }
+      return assembleState(state, profileSpecific, viewOptions);
+    },
+    dispatch: store.dispatch,
+  };
+}
+
 export class ProfileQuerier {
   _store: QuerierStore;
+  // Whether queries include idle samples. The pinned view of the store reads
+  // it, see _createPinnedViewStore.
+  _includeIdleSamples: boolean = false;
   _processIndexMap: Map<string, number>;
   _timestampManager: TimestampManager;
   _threadMap: ThreadMap;
@@ -217,7 +301,7 @@ export class ProfileQuerier {
   _pushGroupSizes: Map<ThreadsKey, number[]>;
 
   constructor(store: QuerierStore, rootRange: StartEndRange) {
-    this._store = store;
+    this._store = _createPinnedViewStore(store, () => this._includeIdleSamples);
     this._processIndexMap = new Map();
     this._timestampManager = new TimestampManager(rootRange);
     this._threadMap = new ThreadMap();
@@ -1070,23 +1154,21 @@ export class ProfileQuerier {
   }
 
   /**
-   * Turn on the "include idle samples" toggle around a computation, then
-   * restore the previous value. Used for the --include-idle slow path; the
-   * default CLI state already excludes idle, so no-wrap is the fast path.
+   * Include idle samples in a computation. Queries exclude them otherwise,
+   * whatever the store's "include idle samples" setting is.
    */
   private _withIncludedIdle<T>(
     includeIdle: boolean | undefined,
     fn: () => T
   ): T {
-    const previous = getIncludeIdleSamples(this._store.getState());
-    if (!includeIdle || previous) {
+    if (!includeIdle || this._includeIdleSamples) {
       return fn();
     }
-    this._store.dispatch(changeIncludeIdleSamples(true));
+    this._includeIdleSamples = true;
     try {
       return fn();
     } finally {
-      this._store.dispatch(changeIncludeIdleSamples(previous));
+      this._includeIdleSamples = false;
     }
   }
 

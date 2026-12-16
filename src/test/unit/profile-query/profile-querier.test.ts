@@ -36,17 +36,32 @@ import {
   INTERVAL_START,
 } from 'firefox-profiler/app-logic/constants';
 import {
+  getPreviewSelection,
   getProfile,
   getProfileRootRange,
 } from 'firefox-profiler/selectors/profile';
+import {
+  getImplementationFilter,
+  getIncludeIdleSamples,
+  getInvertCallstack,
+  getMarkersSearchString,
+} from 'firefox-profiler/selectors/url-state';
 import { storeWithProfile } from '../../fixtures/stores';
 import { profilePublished } from 'firefox-profiler/actions/publish';
 import { triggerLoadingFromUrl } from 'firefox-profiler/actions/receive-profile';
-import { changeIncludeIdleSamples } from 'firefox-profiler/actions/profile-view';
+import {
+  changeImplementationFilter,
+  changeIncludeIdleSamples,
+  changeInvertCallstack,
+  changeMarkersSearchString,
+  updatePreviewSelection,
+} from 'firefox-profiler/actions/profile-view';
 import { changeSelectedTab } from 'firefox-profiler/actions/app';
 import { mergeProfilesForDiffing } from 'firefox-profiler/profile-logic/merge-compare';
 import { stateFromLocation } from 'firefox-profiler/app-logic/url-handling';
 import { getFunctionHandle } from 'firefox-profiler/profile-query/function-map';
+import { ensureExists } from 'firefox-profiler/utils/types';
+import type { CallTreeNode } from 'firefox-profiler/profile-query/types';
 import type { Profile } from 'firefox-profiler/types';
 
 describe('ProfileQuerier', function () {
@@ -600,6 +615,104 @@ describe('ProfileQuerier', function () {
     });
   });
 
+  describe('view settings from the UI', function () {
+    function setup(textSamples: string) {
+      const { profile } = getProfileFromTextSamples(textSamples);
+      const store = storeWithProfile(profile);
+      const querier = new ProfileQuerier(
+        store,
+        getProfileRootRange(store.getState())
+      );
+      return { store, querier };
+    }
+
+    function rootNames(node: CallTreeNode): string[] {
+      return node.children.map((child) => child.name);
+    }
+
+    it('excludes idle samples unless asked, whatever the UI shows', async function () {
+      const { store, querier } = setup(`
+        0   1   2   3
+        A   A   A   A
+        B   B   B   Idle[cat:Idle]
+      `);
+      expect(getIncludeIdleSamples(store.getState())).toBe(true);
+
+      const activeOnly = await querier.threadSamplesTopDown();
+      expect(activeOnly.activeOnly).toBe(true);
+      expect(activeOnly.regularCallTree.children[0].totalSamples).toBe(3);
+
+      const withIdle = await querier.threadSamplesTopDown(
+        undefined,
+        undefined,
+        true
+      );
+      expect(withIdle.regularCallTree.children[0].totalSamples).toBe(4);
+
+      store.dispatch(changeIncludeIdleSamples(false));
+      const withIdleHiddenInUI = await querier.threadSamplesTopDown(
+        undefined,
+        undefined,
+        true
+      );
+      expect(withIdleHiddenInUI.regularCallTree.children[0].totalSamples).toBe(
+        4
+      );
+      expect(getIncludeIdleSamples(store.getState())).toBe(false);
+    });
+
+    it('shows a top-down tree when the call tree is inverted in the UI', async function () {
+      const { store, querier } = setup(`
+        0   1
+        A   A
+        B   C
+      `);
+      store.dispatch(changeInvertCallstack(true));
+
+      const topDown = await querier.threadSamplesTopDown();
+      expect(rootNames(topDown.regularCallTree)).toEqual(['A']);
+
+      const bottomUp = await querier.threadSamplesBottomUp();
+      expect(rootNames(ensureExists(bottomUp.invertedCallTree)).sort()).toEqual(
+        ['B', 'C']
+      );
+      expect(getInvertCallstack(store.getState())).toBe(true);
+    });
+
+    it('ignores the implementation filter of the UI', async function () {
+      const { store, querier } = setup(`
+        0   1
+        A   A
+        Bjs Cjs
+        D   E
+      `);
+      store.dispatch(changeImplementationFilter('js'));
+
+      const topDown = await querier.threadSamplesTopDown();
+      expect(rootNames(topDown.regularCallTree)).toEqual(['A']);
+      expect(getImplementationFilter(store.getState())).toBe('js');
+    });
+
+    it('ignores the preview selection of the UI', async function () {
+      const { store, querier } = setup(`
+        0   1   2   3
+        A   A   A   A
+        B   B   C   C
+      `);
+      store.dispatch(
+        updatePreviewSelection({
+          isModifying: false,
+          selectionStart: 0,
+          selectionEnd: 1.5,
+        })
+      );
+
+      const topDown = await querier.threadSamplesTopDown();
+      expect(topDown.regularCallTree.children[0].totalSamples).toBe(4);
+      expect(getPreviewSelection(store.getState())).not.toBeNull();
+    });
+  });
+
   describe('counters', function () {
     function profileWithMemoryCounter() {
       const { profile } = getProfileFromTextSamples(`
@@ -959,7 +1072,11 @@ describe('ProfileQuerier', function () {
       ]);
       const store = storeWithProfile(profile);
       const rootRange = getProfileRootRange(store.getState());
-      return { querier: new ProfileQuerier(store, rootRange), rootRange };
+      return {
+        querier: new ProfileQuerier(store, rootRange),
+        rootRange,
+        store,
+      };
     }
 
     it('restricts the default marker list to the committed (zoom) range', async function () {
@@ -989,6 +1106,24 @@ describe('ProfileQuerier', function () {
       expect(zoomedNames).toContain('Beta');
       expect(zoomedNames).not.toContain('Alpha');
       expect(zoomedNames).not.toContain('Delta');
+    });
+
+    it("neither uses nor changes the UI's marker search", async function () {
+      const { querier, store } = querierWithMarkers();
+      store.dispatch(changeMarkersSearchString('Alpha'));
+
+      const all = await querier.threadMarkers('t-0');
+      expect(all.filteredMarkerCount).toBe(4);
+      const searched = await querier.threadMarkers('t-0', {
+        searchString: 'Beta',
+      });
+      expect(searched.filteredMarkerCount).toBe(1);
+      const crossThread = await querier.profileMarkers({
+        searchString: 'Gamma',
+      });
+      expect(crossThread.markers.map(({ name }) => name)).toEqual(['Gamma']);
+
+      expect(getMarkersSearchString(store.getState())).toBe('Alpha');
     });
 
     it('restricts the --list output to the committed (zoom) range', async function () {

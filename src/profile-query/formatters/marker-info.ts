@@ -5,6 +5,7 @@
 import {
   getSelectedThreadIndexes,
   getAllCommittedRanges,
+  getMarkersSearchString,
 } from 'firefox-profiler/selectors/url-state';
 import {
   getProfile,
@@ -710,14 +711,15 @@ export function collectThreadMarkers(
   threadHandle?: string,
   filterOptions: MarkerFilterOptions = {}
 ): ThreadMarkersResult {
-  // Apply marker search filter if provided
+  // The search of the profiler UI is put back afterwards, and doesn't filter
+  // the query.
   const searchString = filterOptions.searchString || '';
-  if (searchString) {
+  const previousSearchString = getMarkersSearchString(store.getState());
+  if (searchString !== previousSearchString) {
     store.dispatch(changeMarkersSearchString(searchString));
   }
 
   try {
-    // Get state after potentially dispatching the search action
     const state = store.getState();
     const threadIndexes =
       threadHandle !== undefined
@@ -931,9 +933,8 @@ export function collectThreadMarkers(
       flatMarkers,
     };
   } finally {
-    // Always clear the search string to avoid affecting other queries
-    if (searchString) {
-      store.dispatch(changeMarkersSearchString(''));
+    if (searchString !== previousSearchString) {
+      store.dispatch(changeMarkersSearchString(previousSearchString));
     }
   }
 }
@@ -961,8 +962,11 @@ export function collectProfileMarkers(
   threadMap: ThreadMap,
   filterOptions: MarkerFilterOptions & { thread?: string } = {}
 ): ProfileMarkersResult {
+  // The search of the profiler UI is put back afterwards, and doesn't filter
+  // the query.
   const searchString = filterOptions.searchString || '';
-  if (searchString) {
+  const previousSearchString = getMarkersSearchString(store.getState());
+  if (searchString !== previousSearchString) {
     store.dispatch(changeMarkersSearchString(searchString));
   }
 
@@ -1138,9 +1142,8 @@ export function collectProfileMarkers(
           : undefined,
     };
   } finally {
-    // Always clear the search string to avoid affecting other queries
-    if (searchString) {
-      store.dispatch(changeMarkersSearchString(''));
+    if (searchString !== previousSearchString) {
+      store.dispatch(changeMarkersSearchString(previousSearchString));
     }
   }
 }
