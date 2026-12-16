@@ -52,4 +52,7 @@ async function build() {
   console.log('✅ profiler-cli build completed');
 }
 
-build().catch(console.error);
+build().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

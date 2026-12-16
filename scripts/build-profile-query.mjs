@@ -16,4 +16,7 @@ async function build() {
   console.log('✅ Profile-query build completed');
 }
 
-build().catch(console.error);
+build().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
