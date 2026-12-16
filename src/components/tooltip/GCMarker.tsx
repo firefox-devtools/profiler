@@ -198,6 +198,12 @@ export function getGCMajorDetails(
           </TooltipDetail>
         );
       }
+      const options =
+        timings.options !== undefined ? (
+          <TooltipDetail label="Options" key="GMajor-Options">
+            {timings.options}
+          </TooltipDetail>
+        ) : null;
       const phase_times = _filterInterestingPhaseTimes(timings.phase_times, 6);
       let gcsize;
       const post_heap_size = timings.post_heap_size;
@@ -224,6 +230,7 @@ export function getGCMajorDetails(
       }
       details.push(
         nonIncrementalReason,
+        options,
         <TooltipDetail label="Reason" key="GCMajor-reason">
           {timings.reason}
         </TooltipDetail>,

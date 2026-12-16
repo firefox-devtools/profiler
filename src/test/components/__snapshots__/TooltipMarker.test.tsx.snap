@@ -3128,6 +3128,13 @@ exports[`TooltipMarker renders tooltips for various markers: GCMajor-16.5 1`] = 
     <div
       class="tooltipLabel"
     >
+      Options
+      :
+    </div>
+    Shrink
+    <div
+      class="tooltipLabel"
+    >
       Reason
       :
     </div>
