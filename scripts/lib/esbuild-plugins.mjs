@@ -130,8 +130,6 @@ export function getStartupOutputs(metafile, entryPoint) {
 // Plugin to fail node builds that bundle React. Node tools share
 // profile-logic with the web app, so an import from a component module or from
 // a package that depends on React can silently add it to their bundles.
-// profiler-cli doesn't use it yet, because profile-query still imports React
-// through actions/profile-view.ts and selectors/per-thread/thread.tsx.
 export function noReactPlugin() {
   return {
     name: 'no-react',
