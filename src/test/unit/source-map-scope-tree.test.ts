@@ -229,6 +229,25 @@ describe('parseJsScopeTree', () => {
     expect(method.astName).toBe('constructor');
   });
 
+  it('names a constructor with a quoted key after its class', () => {
+    for (const key of ['"constructor"', "'constructor'"]) {
+      const [ctor] = parseJsScopeTree(`class Foo { ${key}() {} }`);
+      expect(ctor.astName).toBe('Foo');
+      expect(ctor.kind).toBe('constructor');
+    }
+  });
+
+  it('does not treat a static or computed quoted key as the constructor', () => {
+    for (const src of [
+      'class Foo { static "constructor"() {} }',
+      'class Foo { ["constructor"]() {} }',
+    ]) {
+      expect(
+        parseJsScopeTree(src).some((scope) => scope.kind === 'constructor')
+      ).toBe(false);
+    }
+  });
+
   it('nests functions inside a class constructor under the constructor scope', () => {
     const [ctor] = parseJsScopeTree(
       'class Foo { constructor() { this.f = () => {}; } }'

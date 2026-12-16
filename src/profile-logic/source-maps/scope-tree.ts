@@ -673,11 +673,24 @@ function _pushConstructorScope(
 }
 
 function _isClassConstructor(node: SyntaxNode, text: string): boolean {
-  if (node.name !== 'MethodDeclaration' || node.getChild('static')) {
+  if (
+    node.name !== 'MethodDeclaration' ||
+    node.getChild('static') ||
+    // Computed key: `["constructor"]() {}` is a regular method.
+    node.getChild('[')
+  ) {
     return false;
   }
-  const key = node.getChild('PropertyDefinition');
-  return key !== null && text.slice(key.from, key.to) === 'constructor';
+  const key = node.getChild('PropertyDefinition') ?? node.getChild('String');
+  if (key === null) {
+    return false;
+  }
+  const keyText = text.slice(key.from, key.to);
+  return (
+    keyText === 'constructor' ||
+    keyText === '"constructor"' ||
+    keyText === "'constructor'"
+  );
 }
 
 /**
