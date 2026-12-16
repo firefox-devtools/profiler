@@ -16,7 +16,7 @@ An "Ask about this profile" button then appears in the top bar. The flag is stor
 
 | Preset                         | Wire format      | Base URL                                        | Needs                                           |
 | ------------------------------ | ---------------- | ----------------------------------------------- | ----------------------------------------------- |
-| Anthropic                      | Messages API     | `api.anthropic.com`                             | API key. The model is fixed.                    |
+| Anthropic                      | Messages API     | `api.anthropic.com`                             | API key, model (default `claude-opus-5-5`)      |
 | OpenAI                         | Responses API    | `https://api.openai.com/v1`                     | API key, model                                  |
 | OpenRouter                     | Chat Completions | `https://openrouter.ai/api/v1`                  | API key ("Connect OpenRouter" or pasted), model |
 | Local model                    | Chat Completions | `http://localhost:11434/v1` by default (Ollama) | Model. The key is optional.                     |
@@ -24,7 +24,7 @@ An "Ask about this profile" button then appears in the top bar. The flag is stor
 
 The presets are defined in `src/app-logic/profile-chat/provider-settings.ts`. OpenAI uses the Responses API (`providers/openai-responses.ts`), because OpenAI's Chat Completions endpoint rejects function tools together with reasoning on some models. The other presets use the same Chat Completions provider, `providers/openai-chat.ts`, with a different base URL, because that's the API those servers implement. The settings are stored in `localStorage`: `profiler.chat.provider` holds the selected preset, and `profiler.chat.settings.<preset>` holds `{ apiKey?, baseURL?, model? }` as JSON, so switching between presets keeps each one's settings. "Forget key" removes the key and keeps the rest. When `localStorage` can't be used, for example when cookies are blocked, the settings are kept in memory until the page is reloaded.
 
-For OpenAI-compatible presets the form suggests models from `GET {baseURL}/models`. The user can also type a model name, for servers where the list fails or is incomplete. On OpenRouter the list only shows models whose `supported_parameters` include `tools`. The chat needs a model with tool calling and a long context window: the system prompt alone is about 11k tokens, before any tool output. Small local models may use pq badly, or keep calling it until the 25 tool rounds limit.
+The form shows a dropdown of models from `GET {baseURL}/models`, or from Anthropic's `GET /v1/models`, which is sent with the same browser-access header as the chat and so fails the same way for organizations that don't allow browser access. The dropdown ends with "Other…", which switches to typing a model name, for servers where the list is incomplete. If the list fails to load, the form shows a text field. On OpenAI the list leaves out models that can't chat, such as embedding and speech models, by id. On OpenRouter it only shows models whose `supported_parameters` include `tools`. The chat needs a model with tool calling and a long context window: the system prompt alone is about 11k tokens, before any tool output. Small local models may use pq badly, or keep calling it until the 25 tool rounds limit.
 
 Switching to another preset starts a new chat, because each provider keeps its conversation in its own message format (see [The conversation](#the-conversation)).
 
@@ -121,7 +121,7 @@ All providers stream responses, and the visible text is dispatched at most every
 
 Anthropic:
 
-- Model `claude-opus-5-5`, with `output_config.effort: 'medium'`. Thinking is adaptive, which is the default for this model.
+- Model `claude-opus-5-5` unless the user picks another one, with `output_config.effort: 'medium'`. The request settings are tuned for this model, so other models may reject some of them. Thinking is adaptive, which is the default for this model.
 - Refused requests are retried on another model with the server-side fallback beta (`fallbacks: 'default'`). When the fallback happens in the middle of a response, only the declined model's text is kept from before the last `fallback` block, as the API requires, and its tool calls aren't run.
 - The tool is strict. The system prompt is cached, and so is the conversation up to the last message, so that each tool round only pays in full for what the previous one added.
 

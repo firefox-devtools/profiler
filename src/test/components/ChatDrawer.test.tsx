@@ -38,6 +38,13 @@ jest.mock('../../components/timeline', () => ({
   Timeline: 'custom-timeline',
 }));
 
+// The model ids in the model select, once the list has loaded.
+function getModelOptions() {
+  return [...screen.getByLabelText('Model').querySelectorAll('option')]
+    .map((option) => option.value)
+    .filter((value) => value !== '' && value !== '__other__');
+}
+
 describe('ChatDrawer', function () {
   autoMockDomRect();
 
@@ -141,19 +148,46 @@ describe('ChatDrawer', function () {
   });
 
   it('asks for an Anthropic key, then shows the composer', async function () {
+    window.fetchMock.get('https://api.anthropic.com/v1/models?limit=1000', {
+      data: [{ id: 'claude-b' }, { id: 'claude-a' }],
+    });
     const { openChat, getStoredSettings } = setup();
     openChat();
     expect(await screen.findByText(/sent to Anthropic/)).toBeInTheDocument();
-    expect(screen.queryByLabelText('Model')).not.toBeInTheDocument();
+    // The default model is used until another one is chosen.
+    expect(screen.getByLabelText('Model')).toHaveValue('claude-opus-5-5');
     const saveButton = screen.getByRole('button', { name: 'Save' });
     expect(saveButton).toBeDisabled();
 
     fireEvent.change(screen.getByLabelText('API key'), {
       target: { value: ' sk-ant-test ' },
     });
+    // The list keeps the order of the API, newest first, after the model in use.
+    await waitFor(() =>
+      expect(getModelOptions()).toEqual([
+        'claude-opus-5-5',
+        'claude-b',
+        'claude-a',
+      ])
+    );
+    const call = ensureExists(
+      window.fetchMock.callHistory.lastCall(
+        'https://api.anthropic.com/v1/models?limit=1000'
+      )
+    );
+    expect(call.options.headers).toMatchObject({
+      'x-api-key': 'sk-ant-test',
+      'anthropic-dangerous-direct-browser-access': 'true',
+    });
+    fireEvent.change(screen.getByLabelText('Model'), {
+      target: { value: 'claude-a' },
+    });
     fireFullClick(saveButton);
 
-    expect(getStoredSettings('anthropic')).toEqual({ apiKey: 'sk-ant-test' });
+    expect(getStoredSettings('anthropic')).toEqual({
+      apiKey: 'sk-ant-test',
+      model: 'claude-a',
+    });
     expect(window.localStorage.getItem('profiler.chat.provider')).toBe(
       'anthropic'
     );
@@ -165,7 +199,7 @@ describe('ChatDrawer', function () {
     fireFullClick(getDrawer().getByRole('button', { name: 'Settings' }));
     expect(screen.getByLabelText('API key')).toHaveValue('sk-ant-test');
     fireFullClick(screen.getByRole('button', { name: 'Forget key' }));
-    expect(getStoredSettings('anthropic')).toEqual({});
+    expect(getStoredSettings('anthropic')).toEqual({ model: 'claude-a' });
     expect(screen.getByLabelText('API key')).toHaveValue('');
     // Nothing to go back to without a key.
     expect(
@@ -210,7 +244,12 @@ describe('ChatDrawer', function () {
   it('configures OpenAI with a model from the model list', async function () {
     window.fetchMock.get('https://api.openai.com/v1/models', {
       object: 'list',
-      data: [{ id: 'gpt-b' }, { id: 'gpt-a' }],
+      data: [
+        { id: 'gpt-b' },
+        { id: 'text-embedding-3-small' },
+        { id: 'gpt-a' },
+        { id: 'gpt-4o-mini-tts' },
+      ],
     });
     const { openChat, getStoredSettings } = setup();
     openChat();
@@ -225,16 +264,8 @@ describe('ChatDrawer', function () {
     expect(
       await screen.findByText('Loading the model list…')
     ).toBeInTheDocument();
-    const modelInput = screen.getByLabelText('Model');
-    const getSuggestedModels = () =>
-      [
-        ...document.querySelectorAll(
-          `#${CSS.escape(modelInput.getAttribute('list') ?? '')} option`
-        ),
-      ].map((option) => option.getAttribute('value'));
-    await waitFor(() =>
-      expect(getSuggestedModels()).toEqual(['gpt-a', 'gpt-b'])
-    );
+    // Models that can't chat are left out.
+    await waitFor(() => expect(getModelOptions()).toEqual(['gpt-a', 'gpt-b']));
     const call = ensureExists(
       window.fetchMock.callHistory.lastCall('https://api.openai.com/v1/models')
     );
@@ -245,7 +276,9 @@ describe('ChatDrawer', function () {
     // A model is required.
     const saveButton = screen.getByRole('button', { name: 'Save' });
     expect(saveButton).toBeDisabled();
-    fireEvent.change(modelInput, { target: { value: 'gpt-a' } });
+    fireEvent.change(screen.getByLabelText('Model'), {
+      target: { value: 'gpt-a' },
+    });
     fireFullClick(saveButton);
     expect(getStoredSettings('openai')).toEqual({
       apiKey: 'sk-openai',
@@ -317,8 +350,9 @@ describe('ChatDrawer', function () {
     expect(getStoredSettings('openrouter')).toEqual({
       apiKey: 'sk-or-v1-test',
     });
-    // The Connect button is gone, so the focus moves on to the model.
-    expect(screen.getByLabelText('Model')).toHaveFocus();
+    // The Connect button is gone, so the focus moves on to the model, once
+    // its list has loaded.
+    await waitFor(() => expect(screen.getByLabelText('Model')).toHaveFocus());
     expect(
       screen.getByRole('button', { name: 'Forget key' })
     ).toBeInTheDocument();
@@ -331,17 +365,12 @@ describe('ChatDrawer', function () {
       authURL.searchParams.get('code_challenge')
     );
 
-    const modelInput = screen.getByLabelText('Model');
     await waitFor(() =>
-      expect(
-        [
-          ...document.querySelectorAll(
-            `#${CSS.escape(modelInput.getAttribute('list') ?? '')} option`
-          ),
-        ].map((option) => option.getAttribute('value'))
-      ).toEqual(['vendor/with-tools'])
+      expect(getModelOptions()).toEqual(['vendor/with-tools'])
     );
-    fireEvent.change(modelInput, { target: { value: 'vendor/with-tools' } });
+    fireEvent.change(screen.getByLabelText('Model'), {
+      target: { value: 'vendor/with-tools' },
+    });
     fireFullClick(screen.getByRole('button', { name: 'Save' }));
     expect(getStoredSettings('openrouter')).toEqual({
       apiKey: 'sk-or-v1-test',
@@ -515,14 +544,7 @@ describe('ChatDrawer', function () {
     fireEvent.blur(urlInput);
     act(() => jest.advanceTimersByTime(1000));
     jest.useRealTimers();
-    const modelInput = screen.getByLabelText('Model');
-    await waitFor(() =>
-      expect(
-        document.querySelector(
-          `#${CSS.escape(modelInput.getAttribute('list') ?? '')} option`
-        )
-      ).toHaveValue('gateway-model')
-    );
+    await waitFor(() => expect(getModelOptions()).toEqual(['gateway-model']));
     const call = ensureExists(
       window.fetchMock.callHistory.lastCall(
         'https://gateway.example.com/v1/models'

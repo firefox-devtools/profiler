@@ -32,8 +32,14 @@ type PresetInfo = {
   readonly defaultBaseURL: string | null;
   readonly canChangeBaseURL: boolean;
   readonly requiresApiKey: boolean;
-  // Whether the user picks the model. Anthropic uses a fixed model.
+  // Whether the user picks the model.
   readonly hasModelChoice: boolean;
+  // The model used when the settings don't have one. Null when the user has
+  // to pick one.
+  readonly defaultModel: string | null;
+  // Whether the server is known to have a model list, so that the form shows
+  // a dropdown while it loads rather than a text field.
+  readonly hasModelList: boolean;
   // Whether the model list can be fetched without an API key.
   readonly isModelListPublic: boolean;
   // Whether the model list says which models support tool calling, so that
@@ -54,7 +60,9 @@ export const CHAT_PROVIDER_PRESETS: {
     defaultBaseURL: null,
     canChangeBaseURL: false,
     requiresApiKey: true,
-    hasModelChoice: false,
+    hasModelChoice: true,
+    defaultModel: 'claude-opus-5-5',
+    hasModelList: true,
     isModelListPublic: false,
     canFilterToolModels: false,
     hasSignIn: false,
@@ -68,6 +76,8 @@ export const CHAT_PROVIDER_PRESETS: {
     canChangeBaseURL: false,
     requiresApiKey: true,
     hasModelChoice: true,
+    defaultModel: null,
+    hasModelList: true,
     isModelListPublic: false,
     canFilterToolModels: false,
     hasSignIn: false,
@@ -79,6 +89,8 @@ export const CHAT_PROVIDER_PRESETS: {
     canChangeBaseURL: false,
     requiresApiKey: true,
     hasModelChoice: true,
+    defaultModel: null,
+    hasModelList: true,
     isModelListPublic: true,
     canFilterToolModels: true,
     hasSignIn: true,
@@ -91,6 +103,8 @@ export const CHAT_PROVIDER_PRESETS: {
     canChangeBaseURL: true,
     requiresApiKey: false,
     hasModelChoice: true,
+    defaultModel: null,
+    hasModelList: false,
     isModelListPublic: false,
     canFilterToolModels: false,
     hasSignIn: false,
@@ -102,6 +116,8 @@ export const CHAT_PROVIDER_PRESETS: {
     canChangeBaseURL: true,
     requiresApiKey: false,
     hasModelChoice: true,
+    defaultModel: null,
+    hasModelList: false,
     isModelListPublic: false,
     canFilterToolModels: false,
     hasSignIn: false,
@@ -208,6 +224,16 @@ export function getBaseURL(
 }
 
 /**
+ * The model to send messages to, or null when none is chosen yet.
+ */
+export function getModel(
+  preset: ChatProviderPreset,
+  settings: ChatProviderSettings
+): string | null {
+  return settings.model ?? CHAT_PROVIDER_PRESETS[preset].defaultModel;
+}
+
+/**
  * Whether `settings` has everything needed to send a message.
  */
 export function hasCompleteSettings(
@@ -217,7 +243,7 @@ export function hasCompleteSettings(
   const info = CHAT_PROVIDER_PRESETS[preset];
   return (
     (!info.requiresApiKey || Boolean(settings.apiKey)) &&
-    (!info.hasModelChoice || Boolean(settings.model)) &&
+    (!info.hasModelChoice || getModel(preset, settings) !== null) &&
     (info.defaultBaseURL === null || getBaseURL(preset, settings) !== '')
   );
 }
@@ -241,37 +267,81 @@ export function getProviderDisplayName(
   }
 }
 
+const ANTHROPIC_MODELS_URL = 'https://api.anthropic.com/v1/models?limit=1000';
+
+// OpenAI's list also has embedding, speech, image and moderation models, and
+// no field to tell them apart from the models that can chat.
+function _isOpenAIChatModel(id: string): boolean {
+  return (
+    /^(gpt-|o\d|chatgpt-)/.test(id) &&
+    !/(audio|realtime|transcribe|diarize|tts|image|embedding|moderation|search|instruct)/.test(
+      id
+    )
+  );
+}
+
+function _getModelListHeaders(
+  isAnthropic: boolean,
+  apiKey: string | null
+): Record<string, string> {
+  if (isAnthropic) {
+    return {
+      'x-api-key': apiKey ?? '',
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true',
+    };
+  }
+  return apiKey ? { Authorization: `Bearer ${apiKey}` } : {};
+}
+
+async function _getResponseError(response: Response): Promise<Error> {
+  const status = `${response.status} ${response.statusText}`.trim();
+  try {
+    const json = (await response.json()) as { error?: { message?: unknown } };
+    const message = json?.error?.message;
+    return new Error(typeof message === 'string' ? message : status);
+  } catch {
+    return new Error(status);
+  }
+}
+
 /**
- * List the models of an OpenAI-compatible endpoint, sorted by id. This uses
- * fetch rather than the SDK so that the settings form doesn't load the SDK.
- * With `toolModelsOnly`, models that don't list "tools" in their supported
- * parameters (an OpenRouter extension) are left out.
+ * List the models that can be used with a preset. This uses fetch rather than
+ * the SDKs so that the settings form doesn't load them. Anthropic's models
+ * are in the order of the API, newest first, and the others are sorted by id.
+ * On OpenRouter, models that don't list "tools" in their supported parameters
+ * are left out.
  */
 export async function fetchModelList(
+  preset: ChatProviderPreset,
   baseURL: string,
   apiKey: string | null,
-  toolModelsOnly: boolean,
   signal: AbortSignal
 ): Promise<string[]> {
-  const response = await fetch(baseURL.replace(/\/+$/, '') + '/models', {
-    headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : {},
-    signal,
-  });
+  const { format, canFilterToolModels } = CHAT_PROVIDER_PRESETS[preset];
+  const isAnthropic = format === 'anthropic';
+  const response = await fetch(
+    isAnthropic
+      ? ANTHROPIC_MODELS_URL
+      : baseURL.replace(/\/+$/, '') + '/models',
+    { headers: _getModelListHeaders(isAnthropic, apiKey), signal }
+  );
   if (!response.ok) {
-    throw new Error(`${response.status} ${response.statusText}`.trim());
+    throw await _getResponseError(response);
   }
   const json = (await response.json()) as { data?: unknown };
   if (!Array.isArray(json.data)) {
     throw new Error('Unexpected response');
   }
-  return json.data
+  const ids = json.data
     .filter(
       (model: { supported_parameters?: unknown }) =>
-        !toolModelsOnly ||
+        !canFilterToolModels ||
         (Array.isArray(model?.supported_parameters) &&
           model.supported_parameters.includes('tools'))
     )
     .map((model: { id?: unknown }) => model?.id)
     .filter((id): id is string => typeof id === 'string')
-    .sort();
+    .filter((id) => preset !== 'openai' || _isOpenAIChatModel(id));
+  return isAnthropic ? ids : ids.sort();
 }

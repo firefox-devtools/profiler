@@ -81,7 +81,7 @@ function _getOpenAIFinishReason(stop: NeutralResponse['stop']): string {
 
 const ANTHROPIC: FormatHarness = {
   name: 'anthropic',
-  createProvider: () => createAnthropicProvider('sk-test'),
+  createProvider: () => createAnthropicProvider('sk-test', 'claude-opus-5-5'),
   mock: (responses) =>
     mockMessagesApi(
       responses.map((response) => {

@@ -31,8 +31,6 @@ import {
   type ProviderStopReason,
 } from './types';
 
-export const ANTHROPIC_MODEL = 'claude-opus-5-5';
-
 // Thinking counts toward this limit too.
 const MAX_TOKENS = 64000;
 
@@ -106,7 +104,8 @@ function _getApiErrorMessage(error: InstanceType<typeof Anthropic.APIError>) {
 }
 
 export function createAnthropicProvider(
-  apiKey: string
+  apiKey: string,
+  model: string
 ): ChatProvider<BetaMessageParam> {
   const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
 
@@ -129,7 +128,7 @@ export function createAnthropicProvider(
     ): Promise<ProviderResponse<BetaMessageParam>> {
       const stream = client.beta.messages.stream(
         {
-          model: ANTHROPIC_MODEL,
+          model,
           max_tokens: MAX_TOKENS,
           system: _getSystemPrompt(),
           // The tool stays defined, as the history uses it.

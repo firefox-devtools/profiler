@@ -652,6 +652,10 @@ ChatProviderSettings--api-key-optional-label = API key (optional)
 ChatProviderSettings--model-label = Model
 ChatProviderSettings--model-input =
     .placeholder = Model name
+ChatProviderSettings--model-select-placeholder = Choose a model
+# The last option of the model list. It lets the user type a model name that
+# isn't in the list.
+ChatProviderSettings--model-select-other = Other…
 ChatProviderSettings--models-loading = Loading the model list…
 # Variables:
 #   $message (String) - The error message, in English.

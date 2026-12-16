@@ -9,6 +9,7 @@ import {
   CHAT_PROVIDER_PRESET_ORDER,
   fetchModelList,
   getBaseURL,
+  getModel,
   getStoredProviderSettings,
   hasCompleteSettings,
   storeProviderSettings,
@@ -42,6 +43,9 @@ type ModelList =
   | { readonly status: 'loading' }
   | { readonly status: 'loaded'; readonly models: string[] }
   | { readonly status: 'error'; readonly message: string };
+
+// The value of the select option that switches to typing a model name.
+const OTHER_MODEL_VALUE = '__other__';
 
 // Wait for the user to stop typing a key before fetching models.
 const MODEL_LIST_DELAY_MS = 500;
@@ -286,8 +290,8 @@ function SignInStatusMessage({ signIn }: { readonly signIn: SignInStatus }) {
 }
 
 /**
- * Fetch the model list of an OpenAI-compatible endpoint while the form is
- * shown, so that the model field can suggest them.
+ * Fetch the model list of the provider while the form is shown, so that the
+ * model field can suggest them.
  */
 function useModelList(
   preset: ChatProviderPreset,
@@ -300,9 +304,8 @@ function useModelList(
   const info = CHAT_PROVIDER_PRESETS[preset];
   const canFetch =
     info.hasModelChoice &&
-    baseURL !== '' &&
+    (info.defaultBaseURL === null || baseURL !== '') &&
     (info.isModelListPublic || !info.requiresApiKey || apiKey !== '');
-  const { canFilterToolModels } = info;
 
   React.useEffect(() => {
     if (!canFetch) {
@@ -312,12 +315,7 @@ function useModelList(
     setModelList({ status: 'loading' });
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      fetchModelList(
-        baseURL,
-        apiKey || null,
-        canFilterToolModels,
-        controller.signal
-      ).then(
+      fetchModelList(preset, baseURL, apiKey || null, controller.signal).then(
         (models) => setModelList({ status: 'loaded', models }),
         (error) => {
           if (!controller.signal.aborted) {
@@ -330,7 +328,7 @@ function useModelList(
       clearTimeout(timer);
       controller.abort();
     };
-  }, [canFetch, baseURL, apiKey, canFilterToolModels]);
+  }, [canFetch, preset, baseURL, apiKey]);
 
   return modelList;
 }
@@ -477,17 +475,23 @@ export function ChatProviderSettings({
   const [finishedBaseURL, setFinishedBaseURL] = React.useState(() =>
     getBaseURL(selectedPreset, stored).trim()
   );
-  const [model, setModel] = React.useState(stored.model ?? '');
+  const [model, setModel] = React.useState(
+    getModel(selectedPreset, stored) ?? ''
+  );
   const info = CHAT_PROVIDER_PRESETS[preset];
   const modelList = useModelList(
     preset,
     baseURL.trim() === finishedBaseURL ? finishedBaseURL : '',
     apiKey.trim()
   );
-  const datalistId = React.useId();
+  // Whether the model is typed instead of picked from the list.
+  const [isTypingModel, setIsTypingModel] = React.useState(false);
   const providerSelectRef = React.useRef<HTMLSelectElement>(null);
   const apiKeyInputRef = React.useRef<HTMLInputElement>(null);
-  const modelInputRef = React.useRef<HTMLInputElement>(null);
+  const isModelFocusPendingRef = React.useRef(false);
+  const modelFieldRef = React.useRef<HTMLInputElement & HTMLSelectElement>(
+    null
+  );
 
   // The form replaces the drawer's content, including the button that opened
   // it, so the focus would be lost otherwise.
@@ -504,7 +508,8 @@ export function ChatProviderSettings({
       setApiKey(settings.apiKey ?? '');
       setBaseURL(getBaseURL(newPreset, settings));
       setFinishedBaseURL(getBaseURL(newPreset, settings).trim());
-      setModel(settings.model ?? '');
+      setModel(getModel(newPreset, settings) ?? '');
+      setIsTypingModel(false);
     },
     []
   );
@@ -528,6 +533,43 @@ export function ChatProviderSettings({
       setModel(event.target.value),
     []
   );
+  const onModelSelectChange = React.useCallback(
+    (event: React.ChangeEvent<HTMLSelectElement>) => {
+      if (event.target.value === OTHER_MODEL_VALUE) {
+        setIsTypingModel(true);
+      } else {
+        setModel(event.target.value);
+      }
+    },
+    []
+  );
+  const modelListModels =
+    modelList.status === 'loaded' && modelList.models.length > 0
+      ? modelList.models
+      : null;
+  // The dropdown is also shown, disabled, while the list is still to come.
+  const isPickingModel =
+    !isTypingModel &&
+    (modelListModels !== null ||
+      (info.hasModelList &&
+        modelList.status !== 'error' &&
+        modelList.status !== 'loaded'));
+
+  React.useEffect(() => {
+    if (
+      isModelFocusPendingRef.current &&
+      (modelList.status === 'loaded' || modelList.status === 'error')
+    ) {
+      isModelFocusPendingRef.current = false;
+      modelFieldRef.current?.focus();
+    }
+  }, [modelList.status]);
+
+  React.useEffect(() => {
+    if (isTypingModel) {
+      modelFieldRef.current?.focus();
+    }
+  }, [isTypingModel]);
 
   const settings: Settings = React.useMemo(() => {
     const { canChangeBaseURL, hasModelChoice } = CHAT_PROVIDER_PRESETS[preset];
@@ -562,7 +604,9 @@ export function ChatProviderSettings({
     setStored(newStored);
     setApiKey(newApiKey);
     // The Connect button goes away, and the model is what's left to choose.
-    modelInputRef.current?.focus();
+    // The model dropdown is disabled until the list is reloaded with the key.
+    modelFieldRef.current?.focus();
+    isModelFocusPendingRef.current = true;
   }, []);
   const { canConnect, signIn, connect } = useOpenRouterSignIn(
     info.hasSignIn,
@@ -660,27 +704,50 @@ export function ChatProviderSettings({
             <Localized id="ChatProviderSettings--model-label">
               <span>Model</span>
             </Localized>
-            <Localized
-              id="ChatProviderSettings--model-input"
-              attrs={{ placeholder: true }}
-            >
-              <input
-                ref={modelInputRef}
-                className="chatProviderSettingsInput photon-input"
-                type="text"
-                autoComplete="off"
-                list={datalistId}
-                placeholder="Model name"
+            {isPickingModel ? (
+              <select
+                ref={modelFieldRef}
+                className="chatProviderSettingsInput"
                 value={model}
-                onChange={onModelChange}
-              />
-            </Localized>
+                disabled={modelListModels === null}
+                onChange={onModelSelectChange}
+              >
+                {model === '' ? (
+                  <Localized id="ChatProviderSettings--model-select-placeholder">
+                    <option value="" disabled>
+                      Choose a model
+                    </option>
+                  </Localized>
+                ) : null}
+                {model !== '' && !modelListModels?.includes(model) ? (
+                  <option value={model}>{model}</option>
+                ) : null}
+                {modelListModels?.map((id) => (
+                  <option key={id} value={id}>
+                    {id}
+                  </option>
+                ))}
+                <Localized id="ChatProviderSettings--model-select-other">
+                  <option value={OTHER_MODEL_VALUE}>Other…</option>
+                </Localized>
+              </select>
+            ) : (
+              <Localized
+                id="ChatProviderSettings--model-input"
+                attrs={{ placeholder: true }}
+              >
+                <input
+                  ref={modelFieldRef}
+                  className="chatProviderSettingsInput photon-input"
+                  type="text"
+                  autoComplete="off"
+                  placeholder="Model name"
+                  value={model}
+                  onChange={onModelChange}
+                />
+              </Localized>
+            )}
           </label>
-          <datalist id={datalistId}>
-            {modelList.status === 'loaded'
-              ? modelList.models.map((id) => <option key={id} value={id} />)
-              : null}
-          </datalist>
           {modelList.status === 'loading' ? (
             <Localized id="ChatProviderSettings--models-loading">
               <span className="chatProviderSettingsHint">

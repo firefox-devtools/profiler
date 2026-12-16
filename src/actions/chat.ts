@@ -4,6 +4,7 @@
 
 import {
   getBaseURL,
+  getModel,
   getProviderDisplayName,
   getStoredProviderPreset,
   getStoredProviderSettings,
@@ -138,7 +139,7 @@ function _needsNewConversation(
 ): boolean {
   return (
     preset !== getChatProviderPreset(state) ||
-    (settings.model ?? null) !== getChatProviderModel(state) ||
+    getModel(preset, settings) !== getChatProviderModel(state) ||
     getBaseURL(preset, settings) !== getChatProviderBaseURL(state)
   );
 }
@@ -151,7 +152,7 @@ function _chatProviderChanged(
   return {
     type: 'CHAT_PROVIDER_CHANGED',
     preset,
-    model: settings.model ?? null,
+    model: getModel(preset, settings),
     baseURL: getBaseURL(preset, settings),
     hasCredentials: hasCompleteSettings(preset, settings),
     startsNewConversation,
@@ -321,7 +322,10 @@ export function sendChatMessage(text: string): ThunkAction<Promise<void>> {
           const { createAnthropicProvider } =
             await import('firefox-profiler/app-logic/profile-chat/providers/anthropic');
           outcome = await runTurn(
-            createAnthropicProvider(settings.apiKey ?? ''),
+            createAnthropicProvider(
+              settings.apiKey ?? '',
+              getModel(preset, settings) ?? ''
+            ),
             conversation.messages,
             (messages) => ({ format: 'anthropic', messages })
           );
@@ -335,7 +339,7 @@ export function sendChatMessage(text: string): ThunkAction<Promise<void>> {
               name: getProviderDisplayName(preset, settings),
               baseURL: getBaseURL(preset, settings),
               apiKey: settings.apiKey ?? null,
-              model: settings.model ?? '',
+              model: getModel(preset, settings) ?? '',
             }),
             conversation.messages,
             (messages) => ({ format: 'openai-chat', messages })
@@ -350,7 +354,7 @@ export function sendChatMessage(text: string): ThunkAction<Promise<void>> {
               name: getProviderDisplayName(preset, settings),
               baseURL: getBaseURL(preset, settings),
               apiKey: settings.apiKey ?? '',
-              model: settings.model ?? '',
+              model: getModel(preset, settings) ?? '',
             }),
             conversation.messages,
             (messages) => ({ format: 'openai-responses', messages })

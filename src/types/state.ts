@@ -589,8 +589,8 @@ export type ChatState = {
   readonly streamingText: string;
   readonly providerPreset: ChatProviderPreset;
   // The model and server of the provider, which the conversation can't
-  // change. The base URL is '' for Anthropic, and the model is null when it
-  // isn't chosen by the user.
+  // change. The base URL is '' for Anthropic, and the model is null when none
+  // is chosen yet.
   readonly providerModel: string | null;
   readonly providerBaseURL: string;
   // Whether the settings of the selected provider are complete.
