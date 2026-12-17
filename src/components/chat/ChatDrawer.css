@@ -179,7 +179,8 @@
   background: var(--internal-tool-background-color);
 }
 
-.chatToolCall {
+.chatToolCall,
+.chatToolCallGroup {
   border-radius: 4px;
   background: var(--internal-tool-background-color);
   font-size: 11px;
@@ -193,16 +194,14 @@
   white-space: nowrap;
 }
 
-.chatToolCallRunning .chatToolCallSummary {
+.chatToolCallRunning > .chatToolCallSummary {
   color: var(--internal-dimmed-foreground-color);
 }
 
-.chatToolCallError {
-  background: var(--internal-error-background-color);
-  color: var(--internal-error-foreground-color);
-}
-
+/* The model often fixes a failed command right away, so failures are marked
+ * without making them look like an error of the chat. */
 .chatToolCallFailed {
+  color: var(--internal-error-foreground-color);
   font-weight: 600;
 }
 
@@ -212,7 +211,43 @@
   padding: 6px 8px;
   border-top: 1px solid var(--panel-border-color);
   margin: 0;
-  font-size: 10px;
+  font-size: 11px;
+}
+
+.chatToolCallGroupList {
+  display: flex;
+  flex-direction: column;
+  padding: 0 4px 4px;
+  gap: 2px;
+}
+
+.chatToolCallGroupList > .chatToolCall {
+  background: var(--panel-background-color);
+}
+
+.chatSpinner {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  border: 1.5px solid currentcolor;
+  border-radius: 50%;
+  animation: chatSpinnerRotate 0.8s linear infinite;
+  border-inline-end-color: transparent;
+  margin-inline-end: 6px;
+  vertical-align: -1px;
+}
+
+@keyframes chatSpinnerRotate {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chatSpinner {
+    animation: none;
+  }
 }
 
 .chatError {
@@ -339,6 +374,7 @@
 
   .chatMessageUser,
   .chatToolCall,
+  .chatToolCallGroup,
   .chatError {
     border: 1px solid CanvasText;
   }

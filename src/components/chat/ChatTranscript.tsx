@@ -14,6 +14,8 @@ import type {
   ChatStatus,
   ChatSuggestion,
   ChatTranscriptItem,
+  ChatTranscriptMessage,
+  ChatTranscriptToolCall,
   ChatTurnOutcome,
 } from 'firefox-profiler/types';
 
@@ -351,16 +353,20 @@ export function ChatErrorMessage({ error, preset, isInSettings }: ErrorProps) {
   }
 }
 
-type ToolCallProps = {
-  readonly command: string;
-  readonly result: { readonly text: string; readonly isError: boolean } | null;
-};
+function ChatSpinner() {
+  return <span className="chatSpinner" aria-hidden="true" />;
+}
 
 /**
  * A profiler-cli command the model ran, collapsed to the command line, so the
  * user can see why the view changed and expand it to see what the model saw.
  */
-export function ChatToolCallChip({ command, result }: ToolCallProps) {
+function ChatToolCallChip({
+  toolCall,
+}: {
+  readonly toolCall: ChatTranscriptToolCall;
+}) {
+  const { command, result } = toolCall;
   return (
     <details
       className={classNames('chatToolCall', {
@@ -370,6 +376,7 @@ export function ChatToolCallChip({ command, result }: ToolCallProps) {
     >
       {/* The summary is cut off when it's too long. */}
       <summary className="chatToolCallSummary" title={`pq ${command}`}>
+        {result === null ? <ChatSpinner /> : null}
         {result?.isError ? (
           <>
             <Localized id="ChatTranscript--tool-call-failed">
@@ -386,6 +393,74 @@ export function ChatToolCallChip({ command, result }: ToolCallProps) {
   );
 }
 
+/**
+ * Consecutive commands collapsed to one line, so that they don't push the
+ * answer out of view.
+ */
+function ChatToolCallGroup({
+  toolCalls,
+}: {
+  readonly toolCalls: ChatTranscriptToolCall[];
+}) {
+  // The results of a round of commands all come at once, at its end.
+  const isRunning = toolCalls.some((toolCall) => toolCall.result === null);
+  return (
+    <details
+      className={classNames('chatToolCallGroup', {
+        chatToolCallRunning: isRunning,
+      })}
+    >
+      <summary className="chatToolCallSummary">
+        {isRunning ? (
+          <>
+            <ChatSpinner />
+            <Localized id="ChatTranscript--tool-group-running">
+              <span>Running profiler commands…</span>
+            </Localized>
+          </>
+        ) : (
+          <Localized
+            id="ChatTranscript--tool-group-done"
+            vars={{ count: toolCalls.length }}
+          >
+            <span>Ran {toolCalls.length} profiler commands</span>
+          </Localized>
+        )}
+      </summary>
+      <div className="chatToolCallGroupList">
+        {toolCalls.map((toolCall, index) => (
+          <ChatToolCallChip key={index} toolCall={toolCall} />
+        ))}
+      </div>
+    </details>
+  );
+}
+
+type TranscriptRow =
+  | { readonly type: 'item'; readonly item: ChatTranscriptMessage }
+  | {
+      readonly type: 'tool-calls';
+      readonly toolCalls: ChatTranscriptToolCall[];
+    };
+
+function _groupToolCalls(items: ChatTranscriptItem[]): TranscriptRow[] {
+  const rows: TranscriptRow[] = [];
+  let toolCalls: ChatTranscriptToolCall[] | null = null;
+  for (const item of items) {
+    if (item.type === 'tool-call') {
+      if (toolCalls === null) {
+        toolCalls = [];
+        rows.push({ type: 'tool-calls', toolCalls });
+      }
+      toolCalls.push(item);
+    } else {
+      toolCalls = null;
+      rows.push({ type: 'item', item });
+    }
+  }
+  return rows;
+}
+
 export function ChatTranscript({
   items,
   preset,
@@ -397,6 +472,7 @@ export function ChatTranscript({
   onSuggestionClick,
 }: Props) {
   const scrollerRef = React.useRef<HTMLDivElement>(null);
+  const rows = React.useMemo(() => _groupToolCalls(items), [items]);
   const isNearBottomRef = React.useRef(true);
 
   const onScroll = React.useCallback(() => {
@@ -439,10 +515,19 @@ export function ChatTranscript({
         </>
       ) : null}
       {
-        // The transcript is append-only, so positions are stable keys. Tool
-        // call ids aren't, as some servers reuse them in later turns.
+        // The transcript is append-only and only its last group of commands
+        // can grow, so positions are stable keys. Tool call ids aren't, as
+        // some servers reuse them in later turns.
       }
-      {items.map((item, index) => {
+      {rows.map((row, index) => {
+        if (row.type === 'tool-calls') {
+          return row.toolCalls.length === 1 ? (
+            <ChatToolCallChip key={index} toolCall={row.toolCalls[0]} />
+          ) : (
+            <ChatToolCallGroup key={index} toolCalls={row.toolCalls} />
+          );
+        }
+        const { item } = row;
         switch (item.type) {
           case 'user':
             return (
@@ -455,14 +540,6 @@ export function ChatTranscript({
               <div key={index} className="chatMessage chatMessageAssistant">
                 <ChatMarkdown text={item.text} />
               </div>
-            );
-          case 'tool-call':
-            return (
-              <ChatToolCallChip
-                key={index}
-                command={item.command}
-                result={item.result}
-              />
             );
           default:
             throw assertExhaustiveCheck(item);

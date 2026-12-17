@@ -706,6 +706,18 @@ ChatTranscript--suggestion-busiest-threads = Which threads are the busiest?
 # this text to the AI model as the question.
 ChatTranscript--suggestion-main-problems = What are the main performance problems in this profile?
 ChatTranscript--thinking = Thinking…
+# Shown in place of the profiler commands that the AI model is running. It can
+# be expanded to see the commands.
+ChatTranscript--tool-group-running = Running profiler commands…
+# Shown in place of the profiler commands that the AI model ran. It can be
+# expanded to see the commands and their output.
+# Variables:
+#   $count (Number) - The number of commands, at least 2.
+ChatTranscript--tool-group-done =
+    { $count ->
+        [one] Ran { $count } profiler command
+       *[other] Ran { $count } profiler commands
+    }
 # Shown before a profiler command that the AI model ran and that failed.
 ChatTranscript--tool-call-failed = Failed:
 # A heading before the footnotes of an answer, only read by screen readers.

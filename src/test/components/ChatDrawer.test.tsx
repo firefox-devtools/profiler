@@ -592,9 +592,18 @@ describe('ChatDrawer', function () {
     expect(getInput()).toHaveValue('');
     expect(getSelectedThreadIndexes(store.getState())).toEqual(new Set([1]));
 
+    // Consecutive commands are collapsed to one line.
+    const group = ensureExists(
+      drawer.getByText(/^Ran \W?2\W? profiler commands$/).closest('details')
+    );
+    expect(group.open).toBe(false);
+    fireFullClick(drawer.getByText(/^Ran \W?2\W? profiler commands$/));
+    expect(group.open).toBe(true);
+
     const chip = ensureExists(
       drawer.getByText('pq thread select t-1').closest('details')
     );
+    expect(group).toContainElement(chip);
     expect(chip).not.toHaveClass('chatToolCallError');
     expect(chip.open).toBe(false);
     fireFullClick(drawer.getByText('pq thread select t-1'));
@@ -614,6 +623,74 @@ describe('ChatDrawer', function () {
     );
 
     expect(document.querySelector('.chatDrawer')).toMatchSnapshot();
+  });
+
+  it('says when commands are running, and shows a single command as is', function () {
+    const { store, openChat } = setup({ apiKey: 'sk-ant-test' });
+    openChat();
+    const conversationId = store.getState().chat.conversationId;
+    const toolUse = (id: string, args: string) => ({
+      type: 'tool_use' as const,
+      id,
+      name: 'run_profiler_cli',
+      input: { args },
+    });
+    act(() => {
+      store.dispatch({ type: 'CHAT_MESSAGE_SENT', conversationId });
+      store.dispatch({
+        type: 'CHAT_MESSAGES_APPENDED',
+        conversationId,
+        isRunningTools: true,
+        messages: {
+          format: 'anthropic',
+          messages: [
+            {
+              role: 'assistant',
+              content: [
+                toolUse('toolu_1', 'profile info'),
+                toolUse('toolu_2', 'thread list'),
+              ],
+            },
+          ],
+        },
+      });
+    });
+    const drawer = getDrawer();
+    expect(drawer.getByText('Running profiler commands…')).toBeInTheDocument();
+
+    act(() => {
+      store.dispatch({
+        type: 'CHAT_MESSAGES_APPENDED',
+        conversationId,
+        isRunningTools: true,
+        messages: {
+          format: 'anthropic',
+          messages: [
+            {
+              role: 'user',
+              content: [
+                { type: 'tool_result', tool_use_id: 'toolu_1', content: 'a' },
+                { type: 'tool_result', tool_use_id: 'toolu_2', content: 'b' },
+              ],
+            },
+            {
+              role: 'assistant',
+              content: [
+                { type: 'text', text: 'Now the markers.' },
+                toolUse('toolu_3', 'thread markers'),
+              ],
+            },
+          ],
+        },
+      });
+    });
+    expect(
+      drawer.getByText(/^Ran \W?2\W? profiler commands$/)
+    ).toBeInTheDocument();
+    const loneChip = ensureExists(
+      drawer.getByText('pq thread markers').closest('details')
+    );
+    expect(loneChip.parentElement).toHaveClass('chatTranscript');
   });
 
   it('offers starter questions in the empty chat, and sends the one clicked', async function () {

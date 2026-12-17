@@ -617,20 +617,29 @@ export type ChatState = {
 /**
  * One entry of the chat transcript as rendered, derived from the conversation.
  */
-export type ChatTranscriptItem =
+export type ChatTranscriptItem = ChatTranscriptMessage | ChatTranscriptToolCall;
+
+/**
+ * A message of the user or of the model, in the chat transcript.
+ */
+export type ChatTranscriptMessage =
   | { readonly type: 'user'; readonly text: string }
-  | { readonly type: 'assistant'; readonly text: string }
-  | {
-      readonly type: 'tool-call';
-      readonly id: string;
-      // The profiler-cli command line the model ran.
-      readonly command: string;
-      // Null while the command is still running.
-      readonly result: {
-        readonly text: string;
-        readonly isError: boolean;
-      } | null;
-    };
+  | { readonly type: 'assistant'; readonly text: string };
+
+/**
+ * A profiler-cli command that the model ran, in the chat transcript.
+ */
+export type ChatTranscriptToolCall = {
+  readonly type: 'tool-call';
+  readonly id: string;
+  // The profiler-cli command line the model ran.
+  readonly command: string;
+  // Null while the command is still running.
+  readonly result: {
+    readonly text: string;
+    readonly isError: boolean;
+  } | null;
+};
 
 export type State = {
   readonly app: AppState;

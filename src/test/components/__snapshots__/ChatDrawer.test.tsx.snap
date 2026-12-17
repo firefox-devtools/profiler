@@ -54,47 +54,63 @@ exports[`ChatDrawer runs a turn, showing the commands and the answer 1`] = `
       </div>
     </div>
     <details
-      class="chatToolCall"
+      class="chatToolCallGroup"
       open=""
     >
       <summary
         class="chatToolCallSummary"
-        title="pq thread select t-1"
       >
-        <code>
-          pq 
-          thread select t-1
-        </code>
-      </summary>
-      <pre
-        class="chatToolCallOutput"
-      >
-        Selected thread: t-1 (DOM Worker, Parent Process)
-      </pre>
-    </details>
-    <details
-      class="chatToolCall chatToolCallError"
-    >
-      <summary
-        class="chatToolCallSummary"
-        title="pq thread select t-99"
-      >
-        <span
-          class="chatToolCallFailed"
-        >
-          Failed:
+        <span>
+          Ran ⁨2⁩ profiler commands
         </span>
-         
-        <code>
-          pq 
-          thread select t-99
-        </code>
       </summary>
-      <pre
-        class="chatToolCallOutput"
+      <div
+        class="chatToolCallGroupList"
       >
-        Error: Unknown thread t-99
-      </pre>
+        <details
+          class="chatToolCall"
+          open=""
+        >
+          <summary
+            class="chatToolCallSummary"
+            title="pq thread select t-1"
+          >
+            <code>
+              pq 
+              thread select t-1
+            </code>
+          </summary>
+          <pre
+            class="chatToolCallOutput"
+          >
+            Selected thread: t-1 (DOM Worker, Parent Process)
+          </pre>
+        </details>
+        <details
+          class="chatToolCall chatToolCallError"
+        >
+          <summary
+            class="chatToolCallSummary"
+            title="pq thread select t-99"
+          >
+            <span
+              class="chatToolCallFailed"
+            >
+              Failed:
+            </span>
+             
+            <code>
+              pq 
+              thread select t-99
+            </code>
+          </summary>
+          <pre
+            class="chatToolCallOutput"
+          >
+            Error: Unknown thread t-99
+          </pre>
+        </details>
+      </div>
     </details>
     <div
       class="chatMessage chatMessageAssistant"
