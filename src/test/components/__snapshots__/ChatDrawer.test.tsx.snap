@@ -132,6 +132,43 @@ exports[`ChatDrawer runs a turn, showing the commands and the answer 1`] = `
     <div
       class="chatComposerBox"
     >
+      <ul
+        aria-label="Sent with your question"
+        class="chatComposerContext"
+      >
+        <li
+          class="chatComposerContextItem"
+          title="DOM Worker"
+        >
+          <span
+            class="chatComposerContextLabel"
+          >
+            Thread
+          </span>
+           
+          <span
+            class="chatComposerContextValue"
+          >
+            DOM Worker
+          </span>
+        </li>
+        <li
+          class="chatComposerContextItem"
+          title="Ygc"
+        >
+          <span
+            class="chatComposerContextLabel"
+          >
+            Function
+          </span>
+           
+          <span
+            class="chatComposerContextValue"
+          >
+            Ygc
+          </span>
+        </li>
+      </ul>
       <textarea
         aria-label="Your question"
         class="chatComposerInput"

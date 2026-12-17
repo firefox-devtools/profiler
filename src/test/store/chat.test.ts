@@ -23,6 +23,7 @@ import {
   getChatStatus,
   getChatSuggestions,
   getChatTranscript,
+  getChatViewContext,
   getIsChatOpen,
 } from 'firefox-profiler/selectors/chat';
 import { getSelectedThreadIndexes } from 'firefox-profiler/selectors/url-state';
@@ -248,6 +249,28 @@ describe('profile chat', function () {
       markerName: markers[markerIndex].name,
     });
     expect(getSuggestionTypes()).not.toContain('selected-network-request');
+  });
+
+  it('lists the selected marker and network request among the view context', function () {
+    const store = storeWithProfile(getNetworkTrackProfile());
+    const markers = selectedThreadSelectors.getFullMarkerList(store.getState());
+    const markerIndex = markers.findIndex(
+      (marker) => marker.data?.type === 'Network'
+    );
+    const { name } = markers[markerIndex];
+    const getItems = () =>
+      getChatViewContext(store.getState()).filter(
+        (item) => item.type === 'marker' || item.type === 'network-request'
+      );
+
+    store.dispatch(changeSelectedTab('network-chart'));
+    store.dispatch(changeSelectedNetworkMarker(0, markerIndex));
+    expect(getItems()).toEqual([{ type: 'network-request', name }]);
+
+    // Like profiler-cli's status, the selected marker is listed in any tab.
+    store.dispatch(changeSelectedMarker(0, markerIndex));
+    store.dispatch(changeSelectedTab('calltree'));
+    expect(getItems()).toEqual([{ type: 'marker', name }]);
   });
 
   it('accepts a message right away, ignoring a second send while the turn is prepared', async function () {

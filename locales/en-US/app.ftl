@@ -682,6 +682,34 @@ ChatComposer--input =
 ChatComposer--follow-up-input =
     .placeholder = Ask a follow-up question
     .aria-label = Your question
+# A list above the message box of what the user is looking at, which is sent
+# to the AI model with each question.
+ChatComposer--context-list =
+    .aria-label = Sent with your question
+# Shown before the name of the selected thread, in the list of what is sent to
+# the AI model with each question.
+ChatComposer--context-thread = Thread
+# Shown before the range that the timeline is zoomed in to, in the list of what
+# is sent to the AI model with each question.
+ChatComposer--context-committed-range = Zoomed in
+# Shown before the range selected in the timeline, in the list of what is sent
+# to the AI model with each question.
+ChatComposer--context-preview-selection = Selection
+# Shown before the name of the function selected in the call tree, flame graph
+# or stack chart, in the list of what is sent to the AI model with each
+# question.
+ChatComposer--context-function = Function
+# Shown before the name of the selected marker, in the list of what is sent to
+# the AI model with each question.
+ChatComposer--context-marker = Marker
+# Shown before the name of the network request selected in the network chart,
+# in the list of what is sent to the AI model with each question.
+ChatComposer--context-network-request = Request
+# A range of time in the profile, for example "2.1s–4.8s".
+# Variables:
+#   $start (String) - The start of the range, formatted with its unit.
+#   $end (String) - The end of the range, formatted with its unit.
+ChatComposer--context-range = { $start }–{ $end }
 # A button showing the name of the AI model that answers, which opens the chat
 # settings.
 # Variables:

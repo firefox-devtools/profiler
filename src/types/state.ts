@@ -576,6 +576,31 @@ export type ChatSuggestion =
   | { readonly type: 'busiest-threads' }
   | { readonly type: 'main-problems' };
 
+/**
+ * A part of the view that the chat tells the model about with each message,
+ * shown next to the message box. The range times are formatted.
+ */
+export type ChatViewContextItem =
+  | { readonly type: 'thread'; readonly name: string }
+  // The zoomed-in range, which the profiler commands use.
+  | {
+      readonly type: 'committed-range';
+      readonly start: string;
+      readonly end: string;
+    }
+  // The range selected in the timeline, without zooming in.
+  | {
+      readonly type: 'preview-selection';
+      readonly start: string;
+      readonly end: string;
+    }
+  | { readonly type: 'function'; readonly name: string }
+  // The selected marker of the selected threads, in any tab, like
+  // profiler-cli's status.
+  | { readonly type: 'marker'; readonly name: string }
+  // The request selected in the network chart.
+  | { readonly type: 'network-request'; readonly name: string };
+
 export type ChatConversationFormat = ChatConversation['format'];
 
 // The provider choices in the chat settings. Each one uses one conversation

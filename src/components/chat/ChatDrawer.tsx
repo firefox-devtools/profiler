@@ -27,6 +27,7 @@ import {
   getChatSuggestions,
   getChatStreamingText,
   getChatTranscript,
+  getChatViewContext,
   getIsChatTurnRunning,
 } from 'firefox-profiler/selectors/chat';
 import { ChatProviderSettings } from './ChatProviderSettings';
@@ -40,6 +41,7 @@ import type {
   ChatSuggestion,
   ChatTranscriptItem,
   ChatTurnOutcome,
+  ChatViewContextItem,
 } from 'firefox-profiler/types';
 import type { ConnectedProps } from 'firefox-profiler/utils/connect';
 
@@ -57,6 +59,7 @@ type StateProps = {
   readonly isTurnRunning: boolean;
   readonly draft: string;
   readonly suggestions: ChatSuggestion[];
+  readonly viewContext: ChatViewContextItem[];
 };
 
 type DispatchProps = {
@@ -114,6 +117,7 @@ class ChatDrawerImpl extends PureComponent<Props, State> {
       isTurnRunning,
       draft,
       suggestions,
+      viewContext,
       closeChat,
       resetChat,
       forgetChatApiKey,
@@ -201,6 +205,7 @@ class ChatDrawerImpl extends PureComponent<Props, State> {
                 hasMessages={transcript.length > 0}
                 model={model}
                 onOpenSettings={this._openSettings}
+                viewContext={viewContext}
                 text={draft}
                 onTextChange={updateChatDraft}
                 onSend={this._onSend}
@@ -227,6 +232,7 @@ export const ChatDrawer = explicitConnect<{}, StateProps, DispatchProps>({
     isTurnRunning: getIsChatTurnRunning(state),
     draft: getChatDraft(state),
     suggestions: getChatSuggestions(state),
+    viewContext: getChatViewContext(state),
   }),
   mapDispatchToProps: {
     closeChat,

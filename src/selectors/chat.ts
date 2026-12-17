@@ -3,12 +3,20 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import { createSelector } from 'reselect';
-import { getPreviewSelection } from 'firefox-profiler/selectors/profile';
-import { getSelectedTab } from 'firefox-profiler/selectors/url-state';
+import {
+  getPreviewSelection,
+  getProfileTimelineUnit,
+  getZeroAt,
+} from 'firefox-profiler/selectors/profile';
+import {
+  getAllCommittedRanges,
+  getSelectedTab,
+} from 'firefox-profiler/selectors/url-state';
 import {
   selectedNodeSelectors,
   selectedThreadSelectors,
 } from 'firefox-profiler/selectors/per-thread';
+import { getFormattedTimelineValue } from 'firefox-profiler/profile-logic/committed-ranges';
 import {
   getChatSelectedFunc,
   getChatSelectedNetworkMarker,
@@ -23,6 +31,8 @@ import type {
   ChatTurnOutcome,
   ChatStatus,
   ChatTranscriptItem,
+  ChatViewContextItem,
+  Milliseconds,
   Selector,
   State,
 } from 'firefox-profiler/types';
@@ -128,3 +138,84 @@ export const getChatSuggestions: Selector<ChatSuggestion[]> = createSelector(
     return suggestions.slice(0, MAX_CHAT_SUGGESTIONS);
   }
 );
+
+function _formatRange(
+  start: Milliseconds,
+  end: Milliseconds,
+  unit: string
+): { start: string; end: string } {
+  // Enough digits to tell the start and the end apart.
+  const precision = (end - start) / 10;
+  return {
+    start: getFormattedTimelineValue(start, unit, precision),
+    end: getFormattedTimelineValue(end, unit, precision),
+  };
+}
+
+const getChatSelectedMarkerNameForStatus: Selector<string | null> = (state) =>
+  selectedThreadSelectors.getSelectedMarker(state)?.name ?? null;
+
+const getChatSelectedNetworkRequestName: Selector<string | null> = (state) => {
+  const markerIndex = getChatSelectedNetworkMarker(state);
+  return markerIndex === null
+    ? null
+    : selectedThreadSelectors.getMarkerGetter(state)(markerIndex).name;
+};
+
+/**
+ * The parts of the view that each message tells the model about, see
+ * view-context.ts, so that the user knows what "this" refers to. Times are
+ * relative to the profile start, like in the timeline.
+ */
+export const getChatViewContext: Selector<ChatViewContextItem[]> =
+  createSelector(
+    selectedThreadSelectors.getFriendlyThreadName,
+    getAllCommittedRanges,
+    getPreviewSelection,
+    getZeroAt,
+    getProfileTimelineUnit,
+    getChatSelectedFunctionName,
+    getChatSelectedMarkerNameForStatus,
+    getChatSelectedNetworkRequestName,
+    (
+      threadName,
+      committedRanges,
+      previewSelection,
+      zeroAt,
+      unit,
+      functionName,
+      markerName,
+      networkRequestName
+    ) => {
+      const items: ChatViewContextItem[] = [
+        { type: 'thread', name: threadName },
+      ];
+      if (committedRanges.length > 0) {
+        const { start, end } = committedRanges[committedRanges.length - 1];
+        items.push({
+          type: 'committed-range',
+          ..._formatRange(start, end, unit),
+        });
+      }
+      if (previewSelection !== null) {
+        items.push({
+          type: 'preview-selection',
+          ..._formatRange(
+            previewSelection.selectionStart - zeroAt,
+            previewSelection.selectionEnd - zeroAt,
+            unit
+          ),
+        });
+      }
+      if (functionName !== null) {
+        items.push({ type: 'function', name: functionName });
+      }
+      if (markerName !== null) {
+        items.push({ type: 'marker', name: markerName });
+      }
+      if (networkRequestName !== null) {
+        items.push({ type: 'network-request', name: networkRequestName });
+      }
+      return items;
+    }
+  );

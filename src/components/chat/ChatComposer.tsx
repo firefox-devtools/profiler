@@ -4,6 +4,8 @@
 
 import * as React from 'react';
 import { Localized } from '@fluent/react';
+import { assertExhaustiveCheck } from 'firefox-profiler/utils/types';
+import type { ChatViewContextItem } from 'firefox-profiler/types';
 
 type Props = {
   readonly isTurnRunning: boolean;
@@ -12,17 +14,123 @@ type Props = {
   // The model that answers, or null when the provider picks it.
   readonly model: string | null;
   readonly onOpenSettings: () => void;
+  // What the message will tell the model about the view.
+  readonly viewContext: ChatViewContextItem[];
   readonly text: string;
   readonly onTextChange: (text: string) => void;
   readonly onSend: (text: string) => void;
   readonly onStop: () => void;
 };
 
+function ChatViewContextChip({
+  label,
+  value,
+  title,
+}: {
+  readonly label: React.ReactElement;
+  readonly value: React.ReactNode;
+  // The full value, for a value that can be cut off.
+  readonly title?: string;
+}) {
+  return (
+    <li className="chatComposerContextItem" title={title}>
+      {label} <span className="chatComposerContextValue">{value}</span>
+    </li>
+  );
+}
+
+function _renderViewContextItem(item: ChatViewContextItem) {
+  switch (item.type) {
+    case 'thread':
+      return (
+        <ChatViewContextChip
+          key={item.type}
+          label={
+            <Localized id="ChatComposer--context-thread">
+              <span className="chatComposerContextLabel">Thread</span>
+            </Localized>
+          }
+          value={item.name}
+          title={item.name}
+        />
+      );
+    case 'committed-range':
+    case 'preview-selection': {
+      const { start, end } = item;
+      return (
+        <ChatViewContextChip
+          key={item.type}
+          label={
+            item.type === 'committed-range' ? (
+              <Localized id="ChatComposer--context-committed-range">
+                <span className="chatComposerContextLabel">Zoomed in</span>
+              </Localized>
+            ) : (
+              <Localized id="ChatComposer--context-preview-selection">
+                <span className="chatComposerContextLabel">Selection</span>
+              </Localized>
+            )
+          }
+          value={
+            <Localized id="ChatComposer--context-range" vars={{ start, end }}>
+              <span>
+                {start}–{end}
+              </span>
+            </Localized>
+          }
+        />
+      );
+    }
+    case 'function':
+      return (
+        <ChatViewContextChip
+          key={item.type}
+          label={
+            <Localized id="ChatComposer--context-function">
+              <span className="chatComposerContextLabel">Function</span>
+            </Localized>
+          }
+          value={item.name}
+          title={item.name}
+        />
+      );
+    case 'marker':
+      return (
+        <ChatViewContextChip
+          key={item.type}
+          label={
+            <Localized id="ChatComposer--context-marker">
+              <span className="chatComposerContextLabel">Marker</span>
+            </Localized>
+          }
+          value={item.name}
+          title={item.name}
+        />
+      );
+    case 'network-request':
+      return (
+        <ChatViewContextChip
+          key={item.type}
+          label={
+            <Localized id="ChatComposer--context-network-request">
+              <span className="chatComposerContextLabel">Request</span>
+            </Localized>
+          }
+          value={item.name}
+          title={item.name}
+        />
+      );
+    default:
+      throw assertExhaustiveCheck(item);
+  }
+}
+
 export function ChatComposer({
   isTurnRunning,
   hasMessages,
   model,
   onOpenSettings,
+  viewContext,
   text,
   onTextChange,
   onSend,
@@ -84,6 +192,17 @@ export function ChatComposer({
   return (
     <div className="chatComposer">
       <div className="chatComposerBox">
+        <Localized
+          id="ChatComposer--context-list"
+          attrs={{ 'aria-label': true }}
+        >
+          <ul
+            className="chatComposerContext"
+            aria-label="Sent with your question"
+          >
+            {viewContext.map(_renderViewContextItem)}
+          </ul>
+        </Localized>
         <Localized
           id={
             hasMessages

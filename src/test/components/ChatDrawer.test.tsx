@@ -18,7 +18,10 @@ import {
   changeSelectedTab,
   updateUrlState,
 } from 'firefox-profiler/actions/app';
-import { updatePreviewSelection } from 'firefox-profiler/actions/profile-view';
+import {
+  commitRange,
+  updatePreviewSelection,
+} from 'firefox-profiler/actions/profile-view';
 import { viewProfile } from 'firefox-profiler/actions/receive-profile';
 import { setChatFeatureEnabled } from 'firefox-profiler/actions/chat';
 import { stateFromLocation } from 'firefox-profiler/app-logic/url-handling';
@@ -600,8 +603,9 @@ describe('ChatDrawer', function () {
     const drawer = within(
       ensureExists(document.querySelector<HTMLElement>('.chatDrawer'))
     );
-    expect(await drawer.findByText('Ygc')).toBeInTheDocument();
-    expect(drawer.getByText('Ygc').tagName).toBe('STRONG');
+    const transcript = within(drawer.getByRole('log'));
+    expect(await transcript.findByText('Ygc')).toBeInTheDocument();
+    expect(transcript.getByText('Ygc').tagName).toBe('STRONG');
     expect(drawer.getByText('What is the worker doing?')).toBeInTheDocument();
     expect(drawer.getByText('Looking at the worker.')).toBeInTheDocument();
     expect(getInput()).toHaveValue('');
@@ -710,6 +714,48 @@ describe('ChatDrawer', function () {
       drawer.getByText('pq thread markers').closest('details')
     );
     expect(loneChip.parentElement).toHaveClass('chatTranscript');
+  });
+
+  it('shows what each question tells the model about the view', async function () {
+    const { store, openChat } = setup({ apiKey: 'sk-ant-test' });
+    openChat();
+    const list = await screen.findByRole('list', {
+      name: 'Sent with your question',
+    });
+    // Without Fluent's bidi isolation marks.
+    const getItems = () =>
+      within(list)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent.replace(/[\u2068\u2069]/g, ''));
+    // The call tree selects its heaviest call node by itself.
+    expect(getItems()).toEqual(['Thread Parent Process', 'Function B']);
+
+    act(() => {
+      store.dispatch(commitRange(1, 3));
+      store.dispatch(
+        updatePreviewSelection({
+          isModifying: false,
+          selectionStart: 1.5,
+          selectionEnd: 2.25,
+        })
+      );
+    });
+    expect(getItems()).toEqual([
+      'Thread Parent Process',
+      'Zoomed in 1ms–3ms',
+      'Selection 1.5ms–2.3ms',
+      'Function B',
+    ]);
+
+    // The call node selection isn't shown in the marker table.
+    act(() => {
+      store.dispatch(changeSelectedTab('marker-table'));
+    });
+    expect(getItems()).toEqual([
+      'Thread Parent Process',
+      'Zoomed in 1ms–3ms',
+      'Selection 1.5ms–2.3ms',
+    ]);
   });
 
   it('offers starter questions in the empty chat, and sends the one clicked', async function () {
