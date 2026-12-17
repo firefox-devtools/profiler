@@ -25,7 +25,19 @@ import {
   getIsChatOpen,
 } from 'firefox-profiler/selectors/chat';
 import { getSelectedThreadIndexes } from 'firefox-profiler/selectors/url-state';
-import { getProfileFromTextSamples } from '../fixtures/profiles/processed-profile';
+import { getProfile } from 'firefox-profiler/selectors/profile';
+import {
+  changeSelectedCallNode,
+  changeSelectedMarker,
+  changeSelectedNetworkMarker,
+  updatePreviewSelection,
+} from 'firefox-profiler/actions/profile-view';
+import { changeSelectedTab } from 'firefox-profiler/actions/app';
+import {
+  getNetworkTrackProfile,
+  getProfileFromTextSamples,
+} from '../fixtures/profiles/processed-profile';
+import { selectedThreadSelectors } from 'firefox-profiler/selectors/per-thread';
 import { storeWithProfile } from '../fixtures/stores';
 import {
   MESSAGES_API_URL,
@@ -143,6 +155,75 @@ describe('profile chat', function () {
           getChatConversation(store.getState()).messages.slice(0, 3)
         )
       )
+    );
+  });
+
+  it('tells the model about the selected range and call node', async function () {
+    const store = setup();
+    const { funcTable, stringArray } = getProfile(store.getState()).shared;
+    const funcIndexByName = (name: string) =>
+      funcTable.name.findIndex((nameIndex) => stringArray[nameIndex] === name);
+    store.dispatch(
+      updatePreviewSelection({
+        isModifying: false,
+        selectionStart: 0.5,
+        selectionEnd: 1.25,
+      })
+    );
+    store.dispatch(
+      changeSelectedCallNode(0, [funcIndexByName('A'), funcIndexByName('B')])
+    );
+    const requests = mockMessagesApi([
+      { content: [{ type: 'text', text: 'Hello' }], stopReason: 'end_turn' },
+      { content: [{ type: 'text', text: 'Hello' }], stopReason: 'end_turn' },
+    ]);
+
+    await store.dispatch(sendChatMessage('Why is this slow?'));
+    const userText = requests[0].messages[0].content[1].text;
+    expect(userText).toContain('zoom push 0.5ms,1.25ms');
+    expect(userText).toContain(
+      `Selected call node: f-${funcIndexByName('B')} B`
+    );
+
+    // The call node selection isn't shown in the marker chart.
+    store.dispatch(changeSelectedTab('marker-chart'));
+    await store.dispatch(sendChatMessage('And here?'));
+    expect(requests[1].messages[2].content[1].text).not.toContain(
+      'Selected call node'
+    );
+  });
+
+  it('tells the model about the selected marker and network request', async function () {
+    const store = storeWithProfile(getNetworkTrackProfile());
+    store.dispatch(
+      saveChatProviderSettings('anthropic', { apiKey: 'sk-test' })
+    );
+    const markers = selectedThreadSelectors.getFullMarkerList(store.getState());
+    const markerIndex = markers.findIndex(
+      (marker) => marker.data?.type === 'Network'
+    );
+    const { name } = markers[markerIndex];
+    const requests = mockMessagesApi([
+      { content: [{ type: 'text', text: 'Hello' }], stopReason: 'end_turn' },
+      { content: [{ type: 'text', text: 'Hello' }], stopReason: 'end_turn' },
+    ]);
+
+    store.dispatch(changeSelectedTab('network-chart'));
+    store.dispatch(changeSelectedNetworkMarker(0, markerIndex));
+    store.dispatch(changeSelectedMarker(0, markerIndex));
+    await store.dispatch(sendChatMessage('Why is this slow?'));
+    const userText = requests[0].messages[0].content[1].text;
+    expect(userText).toContain(
+      `Selected network request: m-0-${markerIndex} ${name}`
+    );
+    // From profiler-cli's status.
+    expect(userText).toContain(`Selected marker: m-0-${markerIndex}`);
+
+    // The network chart's selection isn't shown in the marker chart.
+    store.dispatch(changeSelectedTab('marker-chart'));
+    await store.dispatch(sendChatMessage('And here?'));
+    expect(requests[1].messages[2].content[1].text).not.toContain(
+      'Selected network request'
     );
   });
 
