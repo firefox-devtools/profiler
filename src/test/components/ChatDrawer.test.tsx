@@ -100,12 +100,12 @@ describe('ChatDrawer', function () {
         screen.getByRole('button', { name: 'Ask about this profile' })
       );
     const getInput = () =>
-      screen.getByPlaceholderText('Ask about this profile');
+      screen.getByRole('textbox', { name: 'Your question' });
     // The drawer is loaded lazily, so wait for it.
     const send = async (text: string) => {
-      const input = await screen.findByPlaceholderText(
-        'Ask about this profile'
-      );
+      const input = await screen.findByRole('textbox', {
+        name: 'Your question',
+      });
       fireEvent.change(input, { target: { value: text } });
       fireEvent.keyDown(input, { key: 'Enter' });
     };
@@ -590,6 +590,10 @@ describe('ChatDrawer', function () {
     expect(drawer.getByText('What is the worker doing?')).toBeInTheDocument();
     expect(drawer.getByText('Looking at the worker.')).toBeInTheDocument();
     expect(getInput()).toHaveValue('');
+    expect(getInput()).toHaveAttribute(
+      'placeholder',
+      'Ask a follow-up question'
+    );
     expect(getSelectedThreadIndexes(store.getState())).toEqual(new Set([1]));
 
     // Consecutive commands are collapsed to one line.

@@ -289,7 +289,10 @@
   box-shadow: 0 0 0 3px var(--focus-shadow-color);
 }
 
+/* The height is set to the scroll height, which includes the padding. */
 .chatComposerInput {
+  max-height: 200px;
+  box-sizing: border-box;
   padding: 8px 10px 4px;
   border: 0;
   background: transparent;
@@ -302,18 +305,9 @@
 .chatComposerActions {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
+  padding: 4px;
   gap: 8px;
-  padding-block: 4px;
-  padding-inline: 10px 4px;
-}
-
-.chatComposerHint {
-  overflow: hidden;
-  color: var(--internal-dimmed-foreground-color);
-  font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .chatComposerButton {

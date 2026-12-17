@@ -195,6 +195,7 @@ class ChatDrawerImpl extends PureComponent<Props, State> {
               />
               <ChatComposer
                 isTurnRunning={isTurnRunning}
+                hasMessages={transcript.length > 0}
                 text={draft}
                 onTextChange={updateChatDraft}
                 onSend={this._onSend}

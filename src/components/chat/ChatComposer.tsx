@@ -7,6 +7,8 @@ import { Localized } from '@fluent/react';
 
 type Props = {
   readonly isTurnRunning: boolean;
+  // Whether the conversation has started, to ask for a follow-up question.
+  readonly hasMessages: boolean;
   readonly text: string;
   readonly onTextChange: (text: string) => void;
   readonly onSend: (text: string) => void;
@@ -15,6 +17,7 @@ type Props = {
 
 export function ChatComposer({
   isTurnRunning,
+  hasMessages,
   text,
   onTextChange,
   onSend,
@@ -24,6 +27,15 @@ export function ChatComposer({
   React.useEffect(() => {
     inputRef.current?.focus();
   }, []);
+
+  // The box grows with the text, up to its CSS max-height.
+  React.useLayoutEffect(() => {
+    const input = inputRef.current;
+    if (input) {
+      input.style.height = 'auto';
+      input.style.height = `${input.scrollHeight}px`;
+    }
+  }, [text]);
 
   const send = React.useCallback(() => {
     const trimmed = text.trim();
@@ -68,14 +80,22 @@ export function ChatComposer({
     <div className="chatComposer">
       <div className="chatComposerBox">
         <Localized
-          id="ChatComposer--input"
+          id={
+            hasMessages
+              ? 'ChatComposer--follow-up-input'
+              : 'ChatComposer--input'
+          }
           attrs={{ placeholder: true, 'aria-label': true }}
         >
           <textarea
             ref={inputRef}
             className="chatComposerInput"
-            rows={3}
-            placeholder="Ask about this profile"
+            rows={2}
+            placeholder={
+              hasMessages
+                ? 'Ask a follow-up question'
+                : 'Ask about this profile'
+            }
             aria-label="Your question"
             value={text}
             onChange={onChange}
@@ -83,11 +103,6 @@ export function ChatComposer({
           />
         </Localized>
         <div className="chatComposerActions">
-          <Localized id="ChatComposer--hint">
-            <span className="chatComposerHint">
-              Enter to send, Shift+Enter for a new line
-            </span>
-          </Localized>
           {isTurnRunning ? (
             // The keys keep React from reusing the Send button, which a second
             // key press would then activate as Stop.

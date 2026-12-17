@@ -135,17 +135,13 @@ exports[`ChatDrawer runs a turn, showing the commands and the answer 1`] = `
       <textarea
         aria-label="Your question"
         class="chatComposerInput"
-        placeholder="Ask about this profile"
-        rows="3"
+        placeholder="Ask a follow-up question"
+        rows="2"
+        style="height: 0px;"
       />
       <div
         class="chatComposerActions"
       >
-        <span
-          class="chatComposerHint"
-        >
-          Enter to send, Shift+Enter for a new line
-        </span>
         <button
           class="chatComposerButton chatComposerSendButton photon-button photon-button-micro"
           disabled=""

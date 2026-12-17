@@ -677,9 +677,11 @@ ChatProviderSettings--forget-key-button = Forget key
 ChatComposer--input =
     .placeholder = Ask about this profile
     .aria-label = Your question
-# Enter and Shift are keys of the keyboard. Use the names that these keys have
-# on keyboards in your language.
-ChatComposer--hint = Enter to send, Shift+Enter for a new line
+# The box where the user types a question for the AI model, once the
+# conversation has started.
+ChatComposer--follow-up-input =
+    .placeholder = Ask a follow-up question
+    .aria-label = Your question
 ChatComposer--send-button = Send
 ChatComposer--stop-button = Stop
 
