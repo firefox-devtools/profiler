@@ -5,6 +5,7 @@ import esbuild from 'esbuild';
 import { readFileSync } from 'fs';
 import { createRequire } from 'module';
 import { nodeBaseConfig } from './lib/esbuild-configs.mjs';
+import { noReactPlugin } from './lib/esbuild-plugins.mjs';
 
 const require = createRequire(import.meta.url);
 
@@ -36,11 +37,16 @@ const embedSourceMapWasmPlugin = {
   },
 };
 
-const profilerEditConfig = {
+const nodeToolBaseConfig = {
   ...nodeBaseConfig,
+  plugins: [...nodeBaseConfig.plugins, noReactPlugin()],
+};
+
+const profilerEditConfig = {
+  ...nodeToolBaseConfig,
   entryPoints: ['src/node-tools/profiler-edit.ts'],
   outfile: 'node-tools-dist/profiler-edit.js',
-  plugins: [...nodeBaseConfig.plugins, embedSourceMapWasmPlugin],
+  plugins: [...nodeToolBaseConfig.plugins, embedSourceMapWasmPlugin],
 };
 
 async function build() {

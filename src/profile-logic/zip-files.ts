@@ -5,7 +5,7 @@
 import { ensureIsValidTabSlug, objectEntries } from '../utils/types';
 import type JSZip from 'jszip';
 import type { JSZipObject } from 'jszip';
-import type { SortableColumn } from '../components/shared/TreeView';
+import type { SortableColumn } from 'firefox-profiler/utils/column-sort-state';
 export type IndexIntoZipFileTable = number;
 
 /**

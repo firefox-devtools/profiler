@@ -38,7 +38,7 @@ import type {
 } from './profile-derived';
 import type { Attempt } from '../utils/errors';
 import type { TransformStacksPerThread } from './transforms';
-import type { SingleColumnSortState } from '../components/shared/TreeView';
+import type { SingleColumnSortState } from 'firefox-profiler/utils/column-sort-state';
 import type JSZip from 'jszip';
 import type { FormatEdits } from '../profile-logic/js-format/types';
 import type { IndexIntoZipFileTable } from '../profile-logic/zip-files';
