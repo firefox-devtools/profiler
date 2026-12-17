@@ -34,7 +34,7 @@ type Props = {
   readonly error: ChatError | null;
   readonly onSave: (preset: ChatProviderPreset, settings: Settings) => void;
   readonly onForgetApiKey: (preset: ChatProviderPreset) => void;
-  // Null when there's nothing to go back to.
+  // Null when there's nothing to go back to, because no provider is set up yet.
   readonly onCancel: (() => void) | null;
 };
 
@@ -623,6 +623,15 @@ export function ChatProviderSettings({
 
   return (
     <form className="chatProviderSettings" onSubmit={onSubmit}>
+      {onCancel === null ? (
+        <Localized id="ChatProviderSettings--intro">
+          <p className="chatProviderSettingsIntro">
+            Ask questions about this profile in plain language. An AI model
+            looks through the profile and explains what it finds, using your own
+            account with the provider you choose.
+          </p>
+        </Localized>
+      ) : null}
       <label className="chatProviderSettingsField">
         <Localized id="ChatProviderSettings--provider-label">
           <span>Provider</span>
@@ -641,7 +650,6 @@ export function ChatProviderSettings({
         </select>
       </label>
       <PresetDescription preset={preset} />
-      <PresetPrivacy preset={preset} />
       {error !== null && preset === selectedPreset ? (
         <ChatErrorMessage
           error={error}
@@ -768,6 +776,7 @@ export function ChatProviderSettings({
           ) : null}
         </div>
       ) : null}
+      <PresetPrivacy preset={preset} />
       <div className="chatProviderSettingsButtons">
         <Localized id="ChatProviderSettings--save-button">
           <button

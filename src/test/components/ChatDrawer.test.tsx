@@ -158,6 +158,7 @@ describe('ChatDrawer', function () {
     const { openChat, getStoredSettings } = setup();
     openChat();
     expect(await screen.findByText(/sent to Anthropic/)).toBeInTheDocument();
+    expect(screen.getByText(/in plain language/)).toBeInTheDocument();
     // The default model is used until another one is chosen.
     expect(screen.getByLabelText('Model')).toHaveValue('claude-opus-5-5');
     const saveButton = screen.getByRole('button', { name: 'Save' });
@@ -235,6 +236,7 @@ describe('ChatDrawer', function () {
     openChat();
     await screen.findByPlaceholderText('Ask about this profile');
     fireFullClick(getDrawer().getByRole('button', { name: 'Settings' }));
+    expect(screen.queryByText(/in plain language/)).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Provider'), {
       target: { value: 'openai' },
     });

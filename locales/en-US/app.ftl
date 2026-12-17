@@ -620,6 +620,8 @@ ChatDrawer--close-button =
 ChatDrawer--error-boundary-message =
     .message = Uh oh, some unknown error happened in the chat.
 
+# Shown at the top of the chat the first time, before any provider is set up.
+ChatProviderSettings--intro = Ask questions about this profile in plain language. An AI model looks through the profile and explains what it finds, using your own account with the provider you choose.
 ChatProviderSettings--provider-label = Provider
 ChatProviderSettings--provider-anthropic = Anthropic
 ChatProviderSettings--provider-openai = OpenAI
