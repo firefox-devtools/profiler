@@ -682,6 +682,13 @@ ChatComposer--input =
 ChatComposer--follow-up-input =
     .placeholder = Ask a follow-up question
     .aria-label = Your question
+# A button showing the name of the AI model that answers, which opens the chat
+# settings.
+# Variables:
+#   $model (String) - The name of the AI model, such as "claude-opus-5-5".
+ChatComposer--model-button =
+    .title = Change the provider or the model
+    .aria-label = Model: { $model }
 ChatComposer--send-button = Send
 ChatComposer--stop-button = Stop
 

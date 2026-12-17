@@ -247,6 +247,21 @@ describe('ChatDrawer', function () {
     expect(window.localStorage.getItem('profiler.chat.provider')).toBeNull();
   });
 
+  it('shows the model next to the message box, and opens the settings from it', async function () {
+    const { openChat } = setup({ apiKey: 'sk-ant-test' });
+    openChat();
+    const modelButton = await screen.findByRole('button', {
+      name: /^Model: \W?claude-opus-5-5\W?$/,
+    });
+    expect(modelButton).toHaveTextContent('claude-opus-5-5');
+    expect(modelButton).toHaveAttribute(
+      'title',
+      'Change the provider or the model'
+    );
+    fireFullClick(modelButton);
+    expect(screen.getByLabelText('Provider')).toHaveFocus();
+  });
+
   it('configures OpenAI with a model from the model list', async function () {
     window.fetchMock.get('https://api.openai.com/v1/models', {
       object: 'list',

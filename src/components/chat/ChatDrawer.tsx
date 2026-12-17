@@ -21,6 +21,7 @@ import {
   getChatError,
   getChatHasCredentials,
   getChatNotice,
+  getChatProviderModel,
   getChatProviderPreset,
   getChatStatus,
   getChatSuggestions,
@@ -47,6 +48,7 @@ import './ChatDrawer.css';
 type StateProps = {
   readonly hasCredentials: boolean;
   readonly preset: ChatProviderPreset;
+  readonly model: string | null;
   readonly status: ChatStatus;
   readonly error: ChatError | null;
   readonly notice: ChatTurnOutcome | null;
@@ -103,6 +105,7 @@ class ChatDrawerImpl extends PureComponent<Props, State> {
     const {
       hasCredentials,
       preset,
+      model,
       status,
       error,
       notice,
@@ -196,6 +199,8 @@ class ChatDrawerImpl extends PureComponent<Props, State> {
               <ChatComposer
                 isTurnRunning={isTurnRunning}
                 hasMessages={transcript.length > 0}
+                model={model}
+                onOpenSettings={this._openSettings}
                 text={draft}
                 onTextChange={updateChatDraft}
                 onSend={this._onSend}
@@ -213,6 +218,7 @@ export const ChatDrawer = explicitConnect<{}, StateProps, DispatchProps>({
   mapStateToProps: (state) => ({
     hasCredentials: getChatHasCredentials(state),
     preset: getChatProviderPreset(state),
+    model: getChatProviderModel(state),
     status: getChatStatus(state),
     error: getChatError(state),
     notice: getChatNotice(state),

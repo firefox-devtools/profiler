@@ -9,6 +9,9 @@ type Props = {
   readonly isTurnRunning: boolean;
   // Whether the conversation has started, to ask for a follow-up question.
   readonly hasMessages: boolean;
+  // The model that answers, or null when the provider picks it.
+  readonly model: string | null;
+  readonly onOpenSettings: () => void;
   readonly text: string;
   readonly onTextChange: (text: string) => void;
   readonly onSend: (text: string) => void;
@@ -18,6 +21,8 @@ type Props = {
 export function ChatComposer({
   isTurnRunning,
   hasMessages,
+  model,
+  onOpenSettings,
   text,
   onTextChange,
   onSend,
@@ -103,6 +108,23 @@ export function ChatComposer({
           />
         </Localized>
         <div className="chatComposerActions">
+          {model === null ? null : (
+            <Localized
+              id="ChatComposer--model-button"
+              vars={{ model }}
+              attrs={{ title: true, 'aria-label': true }}
+            >
+              <button
+                className="chatComposerModelButton"
+                type="button"
+                title="Change the provider or the model"
+                aria-label={`Model: ${model}`}
+                onClick={onOpenSettings}
+              >
+                {model}
+              </button>
+            </Localized>
+          )}
           {isTurnRunning ? (
             // The keys keep React from reusing the Send button, which a second
             // key press would then activate as Stop.

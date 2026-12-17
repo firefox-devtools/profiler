@@ -143,6 +143,14 @@ exports[`ChatDrawer runs a turn, showing the commands and the answer 1`] = `
         class="chatComposerActions"
       >
         <button
+          aria-label="Model: ⁨claude-opus-5-5⁩"
+          class="chatComposerModelButton"
+          title="Change the provider or the model"
+          type="button"
+        >
+          claude-opus-5-5
+        </button>
+        <button
           class="chatComposerButton chatComposerSendButton photon-button photon-button-micro"
           disabled=""
           type="button"
