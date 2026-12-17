@@ -54,7 +54,7 @@ import { tabSlugs } from '../app-logic/tabs-handling';
 import { StringTable } from 'firefox-profiler/utils/string-table';
 import type { ProfileUpgradeInfo } from 'firefox-profiler/profile-logic/processed-profile-versioning';
 import type { ProfileAndProfileUpgradeInfo } from 'firefox-profiler/actions/receive-profile';
-import type { SingleColumnSortState } from '../components/shared/TreeView';
+import type { SingleColumnSortState } from 'firefox-profiler/utils/column-sort-state';
 
 export const CURRENT_URL_VERSION = 17;
 

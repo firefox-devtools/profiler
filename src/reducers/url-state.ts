@@ -28,7 +28,7 @@ import type {
 } from 'firefox-profiler/types';
 
 import type { TabSlug } from '../app-logic/tabs-handling';
-import type { SingleColumnSortState } from '../components/shared/TreeView';
+import type { SingleColumnSortState } from 'firefox-profiler/utils/column-sort-state';
 import { translateThreadsKey } from 'firefox-profiler/profile-logic/profile-data';
 import { translateTransformStack } from 'firefox-profiler/profile-logic/transforms';
 import { translateFuncIndex } from 'firefox-profiler/profile-logic/index-translation';

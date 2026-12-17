@@ -37,7 +37,7 @@ import type { Transform, TransformStacksPerThread } from './transforms';
 import type { IndexIntoZipFileTable } from '../profile-logic/zip-files';
 import type { CallNodeInfo } from '../profile-logic/call-node-info';
 import type { FormatEdits } from '../profile-logic/js-format/types';
-import type { SingleColumnSortState } from '../components/shared/TreeView';
+import type { SingleColumnSortState } from 'firefox-profiler/utils/column-sort-state';
 import type { TabSlug } from '../app-logic/tabs-handling';
 import type {
   UrlState,

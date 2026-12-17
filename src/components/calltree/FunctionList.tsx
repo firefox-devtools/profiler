@@ -5,10 +5,8 @@
 import { PureComponent } from 'react';
 import memoize from 'memoize-immutable';
 import explicitConnect from 'firefox-profiler/utils/connect';
-import {
-  TreeView,
-  ColumnSortState,
-} from 'firefox-profiler/components/shared/TreeView';
+import { TreeView } from 'firefox-profiler/components/shared/TreeView';
+import { ColumnSortState } from 'firefox-profiler/utils/column-sort-state';
 import { CallTreeEmptyReasons } from './CallTreeEmptyReasons';
 import {
   getSearchStringsAsRegExp,
@@ -48,7 +46,7 @@ import type {
 import type { CallTree } from 'firefox-profiler/profile-logic/call-tree';
 import type { CallNodeInfo } from 'firefox-profiler/profile-logic/call-node-info';
 
-import type { SingleColumnSortState } from 'firefox-profiler/components/shared/TreeView';
+import type { SingleColumnSortState } from 'firefox-profiler/utils/column-sort-state';
 import type { ConnectedProps } from 'firefox-profiler/utils/connect';
 
 import './CallTree.css';

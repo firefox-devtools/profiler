@@ -127,6 +127,48 @@ export function getStartupOutputs(metafile, entryPoint) {
   };
 }
 
+// Plugin to fail node builds that bundle React. Node tools share
+// profile-logic with the web app, so an import from a component module or from
+// a package that depends on React can silently add it to their bundles.
+export function noReactPlugin() {
+  return {
+    name: 'no-react',
+    setup(build) {
+      build.initialOptions.metafile = true;
+      build.onEnd((result) => {
+        if (!result.metafile?.inputs) {
+          return;
+        }
+        const { inputs, outputs } = result.metafile;
+        const isReact = (modulePath) =>
+          /(^|\/)node_modules\/(react|react-dom)\//.test(modulePath);
+
+        // Find the shortest import chain from an entry point to React.
+        const queue = Object.values(outputs)
+          .map((output) => output.entryPoint)
+          .filter(Boolean)
+          .map((entryPoint) => [entryPoint]);
+        const visited = new Set(queue.map((chain) => chain[0]));
+        while (queue.length > 0) {
+          const chain = queue.shift();
+          const modulePath = chain[chain.length - 1];
+          if (isReact(modulePath)) {
+            throw new Error(
+              `React must not be bundled into node tools. It is imported through:\n\n${chain.join(' ->\n')}`
+            );
+          }
+          for (const imp of inputs[modulePath]?.imports ?? []) {
+            if (imp.path && !imp.external && !visited.has(imp.path)) {
+              visited.add(imp.path);
+              queue.push([...chain, imp.path]);
+            }
+          }
+        }
+      });
+    },
+  };
+}
+
 // Plugin to generate HTML file with script/style tags
 export function generateHtmlPlugin(options) {
   return {

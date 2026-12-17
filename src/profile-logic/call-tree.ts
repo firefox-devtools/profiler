@@ -41,7 +41,7 @@ import type { CallNodeInfo, CallNodeInfoInverted } from './call-node-info';
 import type {
   ColumnSortState,
   SortableColumn,
-} from '../components/shared/TreeView';
+} from 'firefox-profiler/utils/column-sort-state';
 import {
   getBottomBoxInfoForCallNode,
   getBottomBoxInfoForFunction,
