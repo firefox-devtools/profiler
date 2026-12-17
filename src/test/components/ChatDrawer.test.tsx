@@ -968,7 +968,9 @@ describe('ChatDrawer', function () {
     await act(async () => {
       respond?.();
     });
-    await waitFor(() => expect(menuButton).not.toHaveAttribute('title'));
+    await waitFor(() =>
+      expect(menuButton).toHaveAttribute('title', 'Ask about this profile')
+    );
     openChat();
     expect(await screen.findByText('All done.')).toBeInTheDocument();
   });

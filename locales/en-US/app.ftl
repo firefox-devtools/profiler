@@ -596,8 +596,13 @@ MenuButtons--index--share-error-uploading =
 
 MenuButtons--index--revert = Revert to Original Profile
 MenuButtons--index--ask-about-profile = Ask about this profile
-# Shown when the chat is still answering after its drawer was closed.
-MenuButtons--index--ask-about-profile-working = Ask about this profile
+# The tooltip of the button that opens the chat. The button only shows an icon
+# when the window is narrow.
+MenuButtons--index--ask-about-profile-button =
+    .title = Ask about this profile
+# The tooltip of the button that opens the chat, when the chat is still
+# answering after its drawer was closed.
+MenuButtons--index--ask-about-profile-working-button =
     .title = The chat is still working on an answer.
 
 MenuButtons--permalink--button =

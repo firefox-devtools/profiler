@@ -397,22 +397,31 @@ class MenuButtonsImpl extends React.PureComponent<Props, State> {
       <Localized
         id={
           isWorkingInBackground
-            ? 'MenuButtons--index--ask-about-profile-working'
-            : 'MenuButtons--index--ask-about-profile'
+            ? 'MenuButtons--index--ask-about-profile-working-button'
+            : 'MenuButtons--index--ask-about-profile-button'
         }
         attrs={{ title: true }}
       >
         <button
           ref={this._chatButtonRef}
           type="button"
-          className={classNames('menuButtonsButton', {
-            menuButtonsChatButtonOpen: isChatOpen,
-            menuButtonsChatButtonWorking: isWorkingInBackground,
-          })}
+          className={classNames(
+            'menuButtonsButton',
+            'menuButtonsButton-hasIcon',
+            'menuButtonsChatButton',
+            {
+              menuButtonsChatButtonOpen: isChatOpen,
+              menuButtonsChatButtonWorking: isWorkingInBackground,
+            }
+          )}
           aria-pressed={isChatOpen}
           onClick={this._onChatButtonClick}
         >
-          Ask about this profile
+          <Localized id="MenuButtons--index--ask-about-profile">
+            <span className="menuButtonsChatButtonLabel">
+              Ask about this profile
+            </span>
+          </Localized>
         </button>
       </Localized>
     );
