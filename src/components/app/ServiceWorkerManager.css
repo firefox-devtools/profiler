@@ -21,3 +21,60 @@
   margin: 0 auto;
   pointer-events: auto;
 }
+
+/* The notice in the settings menu panel, drawn as a card inset from the panel
+ * edges. Its width of 0 and min-width keep the text from widening the panel:
+ * the text wraps at the width of the other rows instead. */
+.serviceWorkerUpdateNotice {
+  --internal-background-color: color-mix(
+    in srgb,
+    var(--blue-60) 6%,
+    transparent
+  );
+  --internal-border-color: color-mix(in srgb, var(--blue-60) 25%, transparent);
+
+  display: flex;
+  width: 0;
+  min-width: calc(100% - 16px);
+  box-sizing: border-box;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 8px;
+  border: 1px solid var(--internal-border-color);
+  border-radius: 6px;
+  margin: 8px 8px 0;
+  background-color: var(--internal-background-color);
+  gap: 8px;
+}
+
+:root.dark-mode .serviceWorkerUpdateNotice {
+  --internal-background-color: color-mix(
+    in srgb,
+    var(--blue-40) 12%,
+    transparent
+  );
+  --internal-border-color: color-mix(in srgb, var(--blue-40) 30%, transparent);
+}
+
+.serviceWorkerUpdateNotice--warning {
+  --internal-background-color: var(--yellow-50);
+  --internal-border-color: rgb(0 0 0 / 0.15);
+
+  color: var(--yellow-90);
+}
+
+:root.dark-mode .serviceWorkerUpdateNotice--warning {
+  --internal-background-color: var(--yellow-70);
+  --internal-border-color: rgb(255 255 255 / 0.15);
+
+  color: var(--grey-20);
+}
+
+.serviceWorkerUpdateNoticeText {
+  margin: 0;
+}
+
+.serviceWorkerUpdateNoticeButton {
+  align-self: flex-end;
+  margin: 0;
+}

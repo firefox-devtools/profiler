@@ -31,7 +31,7 @@ import './ButtonWithPanel.css';
 
 type Props = {
   readonly className?: string;
-  readonly label: string;
+  readonly label: React.ReactNode;
   readonly panelContent: React.ReactNode;
   readonly panelClassName?: string;
   // Setting this prop to true opens the panel.

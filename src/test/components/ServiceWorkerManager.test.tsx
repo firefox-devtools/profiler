@@ -10,7 +10,11 @@ import {
   screen,
   act,
 } from 'firefox-profiler/test/fixtures/testing-library';
-import { ServiceWorkerManager } from '../../components/app/ServiceWorkerManager';
+import {
+  ServiceWorkerManager,
+  ServiceWorkerUpdateNotice,
+} from '../../components/app/ServiceWorkerManager';
+import { SettingsMenu } from '../../components/app/SettingsMenu';
 import { stateFromLocation } from '../../app-logic/url-handling';
 import { updateUrlState, urlSetupDone } from '../../actions/app';
 import {
@@ -193,16 +197,23 @@ describe('app/ServiceWorkerManager', () => {
       store.dispatch(urlSetupDone());
     }
 
+    // The notice is displayed in the settings menu panel. We render it
+    // directly so that we don't need to open the panel.
     const renderResult = render(
       <Provider store={store}>
-        <ServiceWorkerManager />
+        <ServiceWorkerManager>
+          <ServiceWorkerUpdateNotice />
+          <SettingsMenu />
+        </ServiceWorkerManager>
       </Provider>
     );
 
     return {
       ...renderResult,
       getReloadButton: () => screen.getByText(/reload/i),
-      getCloseButton: () => screen.getByLabelText(/hide/i),
+      getNotice: () => document.querySelector('.serviceWorkerUpdateNotice'),
+      hasBadge: () =>
+        document.querySelector('.settingsMenuUpdateBadge') !== null,
       navigateToStoreLoadingPage,
       navigateToFromBrowserProfileLoadingPage,
       navigateToFileLoadingPage,
@@ -231,10 +242,10 @@ describe('app/ServiceWorkerManager', () => {
   });
 
   describe('in the home, with the `none` datasource', () => {
-    it('shows a notice when the SW is updated, and the user can close it', () => {
+    it('shows a notice and a badge when the SW is updated', () => {
       process.env.NODE_ENV = 'production';
 
-      const { container, getCloseButton, getReloadButton, getWorkboxInstance } =
+      const { getNotice, hasBadge, getReloadButton, getWorkboxInstance } =
         setup();
       expect(Workbox).toHaveBeenCalledWith('/sw.js', {
         updateViaCache: 'none',
@@ -242,27 +253,32 @@ describe('app/ServiceWorkerManager', () => {
 
       const instance = getWorkboxInstance();
       expect(instance.register).toHaveBeenCalled();
+      expect(getNotice()).toBe(null);
+      expect(hasBadge()).toBe(false);
+      expect(
+        screen.getByRole('button', { name: 'Settings' })
+      ).toBeInTheDocument();
 
       // There's a new update!
       instance.dispatchEvent('installed');
       instance.dispatchEvent('waiting');
 
       expect(getReloadButton()).toHaveTextContent('Apply and reload');
-      expect(container.firstChild).toMatchSnapshot();
+      expect(getNotice()).toMatchSnapshot();
+      expect(hasBadge()).toBe(true);
+      expect(
+        screen.getByRole('button', { name: /new version/ })
+      ).toBeInTheDocument();
 
       // Some other tab applied the update before we had the chance.
       instance.dispatchEvent('controlling');
       expect(getReloadButton()).toHaveTextContent('Reload the application');
-      expect(container.firstChild).toMatchSnapshot();
+      expect(getNotice()).toMatchSnapshot();
 
-      // Let's hide the notice.
-      fireFullClick(getCloseButton());
-      expect(container).toBeEmptyDOMElement();
-
-      // But getting a new update should display the notice again.
+      // Getting a new update should propose to apply it.
       instance.dispatchEvent('installed');
       instance.dispatchEvent('waiting');
-      expect(container.firstChild).toMatchSnapshot();
+      expect(getReloadButton()).toHaveTextContent('Apply and reload');
 
       // Until now, we didn't try to update from this tab.
       expect(instance.messageSkipWaiting).not.toHaveBeenCalled();
@@ -332,6 +348,7 @@ describe('app/ServiceWorkerManager', () => {
 
       const {
         dispatch,
+        getNotice,
         getReloadButton,
         getWorkboxInstance,
         navigateToStoreLoadingPage,
@@ -351,7 +368,7 @@ describe('app/ServiceWorkerManager', () => {
       instance.dispatchEvent('waiting');
 
       expect(getReloadButton()).toHaveTextContent('Apply and reload');
-      expect(document.body).toMatchSnapshot();
+      expect(getNotice()).toMatchSnapshot();
 
       // Until now, we didn't try to update from this tab.
       expect(instance.messageSkipWaiting).not.toHaveBeenCalled();
@@ -373,7 +390,7 @@ describe('app/ServiceWorkerManager', () => {
 
       const {
         navigateToStoreLoadingPage,
-        container,
+        getNotice,
         dispatch,
         getWorkboxInstance,
       } = setup();
@@ -386,10 +403,10 @@ describe('app/ServiceWorkerManager', () => {
       instance.dispatchEvent('waiting');
 
       expect(instance.messageSkipWaiting).not.toHaveBeenCalled();
-      expect(container).toBeEmptyDOMElement();
+      expect(getNotice()).toBe(null);
 
       await act(() => dispatch(viewProfile(_getSimpleProfile())));
-      expect(container).not.toBeEmptyDOMElement();
+      expect(getNotice()).not.toBe(null);
     });
 
     it(`doesn't show a notice until we're done symbolicating`, async () => {
@@ -398,7 +415,7 @@ describe('app/ServiceWorkerManager', () => {
       const {
         navigateToStoreLoadingPage,
         dispatch,
-        container,
+        getNotice,
         getWorkboxInstance,
       } = setup();
 
@@ -414,12 +431,12 @@ describe('app/ServiceWorkerManager', () => {
       instance.dispatchEvent('waiting');
 
       expect(instance.messageSkipWaiting).not.toHaveBeenCalled();
-      expect(container).toBeEmptyDOMElement();
+      expect(getNotice()).toBe(null);
 
       act(() => {
         dispatch(doneSymbolicating());
       });
-      expect(container).not.toBeEmptyDOMElement();
+      expect(getNotice()).not.toBe(null);
     });
 
     it('shows a warning notice if the SW was updated before we were ready', async () => {
@@ -430,7 +447,7 @@ describe('app/ServiceWorkerManager', () => {
         queryByText,
         getReloadButton,
         dispatch,
-        container,
+        getNotice,
         getWorkboxInstance,
       } = setup();
 
@@ -445,14 +462,14 @@ describe('app/ServiceWorkerManager', () => {
       instance.dispatchEvent('waiting');
 
       expect(instance.messageSkipWaiting).not.toHaveBeenCalled();
-      expect(container).toBeEmptyDOMElement();
+      expect(getNotice()).toBe(null);
 
       // Some other tabs updated the SW.
       instance.dispatchEvent('controlling');
-      expect(
-        ensureExists(container.querySelector('.photon-message-bar')).className
-      ).toMatch(/\bphoton-message-bar-warning\b/);
-      expect(container.firstChild).toMatchSnapshot();
+      expect(ensureExists(getNotice()).className).toMatch(
+        /\bserviceWorkerUpdateNotice--warning\b/
+      );
+      expect(getNotice()).toMatchSnapshot();
 
       // There's a reload button for the `public` datasource only once we're ready.
       expect(queryByText(/reload/i)).not.toBeInTheDocument();
@@ -470,7 +487,7 @@ describe('app/ServiceWorkerManager', () => {
 
       const {
         navigateToFromBrowserProfileLoadingPage,
-        container,
+        getNotice,
         dispatch,
         getWorkboxInstance,
       } = setup();
@@ -483,12 +500,12 @@ describe('app/ServiceWorkerManager', () => {
       instance.dispatchEvent('installed');
       instance.dispatchEvent('waiting');
       expect(instance.messageSkipWaiting).not.toHaveBeenCalled();
-      expect(container).toBeEmptyDOMElement();
+      expect(getNotice()).toBe(null);
 
       // And we still don't if it was updated elsewhere.
       instance.dispatchEvent('controlling');
       expect(instance.messageSkipWaiting).not.toHaveBeenCalled();
-      expect(container).toBeEmptyDOMElement();
+      expect(getNotice()).toBe(null);
     });
 
     it('shows a warning notice if updated before we were ready', async () => {
@@ -496,7 +513,7 @@ describe('app/ServiceWorkerManager', () => {
 
       const {
         navigateToFromBrowserProfileLoadingPage,
-        container,
+        getNotice,
         dispatch,
         queryByText,
         getWorkboxInstance,
@@ -509,21 +526,21 @@ describe('app/ServiceWorkerManager', () => {
       instance.dispatchEvent('installed');
       instance.dispatchEvent('waiting');
       expect(instance.messageSkipWaiting).not.toHaveBeenCalled();
-      expect(container).toBeEmptyDOMElement();
+      expect(getNotice()).toBe(null);
 
       // But we do if it's updated from another tab.
       instance.dispatchEvent('controlling');
       expect(instance.messageSkipWaiting).not.toHaveBeenCalled();
-      expect(
-        ensureExists(container.querySelector('.photon-message-bar')).className
-      ).toMatch(/\bphoton-message-bar-warning\b/);
+      expect(ensureExists(getNotice()).className).toMatch(
+        /\bserviceWorkerUpdateNotice--warning\b/
+      );
       // There's no reload button for the `from-browser` datasource.
       expect(queryByText(/reload/i)).not.toBeInTheDocument();
-      expect(container.firstChild).toMatchSnapshot();
+      expect(getNotice()).toMatchSnapshot();
 
       // The notice stays if we're getting ready after that.
       await act(() => dispatch(viewProfile(_getSimpleProfile())));
-      expect(container).not.toBeEmptyDOMElement();
+      expect(getNotice()).not.toBe(null);
     });
   });
 
@@ -533,6 +550,7 @@ describe('app/ServiceWorkerManager', () => {
 
       const {
         dispatch,
+        getNotice,
         getReloadButton,
         getWorkboxInstance,
         navigateToFromUrlLoadingPage,
@@ -554,7 +572,7 @@ describe('app/ServiceWorkerManager', () => {
       instance.dispatchEvent('waiting');
 
       expect(getReloadButton()).toHaveTextContent('Apply and reload');
-      expect(document.body).toMatchSnapshot();
+      expect(getNotice()).toMatchSnapshot();
 
       // Until now, we didn't try to update from this tab.
       expect(instance.messageSkipWaiting).not.toHaveBeenCalled();

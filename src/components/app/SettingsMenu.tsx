@@ -6,8 +6,10 @@ import * as React from 'react';
 import { Localized } from '@fluent/react';
 
 import { ButtonWithPanel } from 'firefox-profiler/components/shared/ButtonWithPanel';
+import { AppUpdateContext } from 'firefox-profiler/contexts/AppUpdateContext';
 import { ThemeToggle } from './ThemeToggle';
 import { LanguageSwitcher } from './LanguageSwitcher';
+import { ServiceWorkerUpdateNotice } from './ServiceWorkerManager';
 
 import './SettingsMenu.css';
 
@@ -22,6 +24,7 @@ type Props = {
 function SettingsMenuPanel() {
   return (
     <div className="settingsMenuPanel">
+      <ServiceWorkerUpdateNotice />
       <div className="settingsMenuRow settingsMenuRow--theme">
         <ThemeToggle />
       </div>
@@ -70,23 +73,35 @@ function SettingsMenuPanel() {
   );
 }
 
-export class SettingsMenu extends React.PureComponent<Props> {
-  override render() {
-    const { buttonClassName, rightAligned } = this.props;
-    const panelClassName = rightAligned
-      ? 'settingsMenuArrowPanel settingsMenuArrowPanel--rightAligned'
-      : 'settingsMenuArrowPanel';
-    return (
-      <Localized id="SettingsMenu--button" attrs={{ title: true }}>
-        <ButtonWithPanel
-          className="settingsMenu"
-          buttonClassName={buttonClassName}
-          panelClassName={panelClassName}
-          title="Settings"
-          label=""
-          panelContent={<SettingsMenuPanel />}
-        />
-      </Localized>
-    );
-  }
+export function SettingsMenu({ buttonClassName, rightAligned }: Props) {
+  const panelClassName = rightAligned
+    ? 'settingsMenuArrowPanel settingsMenuArrowPanel--rightAligned'
+    : 'settingsMenuArrowPanel';
+  // The badge tells the user that the panel contains an update notice.
+  const hasUpdateNotice = React.useContext(AppUpdateContext).notice !== null;
+  return (
+    <Localized
+      id={
+        hasUpdateNotice
+          ? 'SettingsMenu--button-with-update-notice'
+          : 'SettingsMenu--button'
+      }
+      attrs={{ title: true }}
+    >
+      <ButtonWithPanel
+        className="settingsMenu"
+        buttonClassName={buttonClassName}
+        panelClassName={panelClassName}
+        title={
+          hasUpdateNotice
+            ? 'Settings (a new version of the application is available)'
+            : 'Settings'
+        }
+        label={
+          hasUpdateNotice ? <span className="settingsMenuUpdateBadge" /> : ''
+        }
+        panelContent={<SettingsMenuPanel />}
+      />
+    </Localized>
+  );
 }
