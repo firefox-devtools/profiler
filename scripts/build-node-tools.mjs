@@ -48,4 +48,7 @@ async function build() {
   console.log('✅ profiler-edit build completed');
 }
 
-build().catch(console.error);
+build().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

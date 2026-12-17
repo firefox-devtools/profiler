@@ -32,6 +32,7 @@ import {
   getRemoveProfileInformation,
   getSanitizedProfile,
   getSanitizedProfileEncodingState,
+  getCurrentSanitizedProfileEncodingState,
   getSourceFilesToShare,
   getSourceFilesToFetch,
   getSourceCodeSharingFiles,
@@ -112,8 +113,18 @@ import type {
   UploadPhase,
 } from 'firefox-profiler/types';
 
-import { decompress } from 'firefox-profiler/utils/gz';
 import { unserializeProfileOfArbitraryFormat } from 'firefox-profiler/profile-logic/process-profile';
+import { decompress } from 'firefox-profiler/utils/gz';
+
+// jsdom's Blob has no arrayBuffer(), so go through a FileReader.
+function readBlob(blob: Blob): Promise<ArrayBuffer> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as ArrayBuffer);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsArrayBuffer(blob);
+  });
+}
 
 import { autoMockIndexedDB } from 'firefox-profiler/test/fixtures/mocks/indexeddb';
 autoMockIndexedDB();
@@ -248,30 +259,28 @@ describe('encodeSanitizedProfile', function () {
     const { profile } = getProfileFromTextSamples('A');
     const { dispatch } = storeWithProfile(profile);
 
-    const first = dispatch(encodeSanitizedProfile('upload'));
-    const second = dispatch(encodeSanitizedProfile('upload'));
+    const first = dispatch(encodeSanitizedProfile('upload', 'jslb-gz'));
+    const second = dispatch(encodeSanitizedProfile('upload', 'jslb-gz'));
 
-    expect(second.encodingPromise).toBe(first.encodingPromise);
-    await first.encodingPromise;
+    expect(second).toBe(first);
+    await first;
   });
 
   it('keeps a separate encoding per sharing mode', async function () {
     const { profile } = getProfileFromTextSamples('A');
     const { dispatch } = storeWithProfile(profile);
 
-    const download = dispatch(encodeSanitizedProfile('download'));
-    const upload = dispatch(encodeSanitizedProfile('upload'));
-    expect(upload.encodingPromise).not.toBe(download.encodingPromise);
+    const download = dispatch(encodeSanitizedProfile('download', 'jslb-gz'));
+    const upload = dispatch(encodeSanitizedProfile('upload', 'jslb-gz'));
+    expect(upload).not.toBe(download);
 
     // Reopening a panel reuses its own encoding instead of starting another.
-    expect(dispatch(encodeSanitizedProfile('download')).encodingPromise).toBe(
-      download.encodingPromise
+    expect(dispatch(encodeSanitizedProfile('download', 'jslb-gz'))).toBe(
+      download
     );
-    expect(dispatch(encodeSanitizedProfile('upload')).encodingPromise).toBe(
-      upload.encodingPromise
-    );
+    expect(dispatch(encodeSanitizedProfile('upload', 'jslb-gz'))).toBe(upload);
 
-    await Promise.all([download.encodingPromise, upload.encodingPromise]);
+    await Promise.all([download, upload]);
   });
 
   it("never gives a sharing mode the other mode's encoded profile", async function () {
@@ -287,23 +296,73 @@ describe('encodeSanitizedProfile', function () {
     const { dispatch, getState } = storeWithProfile(profile);
 
     dispatch(updateSharingOption('upload', 'includeUrls', true));
-    await dispatch(encodeSanitizedProfile('upload')).encodingPromise;
-    expect(getSanitizedProfileEncodingState(getState(), 'upload').phase).toBe(
-      'DONE'
-    );
-    expect(getSanitizedProfileEncodingState(getState(), 'download').phase).toBe(
-      'INITIAL'
-    );
+    await dispatch(encodeSanitizedProfile('upload', 'jslb-gz'));
+    expect(
+      getSanitizedProfileEncodingState(getState(), 'upload', 'jslb-gz').phase
+    ).toBe('DONE');
+    expect(
+      getSanitizedProfileEncodingState(getState(), 'download', 'jslb-gz').phase
+    ).toBe('INITIAL');
 
-    await dispatch(encodeSanitizedProfile('download')).encodingPromise;
+    await dispatch(encodeSanitizedProfile('download', 'jslb-gz'));
     const getEncodedBlob = (mode: SharingMode) => {
-      const encodingState = getSanitizedProfileEncodingState(getState(), mode);
+      const encodingState = getSanitizedProfileEncodingState(
+        getState(),
+        mode,
+        'jslb-gz'
+      );
       if (encodingState.phase !== 'DONE') {
         throw new Error(`Expected the ${mode} encoding to be DONE.`);
       }
       return encodingState.profileData;
     };
     expect(getEncodedBlob('download')).not.toBe(getEncodedBlob('upload'));
+  });
+
+  it('encodes the json format as gzipped JSON', async function () {
+    const { profile } = getProfileFromTextSamples('A');
+    const { dispatch } = storeWithProfile(profile);
+
+    const result = await dispatch(
+      encodeSanitizedProfile('download', 'json-gz')
+    );
+    if (result.type !== 'SUCCESS') {
+      throw new Error('Expected the encoding to succeed.');
+    }
+    const bytes = await decompress(
+      new Uint8Array(await readBlob(result.profileData))
+    );
+    const json = JSON.parse(new TextDecoder().decode(bytes));
+    expect(json.meta.version).toBe(profile.meta.version);
+  });
+
+  it('treats a JSON encoding of an earlier sanitized profile as not started', async function () {
+    const { profile } = getProfileFromTextSamples('A');
+    profile.pages = [
+      {
+        tabID: 1,
+        innerWindowID: 1,
+        url: 'https://example.com/private-page',
+        embedderInnerWindowID: 0,
+      },
+    ];
+    const { dispatch, getState } = storeWithProfile(profile);
+    const getJsonState = () =>
+      getCurrentSanitizedProfileEncodingState(
+        getState(),
+        'download',
+        'json-gz'
+      );
+
+    await dispatch(encodeSanitizedProfile('download', 'json-gz'));
+    expect(getJsonState().phase).toBe('DONE');
+
+    const { includeUrls } = getCheckedSharingOptions(getState(), 'download');
+    dispatch(updateSharingOption('download', 'includeUrls', !includeUrls));
+    expect(getJsonState().phase).toBe('INITIAL');
+    expect(
+      getSanitizedProfileEncodingState(getState(), 'download', 'json-gz').phase
+    ).toBe('DONE');
   });
 });
 
@@ -798,17 +857,7 @@ describe('attemptToPublish', function () {
         uploadedData,
         'Expected the upload to have been started.'
       ) as Blob;
-      // jsdom's Blob has no arrayBuffer(), so go through a FileReader.
-      const buffer = await new Promise<ArrayBuffer>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result as ArrayBuffer);
-        reader.onerror = () => reject(reader.error);
-        reader.readAsArrayBuffer(blob);
-      });
-      const json = new TextDecoder().decode(
-        await decompress(new Uint8Array(buffer))
-      );
-      return unserializeProfileOfArbitraryFormat(json);
+      return unserializeProfileOfArbitraryFormat(await readBlob(blob));
     }
 
     return {
@@ -1207,7 +1256,8 @@ describe('attemptToPublish', function () {
         ]);
         const encodingState = getSanitizedProfileEncodingState(
           getState(),
-          'download'
+          'download',
+          'jslb-gz'
         );
         expect(encodingState).toMatchObject({
           phase: 'ENCODING',
@@ -1220,7 +1270,11 @@ describe('attemptToPublish', function () {
 
       async function waitForEncodings(state: State) {
         for (const mode of ['download', 'upload'] as const) {
-          const encodingState = getSanitizedProfileEncodingState(state, mode);
+          const encodingState = getSanitizedProfileEncodingState(
+            state,
+            mode,
+            'jslb-gz'
+          );
           if (encodingState.phase === 'ENCODING') {
             await encodingState.encodingPromise;
           }
@@ -1259,7 +1313,7 @@ describe('attemptToPublish', function () {
 
         const fetchPromise = dispatch(fetchSourceFilesToShare('upload'));
         // The Save panel gets opened while the Share panel's fetch runs.
-        dispatch(encodeSanitizedProfile('download'));
+        dispatch(encodeSanitizedProfile('download', 'jslb-gz'));
         resolveFetch(NATIVE_SOURCE);
         await fetchPromise;
 
@@ -1271,7 +1325,7 @@ describe('attemptToPublish', function () {
           NATIVE_SOURCE
         );
         expect(
-          getSanitizedProfileEncodingState(getState(), 'download')
+          getSanitizedProfileEncodingState(getState(), 'download', 'jslb-gz')
         ).toMatchObject({ sanitizedProfile: downloadProfile });
         await waitForEncodings(getState());
       });

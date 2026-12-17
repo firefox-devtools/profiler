@@ -389,6 +389,7 @@ export type GCMajorAborted = {
 
 type GCMajorCompleted_Shared = {
   status: 'completed';
+  options?: 'Normal' | 'Shrink' | 'Shutdown';
   max_pause: Milliseconds;
 
   // The sum of all the slice durations

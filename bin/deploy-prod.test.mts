@@ -399,8 +399,11 @@ if (command === 'show-ref') {
   process.exit(1);
 }
 if (command === 'log') {
-  if (args.includes('--format=%s')) {
-    process.stdout.write('Deploy November 26, 2026 (#456)');
+  if (args.includes('--format=%H')) {
+    process.stdout.write('${'c'.repeat(40)}');
+  } else if (args.includes('--format=%s')) {
+    // The tip of production is an automatic deployment.
+    process.stdout.write(args.at(-1) === '${'c'.repeat(40)}' ? 'Deploy November 26, 2026 (#456)' : 'Deploy 0123456 automatically');
   } else if (args.includes('--format=%b')) {
     process.stdout.write('[Example Author] Improve the web UI (#123)');
   } else if (process.env.DEPLOY_PROD_TEST_SKIP_CLI && !args.includes('--grep')) {
