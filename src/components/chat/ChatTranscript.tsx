@@ -551,9 +551,12 @@ export function ChatTranscript({
         </div>
       ) : null}
       {status === 'streaming' && streamingText === '' ? (
-        <Localized id="ChatTranscript--thinking">
-          <p className="chatTranscriptThinking">Thinking…</p>
-        </Localized>
+        <p className="chatTranscriptThinking">
+          <ChatSpinner />
+          <Localized id="ChatTranscript--thinking">
+            <span>Thinking…</span>
+          </Localized>
+        </p>
       ) : null}
       {notice !== null ? <ChatNotice notice={notice} /> : null}
       {error !== null ? (
