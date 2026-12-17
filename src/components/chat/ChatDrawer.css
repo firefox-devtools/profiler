@@ -14,8 +14,10 @@
   --internal-new-chat-icon: url(../../../res/img/svg/plus-dark.svg);
   --internal-settings-icon: url(../../../res/img/svg/cog-12.svg);
   --internal-dimmed-foreground-color: var(--grey-50);
-  --internal-user-background-color: var(--blue-60);
-  --internal-user-foreground-color: #fff;
+
+  /* A light tint, so that the questions don't draw more attention than the
+   * answers. */
+  --internal-user-background-color: rgb(0 96 223 / 0.1);
   --internal-tool-background-color: var(--grey-20);
   --internal-error-foreground-color: var(--red-70);
   --internal-error-background-color: rgb(255 0 57 / 0.1);
@@ -129,7 +131,6 @@
   padding: 6px 10px;
   border-radius: 8px;
   background: var(--internal-user-background-color);
-  color: var(--internal-user-foreground-color);
   white-space: pre-wrap;
 }
 
@@ -414,6 +415,7 @@
 :root.dark-mode {
   .chatDrawer {
     --internal-close-icon: url(../../../res/img/svg/close-light.svg);
+    --internal-user-background-color: rgb(10 132 255 / 0.2);
     --internal-new-chat-icon: url(../../../res/img/svg/plus-light.svg);
     --internal-settings-icon: url(../../../res/img/svg/cog-light-12.svg);
     --internal-dimmed-foreground-color: var(--grey-40);
