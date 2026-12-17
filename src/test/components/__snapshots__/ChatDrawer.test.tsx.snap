@@ -15,19 +15,17 @@ exports[`ChatDrawer runs a turn, showing the commands and the answer 1`] = `
       Ask about this profile
     </h2>
     <button
-      class="chatDrawerHeaderButton photon-button photon-button-micro"
+      class="chatDrawerHeaderButton chatDrawerNewChatButton photon-button photon-button-ghost"
+      title="New chat"
       type="button"
-    >
-      New chat
-    </button>
+    />
     <button
-      class="chatDrawerHeaderButton photon-button photon-button-micro"
+      class="chatDrawerHeaderButton chatDrawerSettingsButton photon-button photon-button-ghost"
+      title="Settings"
       type="button"
-    >
-      Settings
-    </button>
+    />
     <button
-      class="chatDrawerCloseButton photon-button photon-button-ghost"
+      class="chatDrawerHeaderButton chatDrawerCloseButton photon-button photon-button-ghost"
       title="Close"
       type="button"
     />

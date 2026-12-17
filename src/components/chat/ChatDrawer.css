@@ -11,6 +11,8 @@
 
 .chatDrawer {
   --internal-close-icon: url(../../../res/img/svg/close-dark.svg);
+  --internal-new-chat-icon: url(../../../res/img/svg/plus-dark.svg);
+  --internal-settings-icon: url(../../../res/img/svg/cog-12.svg);
   --internal-dimmed-foreground-color: var(--grey-50);
   --internal-user-background-color: var(--blue-60);
   --internal-user-foreground-color: #fff;
@@ -27,14 +29,15 @@
   font-size: 12px;
 }
 
+/* As tall as the profile viewer's top bar, so that their borders line up. */
 .chatDrawerHeader {
   display: flex;
+  height: 24px;
   flex-shrink: 0;
   align-items: center;
   border-bottom: 1px solid var(--panel-border-color);
-  gap: 4px;
-  padding-block: 4px;
-  padding-inline: 12px 4px;
+  gap: 2px;
+  padding-inline: 12px 0;
 }
 
 .chatDrawerTitle {
@@ -48,18 +51,27 @@
 }
 
 .chatDrawerHeaderButton {
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-
-.chatDrawerCloseButton {
   width: 24px;
   height: 24px;
   flex-shrink: 0;
-  background-image: var(--internal-close-icon);
+  border-radius: 0;
   background-position: center;
   background-repeat: no-repeat;
-  background-size: 16px 16px;
+}
+
+.chatDrawerNewChatButton {
+  background-image: var(--internal-new-chat-icon);
+  background-size: 16px;
+}
+
+.chatDrawerSettingsButton {
+  background-image: var(--internal-settings-icon);
+  background-size: 12px;
+}
+
+.chatDrawerCloseButton {
+  background-image: var(--internal-close-icon);
+  background-size: 16px;
 }
 
 .chatTranscript {
@@ -383,6 +395,8 @@
 :root.dark-mode {
   .chatDrawer {
     --internal-close-icon: url(../../../res/img/svg/close-light.svg);
+    --internal-new-chat-icon: url(../../../res/img/svg/plus-light.svg);
+    --internal-settings-icon: url(../../../res/img/svg/cog-light-12.svg);
     --internal-dimmed-foreground-color: var(--grey-40);
     --internal-tool-background-color: var(--grey-70);
     --internal-error-foreground-color: var(--red-50);

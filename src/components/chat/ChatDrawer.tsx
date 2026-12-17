@@ -4,7 +4,6 @@
 
 import { PureComponent, type KeyboardEvent } from 'react';
 import { Localized } from '@fluent/react';
-import classNames from 'classnames';
 
 import explicitConnect from 'firefox-profiler/utils/connect';
 import { ResizableWithSplitter } from 'firefox-profiler/components/shared/ResizableWithSplitter';
@@ -141,33 +140,33 @@ class ChatDrawerImpl extends PureComponent<Props, State> {
             </Localized>
             {showSettings ? null : (
               <>
-                <Localized id="ChatDrawer--new-chat-button">
+                <Localized
+                  id="ChatDrawer--new-chat-button"
+                  attrs={{ title: true }}
+                >
                   <button
-                    className="chatDrawerHeaderButton photon-button photon-button-micro"
+                    className="chatDrawerHeaderButton chatDrawerNewChatButton photon-button photon-button-ghost"
+                    title="New chat"
                     type="button"
                     onClick={resetChat}
-                  >
-                    New chat
-                  </button>
+                  />
                 </Localized>
-                <Localized id="ChatDrawer--settings-button">
+                <Localized
+                  id="ChatDrawer--settings-button"
+                  attrs={{ title: true }}
+                >
                   <button
-                    className="chatDrawerHeaderButton photon-button photon-button-micro"
+                    className="chatDrawerHeaderButton chatDrawerSettingsButton photon-button photon-button-ghost"
+                    title="Settings"
                     type="button"
                     onClick={this._openSettings}
-                  >
-                    Settings
-                  </button>
+                  />
                 </Localized>
               </>
             )}
             <Localized id="ChatDrawer--close-button" attrs={{ title: true }}>
               <button
-                className={classNames(
-                  'chatDrawerCloseButton',
-                  'photon-button',
-                  'photon-button-ghost'
-                )}
+                className="chatDrawerHeaderButton chatDrawerCloseButton photon-button photon-button-ghost"
                 title="Close"
                 type="button"
                 onClick={closeChat}

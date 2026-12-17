@@ -613,8 +613,10 @@ MenuButtons--permalink--button =
 ## and "profiler-cli" a program name, they should not be translated.
 
 ChatDrawer--title = Ask about this profile
-ChatDrawer--new-chat-button = New chat
-ChatDrawer--settings-button = Settings
+ChatDrawer--new-chat-button =
+    .title = New chat
+ChatDrawer--settings-button =
+    .title = Settings
 ChatDrawer--close-button =
     .title = Close
 ChatDrawer--error-boundary-message =
