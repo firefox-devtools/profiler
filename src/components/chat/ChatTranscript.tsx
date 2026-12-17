@@ -12,6 +12,7 @@ import type {
   ChatError,
   ChatProviderPreset,
   ChatStatus,
+  ChatSuggestion,
   ChatTranscriptItem,
   ChatTurnOutcome,
 } from 'firefox-profiler/types';
@@ -23,6 +24,8 @@ type Props = {
   readonly status: ChatStatus;
   readonly notice: ChatTurnOutcome | null;
   readonly error: ChatError | null;
+  readonly suggestions: ChatSuggestion[];
+  readonly onSuggestionClick: (text: string) => void;
 };
 
 /**
@@ -101,6 +104,108 @@ const ChatMarkdown = React.memo(function ChatMarkdown({
     </div>
   );
 });
+
+function ChatSuggestionButton({
+  text,
+  onClick,
+}: {
+  readonly text: string;
+  readonly onClick: (text: string) => void;
+}) {
+  const onButtonClick = React.useCallback(() => onClick(text), [onClick, text]);
+  return (
+    <button type="button" className="chatSuggestion" onClick={onButtonClick}>
+      {text}
+    </button>
+  );
+}
+
+function ChatSuggestions({
+  suggestions,
+  onClick,
+}: {
+  readonly suggestions: ChatSuggestion[];
+  readonly onClick: (text: string) => void;
+}) {
+  const { l10n } = useLocalization();
+  return (
+    <div className="chatSuggestions">
+      {suggestions.map((suggestion) => {
+        const { l10nId, vars, text } = getSuggestionText(suggestion);
+        return (
+          <ChatSuggestionButton
+            key={suggestion.type}
+            text={l10n.getString(l10nId, vars, text)}
+            onClick={onClick}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+function getSuggestionText(suggestion: ChatSuggestion): {
+  l10nId: string;
+  vars: Record<string, string> | null;
+  text: string;
+} {
+  switch (suggestion.type) {
+    case 'selected-range':
+      return {
+        l10nId: 'ChatTranscript--suggestion-selected-range',
+        vars: null,
+        text: 'Why is the selected range slow?',
+      };
+    case 'selected-function': {
+      const { functionName } = suggestion;
+      return {
+        l10nId: 'ChatTranscript--suggestion-selected-function',
+        vars: { functionName },
+        text: `What does ${functionName} do, and what calls it?`,
+      };
+    }
+    case 'selected-marker': {
+      const { markerName } = suggestion;
+      return {
+        l10nId: 'ChatTranscript--suggestion-selected-marker',
+        vars: { markerName },
+        text: `What does the selected ${markerName} marker show?`,
+      };
+    }
+    case 'selected-network-request':
+      return {
+        l10nId: 'ChatTranscript--suggestion-selected-network-request',
+        vars: null,
+        text: 'Why does the selected network request take this long?',
+      };
+    case 'longest-markers':
+      return {
+        l10nId: 'ChatTranscript--suggestion-longest-markers',
+        vars: null,
+        text: 'Which markers take the longest?',
+      };
+    case 'main-thread-functions':
+      return {
+        l10nId: 'ChatTranscript--suggestion-main-thread-functions',
+        vars: null,
+        text: 'Which functions take the most time on the main thread?',
+      };
+    case 'busiest-threads':
+      return {
+        l10nId: 'ChatTranscript--suggestion-busiest-threads',
+        vars: null,
+        text: 'Which threads are the busiest?',
+      };
+    case 'main-problems':
+      return {
+        l10nId: 'ChatTranscript--suggestion-main-problems',
+        vars: null,
+        text: 'What are the main performance problems in this profile?',
+      };
+    default:
+      throw assertExhaustiveCheck(suggestion);
+  }
+}
 
 function ChatNotice({ notice }: { readonly notice: ChatTurnOutcome }) {
   switch (notice.type) {
@@ -288,6 +393,8 @@ export function ChatTranscript({
   status,
   notice,
   error,
+  suggestions,
+  onSuggestionClick,
 }: Props) {
   const scrollerRef = React.useRef<HTMLDivElement>(null);
   const isNearBottomRef = React.useRef(true);
@@ -319,12 +426,17 @@ export function ChatTranscript({
       aria-busy={status === 'streaming' || status === 'running-tool'}
     >
       {items.length === 0 ? (
-        <Localized id="ChatTranscript--empty">
-          <p className="chatTranscriptEmpty">
-            Ask a question about this profile, for example “Which functions take
-            the most time on the main thread?”
-          </p>
-        </Localized>
+        <>
+          <Localized id="ChatTranscript--empty">
+            <p className="chatTranscriptEmpty">
+              Ask a question about this profile, or start with one of these.
+            </p>
+          </Localized>
+          <ChatSuggestions
+            suggestions={suggestions}
+            onClick={onSuggestionClick}
+          />
+        </>
       ) : null}
       {
         // The transcript is append-only, so positions are stable keys. Tool

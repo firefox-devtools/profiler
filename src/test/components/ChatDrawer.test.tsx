@@ -14,7 +14,11 @@ import {
   within,
 } from 'firefox-profiler/test/fixtures/testing-library';
 import { blankStore } from 'firefox-profiler/test/fixtures/stores';
-import { updateUrlState } from 'firefox-profiler/actions/app';
+import {
+  changeSelectedTab,
+  updateUrlState,
+} from 'firefox-profiler/actions/app';
+import { updatePreviewSelection } from 'firefox-profiler/actions/profile-view';
 import { viewProfile } from 'firefox-profiler/actions/receive-profile';
 import { setChatFeatureEnabled } from 'firefox-profiler/actions/chat';
 import { stateFromLocation } from 'firefox-profiler/app-logic/url-handling';
@@ -608,6 +612,59 @@ describe('ChatDrawer', function () {
     );
 
     expect(document.querySelector('.chatDrawer')).toMatchSnapshot();
+  });
+
+  it('offers starter questions in the empty chat, and sends the one clicked', async function () {
+    const { store, openChat } = setup({ apiKey: 'sk-ant-test' });
+    mockMessagesApi([
+      {
+        content: [{ type: 'text', text: 'Nothing stands out.' }],
+        stopReason: 'end_turn',
+      },
+    ]);
+    openChat();
+    const drawer = getDrawer();
+    // The call tree selects its heaviest call node by itself.
+    expect(
+      await drawer.findByRole('button', {
+        name: /^What does \W?B\W? do, and what calls it\?$/,
+      })
+    ).toBeInTheDocument();
+    expect(
+      drawer.queryByRole('button', { name: 'Why is the selected range slow?' })
+    ).not.toBeInTheDocument();
+
+    act(() => {
+      store.dispatch(
+        updatePreviewSelection({
+          isModifying: false,
+          selectionStart: 0,
+          selectionEnd: 1,
+        })
+      );
+    });
+    expect(
+      drawer.getByRole('button', { name: 'Why is the selected range slow?' })
+    ).toBeInTheDocument();
+
+    // The call node selection isn't shown in the marker table.
+    act(() => {
+      store.dispatch(changeSelectedTab('marker-table'));
+    });
+    expect(
+      drawer.queryByRole('button', { name: /^What does/ })
+    ).not.toBeInTheDocument();
+    expect(
+      drawer.getByRole('button', { name: 'Which markers take the longest?' })
+    ).toBeInTheDocument();
+
+    const question = 'What are the main performance problems in this profile?';
+    fireFullClick(drawer.getByRole('button', { name: question }));
+    expect(await drawer.findByText('Nothing stands out.')).toBeInTheDocument();
+    expect(
+      drawer.queryByRole('button', { name: question })
+    ).not.toBeInTheDocument();
+    expect(drawer.getByText(question)).toBeInTheDocument();
   });
 
   it('names the message box for screen readers', async function () {

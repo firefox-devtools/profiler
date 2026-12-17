@@ -21,6 +21,7 @@ import {
   getChatNotice,
   getChatProviderPreset,
   getChatStatus,
+  getChatSuggestions,
   getChatTranscript,
   getIsChatOpen,
 } from 'firefox-profiler/selectors/chat';
@@ -225,6 +226,28 @@ describe('profile chat', function () {
     expect(requests[1].messages[2].content[1].text).not.toContain(
       'Selected network request'
     );
+  });
+
+  it('suggests questions about the selected marker and network request', function () {
+    const store = storeWithProfile(getNetworkTrackProfile());
+    const markers = selectedThreadSelectors.getFullMarkerList(store.getState());
+    const markerIndex = markers.findIndex(
+      (marker) => marker.data?.type === 'Network'
+    );
+    const getSuggestionTypes = () =>
+      getChatSuggestions(store.getState()).map((suggestion) => suggestion.type);
+
+    store.dispatch(changeSelectedTab('network-chart'));
+    store.dispatch(changeSelectedNetworkMarker(0, markerIndex));
+    expect(getSuggestionTypes()[0]).toBe('selected-network-request');
+
+    store.dispatch(changeSelectedTab('marker-chart'));
+    store.dispatch(changeSelectedMarker(0, markerIndex));
+    expect(getChatSuggestions(store.getState())[0]).toEqual({
+      type: 'selected-marker',
+      markerName: markers[markerIndex].name,
+    });
+    expect(getSuggestionTypes()).not.toContain('selected-network-request');
   });
 
   it('accepts a message right away, ignoring a second send while the turn is prepared', async function () {

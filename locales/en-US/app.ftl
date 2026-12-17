@@ -674,7 +674,35 @@ ChatComposer--hint = Enter to send, Shift+Enter for a new line
 ChatComposer--send-button = Send
 ChatComposer--stop-button = Stop
 
-ChatTranscript--empty = Ask a question about this profile, for example “Which functions take the most time on the main thread?”
+ChatTranscript--empty = Ask a question about this profile, or start with one of these.
+# A suggested question, shown as a button in the empty chat. Clicking it sends
+# this text to the AI model as the question.
+ChatTranscript--suggestion-selected-range = Why is the selected range slow?
+# A suggested question, shown as a button in the empty chat. Clicking it sends
+# this text to the AI model as the question.
+# Variables:
+#   $functionName (String) - The name of the function selected in the call tree, flame graph or stack chart.
+ChatTranscript--suggestion-selected-function = What does { $functionName } do, and what calls it?
+# A suggested question, shown as a button in the empty chat. Clicking it sends
+# this text to the AI model as the question.
+# Variables:
+#   $markerName (String) - The name of the marker selected in the marker chart or marker table.
+ChatTranscript--suggestion-selected-marker = What does the selected { $markerName } marker show?
+# A suggested question, shown as a button in the empty chat. Clicking it sends
+# this text to the AI model as the question.
+ChatTranscript--suggestion-selected-network-request = Why does the selected network request take this long?
+# A suggested question, shown as a button in the empty chat. Clicking it sends
+# this text to the AI model as the question.
+ChatTranscript--suggestion-longest-markers = Which markers take the longest?
+# A suggested question, shown as a button in the empty chat. Clicking it sends
+# this text to the AI model as the question.
+ChatTranscript--suggestion-main-thread-functions = Which functions take the most time on the main thread?
+# A suggested question, shown as a button in the empty chat. Clicking it sends
+# this text to the AI model as the question.
+ChatTranscript--suggestion-busiest-threads = Which threads are the busiest?
+# A suggested question, shown as a button in the empty chat. Clicking it sends
+# this text to the AI model as the question.
+ChatTranscript--suggestion-main-problems = What are the main performance problems in this profile?
 ChatTranscript--thinking = Thinking…
 # Shown before a profiler command that the AI model ran and that failed.
 ChatTranscript--tool-call-failed = Failed:

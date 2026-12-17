@@ -564,6 +564,18 @@ export type ChatConversation =
       readonly messages: ResponseInputItem[];
     };
 
+// A starter question offered in the empty chat. The text is localized in the
+// component.
+export type ChatSuggestion =
+  | { readonly type: 'selected-range' }
+  | { readonly type: 'selected-function'; readonly functionName: string }
+  | { readonly type: 'selected-marker'; readonly markerName: string }
+  | { readonly type: 'selected-network-request' }
+  | { readonly type: 'longest-markers' }
+  | { readonly type: 'main-thread-functions' }
+  | { readonly type: 'busiest-threads' }
+  | { readonly type: 'main-problems' };
+
 export type ChatConversationFormat = ChatConversation['format'];
 
 // The provider choices in the chat settings. Each one uses one conversation

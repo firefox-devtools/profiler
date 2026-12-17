@@ -79,6 +79,34 @@
   color: var(--internal-dimmed-foreground-color);
 }
 
+.chatSuggestions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.chatSuggestion {
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--panel-border-color);
+  border-radius: 8px;
+  background: var(--raised-background-color);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+.chatSuggestion:hover {
+  border-color: var(--blue-60);
+}
+
+.chatSuggestion:focus-visible {
+  border-color: var(--focus-border-color);
+  box-shadow: 0 0 0 3px var(--focus-shadow-color);
+  outline: 0;
+}
+
 .chatMessage {
   max-width: 100%;
   overflow-wrap: anywhere;

@@ -24,6 +24,7 @@ import {
   getChatNotice,
   getChatProviderPreset,
   getChatStatus,
+  getChatSuggestions,
   getChatStreamingText,
   getChatTranscript,
   getIsChatTurnRunning,
@@ -36,6 +37,7 @@ import type {
   ChatError,
   ChatProviderPreset,
   ChatStatus,
+  ChatSuggestion,
   ChatTranscriptItem,
   ChatTurnOutcome,
 } from 'firefox-profiler/types';
@@ -53,6 +55,7 @@ type StateProps = {
   readonly streamingText: string;
   readonly isTurnRunning: boolean;
   readonly draft: string;
+  readonly suggestions: ChatSuggestion[];
 };
 
 type DispatchProps = {
@@ -108,6 +111,7 @@ class ChatDrawerImpl extends PureComponent<Props, State> {
       streamingText,
       isTurnRunning,
       draft,
+      suggestions,
       closeChat,
       resetChat,
       forgetChatApiKey,
@@ -187,6 +191,8 @@ class ChatDrawerImpl extends PureComponent<Props, State> {
                 status={status}
                 notice={notice}
                 error={error}
+                suggestions={suggestions}
+                onSuggestionClick={this._onSend}
               />
               <ChatComposer
                 isTurnRunning={isTurnRunning}
@@ -214,6 +220,7 @@ export const ChatDrawer = explicitConnect<{}, StateProps, DispatchProps>({
     streamingText: getChatStreamingText(state),
     isTurnRunning: getIsChatTurnRunning(state),
     draft: getChatDraft(state),
+    suggestions: getChatSuggestions(state),
   }),
   mapDispatchToProps: {
     closeChat,

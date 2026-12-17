@@ -3,16 +3,28 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import { createSelector } from 'reselect';
+import { getPreviewSelection } from 'firefox-profiler/selectors/profile';
+import { getSelectedTab } from 'firefox-profiler/selectors/url-state';
+import {
+  selectedNodeSelectors,
+  selectedThreadSelectors,
+} from 'firefox-profiler/selectors/per-thread';
+import {
+  getChatSelectedFunc,
+  getChatSelectedNetworkMarker,
+} from 'firefox-profiler/app-logic/profile-chat/view-context';
 import { getChatTranscriptItems } from 'firefox-profiler/app-logic/profile-chat/providers/transcript';
 import type {
   ChatConversation,
   ChatError,
   ChatProviderPreset,
   ChatState,
+  ChatSuggestion,
   ChatTurnOutcome,
   ChatStatus,
   ChatTranscriptItem,
   Selector,
+  State,
 } from 'firefox-profiler/types';
 
 export const getChat: Selector<ChatState> = (state) => state.chat;
@@ -50,4 +62,69 @@ export const getIsChatTurnRunning: Selector<boolean> = (state) => {
 export const getChatTranscript: Selector<ChatTranscriptItem[]> = createSelector(
   getChatConversation,
   getChatTranscriptItems
+);
+
+const MAX_CHAT_SUGGESTIONS = 4;
+
+const getChatSelectedFunctionName: Selector<string | null> = (state) =>
+  getChatSelectedFunc(state) === null
+    ? null
+    : selectedNodeSelectors.getName(state);
+
+// The marker selection only matters in the tabs that show it.
+const getChatSelectedMarkerName: Selector<string | null> = (state) => {
+  const tab = getSelectedTab(state);
+  if (tab !== 'marker-chart' && tab !== 'marker-table') {
+    return null;
+  }
+  return selectedThreadSelectors.getSelectedMarker(state)?.name ?? null;
+};
+
+/**
+ * Starter questions for the empty chat. The ones about what the user is
+ * looking at come first.
+ */
+export const getChatSuggestions: Selector<ChatSuggestion[]> = createSelector(
+  (state: State) => getPreviewSelection(state) !== null,
+  getChatSelectedFunctionName,
+  getChatSelectedMarkerName,
+  (state: State) => getChatSelectedNetworkMarker(state) !== null,
+  getSelectedTab,
+  (
+    hasSelection,
+    selectedFunctionName,
+    selectedMarkerName,
+    hasSelectedNetworkMarker,
+    tab
+  ) => {
+    const suggestions: ChatSuggestion[] = [];
+    if (hasSelection) {
+      suggestions.push({ type: 'selected-range' });
+    }
+    if (selectedFunctionName !== null) {
+      suggestions.push({
+        type: 'selected-function',
+        functionName: selectedFunctionName,
+      });
+    }
+    if (selectedMarkerName !== null) {
+      suggestions.push({
+        type: 'selected-marker',
+        markerName: selectedMarkerName,
+      });
+    }
+    if (hasSelectedNetworkMarker) {
+      suggestions.push({ type: 'selected-network-request' });
+    }
+    if (tab === 'marker-chart' || tab === 'marker-table') {
+      suggestions.push({ type: 'longest-markers' });
+    }
+    // There are at most 3 suggestions above, so this one is always kept.
+    suggestions.push(
+      { type: 'main-problems' },
+      { type: 'main-thread-functions' },
+      { type: 'busiest-threads' }
+    );
+    return suggestions.slice(0, MAX_CHAT_SUGGESTIONS);
+  }
 );
