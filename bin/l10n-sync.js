@@ -30,7 +30,7 @@ const DATE_FORMAT = new Intl.DateTimeFormat('en-US', {
 });
 
 let SKIP_PROMPTS = false;
-const MERGE_COMMIT_MESSAGE = '🔃 Daily sync: main -> l10n';
+const MERGE_COMMIT_MESSAGE = '🔃 Sync: main -> l10n';
 
 /**
  * Logs the command to be executed first, and spawns a shell then executes the
