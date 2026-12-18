@@ -605,7 +605,7 @@ MenuButtons--publish--reshare-performance-profile = 重新分享效能檢測檔
 MenuButtons--publish--save-performance-profile = 儲存效能檢測檔
 MenuButtons--publish--local-profile-description = 這份效能分析資料尚未上傳，關閉此分頁後就會遺失。若要保留，請將其儲存至電腦，或使用「分享」功能上傳。
 MenuButtons--publish--info-description = 上傳您的檢測檔並透過鏈結分享，讓任何取得該鏈結的人都能存取。
-MenuButtons--publish--download-info-description = 將此設定檔另存至您的電腦上。
+MenuButtons--publish--download-info-description = 將此檢測檔另存至您的電腦上。
 MenuButtons--publish--info-description-default = 預設情況下，將會移除您的個人資料。
 MenuButtons--publish--info-description-firefox-nightly2 = 此檢測檔來自 { -firefox-nightly-brand-name }，預設情況下將包含大部分資訊。
 MenuButtons--publish--include-additional-data = 包含其他資料後，可能造成檢測檔可被識別。
@@ -615,6 +615,13 @@ MenuButtons--publish--cancel-upload = 取消上傳
 MenuButtons--publish--message-something-went-wrong = 哇喔，上傳檢測檔時發生某些錯誤。
 MenuButtons--publish--message-try-again = 再試一次
 MenuButtons--publish--save = 儲存
+# The arrow button next to the Save button in the save panel. It opens a menu
+# with other file formats to save the profile in.
+MenuButtons--publish--save-formats-button =
+    .title = 以其他格式儲存
+# A menu item that saves the profile as a gzipped JSON file instead of the
+# default format.
+MenuButtons--publish--save-as-json = 儲存為 JSON
 MenuButtons--publish--compressing = 壓縮中…
 MenuButtons--publish--error-while-compressing = 壓縮時發生錯誤，請嘗試取消勾選部分項目來縮小檢測檔。
 

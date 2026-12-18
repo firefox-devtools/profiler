@@ -1498,3 +1498,24 @@ AssemblyView--position-label = { $current } av { $total }
 ## See: https://profiler.firefox.com/uploaded-recordings/
 
 UploadedRecordingsHome--title = Uppladdade inspelningar
+
+## ZipFileViewer
+## This is shown when a profile is loaded from a zip archive. It lists the
+## profiles in the archive, so that the user can choose one to open.
+
+ZipFileViewer--choose-profile = Välj en profil från detta arkiv
+# Button shown below an error message. It goes back to the list of profiles
+# found in the zip archive, where the user can choose another one.
+ZipFileViewer--back-to-profile-list = ← Tillbaka till listan över profiler
+ZipFileViewer--error-no-archive = Fel: Ingen arkivfil hittades.
+ZipFileViewer--loading-profile = Laddar profilen från arkivet…
+# Error shown when the file was found in the zip archive, but it couldn't be
+# loaded as a profile, for example because it isn't a profile or is damaged.
+# Variables:
+#   $path (String) - Path of the profile inside the archive, for example "/profile.json".
+ZipFileViewer--error-unable-to-load = Profilen på följande sökväg kunde inte läsas in: <path>{ $path }</path>
+# Error shown when the URL points to a file inside the zip archive, but the
+# archive contains no file at that path.
+# Variables:
+#   $path (String) - Path of the file inside the archive, for example "/profile.json".
+ZipFileViewer--error-file-not-found = Ingen fil i zip-arkivet har följande sökväg: <path>{ $path }</path>

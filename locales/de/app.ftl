@@ -696,6 +696,13 @@ MenuButtons--publish--cancel-upload = Hochladen abbrechen
 MenuButtons--publish--message-something-went-wrong = Oh, oh, beim Hochladen des Profils ist etwas schiefgegangen.
 MenuButtons--publish--message-try-again = Erneut versuchen
 MenuButtons--publish--save = Speichern
+# The arrow button next to the Save button in the save panel. It opens a menu
+# with other file formats to save the profile in.
+MenuButtons--publish--save-formats-button =
+    .title = In anderem Format speichern
+# A menu item that saves the profile as a gzipped JSON file instead of the
+# default format.
+MenuButtons--publish--save-as-json = Als JSON speichern
 MenuButtons--publish--compressing = Komprimieren…
 MenuButtons--publish--error-while-compressing = Fehler beim Komprimieren, versuchen Sie, einige Kontrollkästchen zu deaktivieren, um die Profilgröße zu reduzieren.
 

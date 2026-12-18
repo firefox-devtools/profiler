@@ -642,6 +642,13 @@ MenuButtons--publish--cancel-upload = Annuler l’envoi
 MenuButtons--publish--message-something-went-wrong = Oups, une erreur s’est produite lors de l’envoi du profil.
 MenuButtons--publish--message-try-again = Réessayer
 MenuButtons--publish--save = Enregistrer
+# The arrow button next to the Save button in the save panel. It opens a menu
+# with other file formats to save the profile in.
+MenuButtons--publish--save-formats-button =
+    .title = Enregistrer sous un autre format
+# A menu item that saves the profile as a gzipped JSON file instead of the
+# default format.
+MenuButtons--publish--save-as-json = Enregistrer au format JSON
 MenuButtons--publish--compressing = Compression…
 MenuButtons--publish--error-while-compressing = Erreur lors de la compression, essayez de décocher certaines cases pour réduire la taille du profil.
 
@@ -1421,3 +1428,24 @@ AssemblyView--position-label = { $current } sur { $total }
 ## See: https://profiler.firefox.com/uploaded-recordings/
 
 UploadedRecordingsHome--title = Enregistrements envoyés
+
+## ZipFileViewer
+## This is shown when a profile is loaded from a zip archive. It lists the
+## profiles in the archive, so that the user can choose one to open.
+
+ZipFileViewer--choose-profile = Sélectionnez un profil dans cette archive
+# Button shown below an error message. It goes back to the list of profiles
+# found in the zip archive, where the user can choose another one.
+ZipFileViewer--back-to-profile-list = ← Revenir à la liste des profils
+ZipFileViewer--error-no-archive = Erreur : aucun fichier d’archive n’a été trouvé.
+ZipFileViewer--loading-profile = Chargement du profil depuis l’archive…
+# Error shown when the file was found in the zip archive, but it couldn't be
+# loaded as a profile, for example because it isn't a profile or is damaged.
+# Variables:
+#   $path (String) - Path of the profile inside the archive, for example "/profile.json".
+ZipFileViewer--error-unable-to-load = Impossible de charger le profil à l’emplacement suivant : <path>{ $path }</path>
+# Error shown when the URL points to a file inside the zip archive, but the
+# archive contains no file at that path.
+# Variables:
+#   $path (String) - Path of the file inside the archive, for example "/profile.json".
+ZipFileViewer--error-file-not-found = Aucun fichier de l’archive ZIP ne correspond au chemin suivant : <path>{ $path }</path>
