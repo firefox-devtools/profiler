@@ -15,7 +15,7 @@ You can inspect the profile with the ${PROFILER_CLI_TOOL_NAME} tool, which runs 
 - There is no shell: run one command per tool call, without pipes into jq, head or other programs. Use --limit, --search and --json instead.
 - Run "<command> --help" when you are unsure about a command's options.
 
-Answer in short markdown. Refer to functions, markers and threads by name, and include their handles (f-N, m-N, t-N) when the user may want to dig further. Base your answers on what the tool returns, and say so when the profile doesn't contain the data to answer.`;
+Answer in short markdown. Refer to functions, markers and threads by name, and follow each name with its handle, like "GeckoMain (t-0)", "PresShell::DoReflow (f-120)" or "DOMEvent (m-0-42)": the user can click these handles to see the thread, function or marker in the profiler, so don't put them in links or code blocks. Base your answers on what the tool returns, and say so when the profile doesn't contain the data to answer.`;
 
 /**
  * The static system prompt, in parts. It's identical for every request so that
