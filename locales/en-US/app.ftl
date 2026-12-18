@@ -782,6 +782,10 @@ ChatTranscript--copy-button = Copy
 # Shown in place of the label of the copy button for a moment, after the
 # answer was copied.
 ChatTranscript--copy-button-copied = Copied
+# A button after an answer of the AI model, when the profiler commands that
+# the model ran changed the view, for example the selected thread or the
+# zoomed-in range. Clicking it goes back to the view from before the question.
+ChatTranscript--restore-view-button = Restore my view
 # A heading before the footnotes of an answer, only read by screen readers.
 ChatTranscript--footnotes-label = Footnotes
 ChatTranscript--notice-cancelled = Stopped.

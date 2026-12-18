@@ -873,12 +873,14 @@ type ChatAction =
       // Sent as soon as a message is accepted, before the turn is prepared.
       readonly type: 'CHAT_MESSAGE_SENT';
       readonly conversationId: number;
+      readonly viewBeforeTurn: UrlState;
     }
   | {
       // Sent when a failed turn runs again on the conversation as it is,
       // without a new message.
       readonly type: 'CHAT_TURN_RETRIED';
       readonly conversationId: number;
+      readonly viewBeforeTurn: UrlState;
     }
   | {
       readonly type: 'CHAT_TURN_STARTED';
@@ -901,6 +903,7 @@ type ChatAction =
       readonly type: 'CHAT_TURN_FINISHED';
       readonly conversationId: number;
       readonly outcome: ChatTurnOutcome;
+      readonly viewAfterTurn: UrlState;
     }
   | {
       readonly type: 'CHAT_TURN_FAILED';
@@ -909,6 +912,7 @@ type ChatAction =
       // The text of the message when it failed before it was added to the
       // conversation, so that it can be put back in the composer.
       readonly unsentText: string | null;
+      readonly viewAfterTurn: UrlState;
     };
 
 export type Action =

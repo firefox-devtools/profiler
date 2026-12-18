@@ -24,13 +24,17 @@ import {
   getChatConversation,
   getChatDraft,
   getChatTranscript,
+  getChatViewBeforeTurn,
   getChatProviderPreset,
   getChatConversationId,
   getChatProviderBaseURL,
   getChatProviderModel,
   getIsChatTurnRunning,
 } from 'firefox-profiler/selectors/chat';
-import { changeSelectedTab } from 'firefox-profiler/actions/app';
+import {
+  changeSelectedTab,
+  updateUrlState,
+} from 'firefox-profiler/actions/app';
 import {
   changeSelectedFunctionIndex,
   changeSelectedMarker,
@@ -39,6 +43,7 @@ import {
 import {
   getSelectedTab,
   getSelectedThreadsKey,
+  getUrlState,
 } from 'firefox-profiler/selectors/url-state';
 import { getThreadsKey } from 'firefox-profiler/profile-logic/profile-data';
 import { parseChatHandle } from 'firefox-profiler/app-logic/profile-chat/handles';
@@ -280,6 +285,7 @@ function _runChatTurn(text: string | null): ThunkAction<Promise<void>> {
     dispatch({
       type: text === null ? 'CHAT_TURN_RETRIED' : 'CHAT_MESSAGE_SENT',
       conversationId,
+      viewBeforeTurn: getUrlState(getState()),
     });
     let isMessageAdded = false;
     let flushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -414,7 +420,12 @@ function _runChatTurn(text: string | null): ThunkAction<Promise<void>> {
       }
 
       cancelStreamingText();
-      dispatch({ type: 'CHAT_TURN_FINISHED', conversationId, outcome });
+      dispatch({
+        type: 'CHAT_TURN_FINISHED',
+        conversationId,
+        outcome,
+        viewAfterTurn: getUrlState(getState()),
+      });
     } catch (error) {
       cancelStreamingText();
       // The key is kept even when the API rejects it: a 401 can also come from
@@ -425,6 +436,7 @@ function _runChatTurn(text: string | null): ThunkAction<Promise<void>> {
         conversationId,
         error: describeError(error),
         unsentText: isMessageAdded ? null : text,
+        viewAfterTurn: getUrlState(getState()),
       });
     } finally {
       if (_currentTurns.get(getState) === turn) {
@@ -474,6 +486,19 @@ export function showChatHandle(handle: string): ThunkAction<void> {
       }
       default:
         throw assertExhaustiveCheck(target);
+    }
+  };
+}
+
+/**
+ * Go back to the view from before the last turn, which the model's commands
+ * changed.
+ */
+export function restoreChatView(): ThunkAction<void> {
+  return (dispatch, getState) => {
+    const view = getChatViewBeforeTurn(getState());
+    if (view !== null) {
+      dispatch(updateUrlState(view));
     }
   };
 }

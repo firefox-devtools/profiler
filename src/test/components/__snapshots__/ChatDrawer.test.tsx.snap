@@ -133,6 +133,16 @@ exports[`ChatDrawer runs a turn, showing the commands and the answer 1`] = `
         Copy
       </span>
     </button>
+    <div
+      class="chatActions"
+    >
+      <button
+        class="photon-button photon-button-micro"
+        type="button"
+      >
+        Restore my view
+      </button>
+    </div>
   </div>
   <div
     class="chatComposer"

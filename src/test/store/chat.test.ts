@@ -8,6 +8,7 @@ import {
   forgetChatApiKey,
   openChat,
   resetChat,
+  restoreChatView,
   retryChatTurn,
   saveChatProviderSettings,
   sendChatMessage,
@@ -15,6 +16,7 @@ import {
 } from 'firefox-profiler/actions/chat';
 import * as pqBrowserExecutor from 'firefox-profiler/app-logic/profile-chat/pq-browser-executor';
 import {
+  getChatCanRestoreView,
   getChatConversation,
   getChatDraft,
   getChatError,
@@ -27,7 +29,10 @@ import {
   getChatViewContext,
   getIsChatOpen,
 } from 'firefox-profiler/selectors/chat';
-import { getSelectedThreadIndexes } from 'firefox-profiler/selectors/url-state';
+import {
+  getSelectedThreadIndexes,
+  getUrlState,
+} from 'firefox-profiler/selectors/url-state';
 import { getProfile } from 'firefox-profiler/selectors/profile';
 import {
   changeInvertCallstack,
@@ -36,7 +41,10 @@ import {
   changeSelectedNetworkMarker,
   updatePreviewSelection,
 } from 'firefox-profiler/actions/profile-view';
-import { changeSelectedTab } from 'firefox-profiler/actions/app';
+import {
+  changeSelectedTab,
+  updateUrlState,
+} from 'firefox-profiler/actions/app';
 import {
   getNetworkTrackProfile,
   getProfileFromTextSamples,
@@ -296,6 +304,67 @@ describe('profile chat', function () {
     store.dispatch(changeInvertCallstack(true));
     store.dispatch(changeSelectedCallNode(0, [funcIndexByName('B')]));
     expect(getSelectedFunctionNames()).toEqual(['B']);
+  });
+
+  // The views are compared by their URLs, which a profile without a data
+  // source doesn't have.
+  function setupWithUrl() {
+    const store = setup();
+    store.dispatch(
+      updateUrlState({
+        ...getUrlState(store.getState()),
+        dataSource: 'from-file',
+      })
+    );
+    return store;
+  }
+
+  it('restores the view that the commands of a turn changed', async function () {
+    const store = setupWithUrl();
+    mockMessagesApi([
+      {
+        content: [
+          { type: 'tool_use', id: 'toolu_1', args: 'thread select t-1' },
+        ],
+        stopReason: 'tool_use',
+      },
+      { content: [{ type: 'text', text: 'Done' }], stopReason: 'end_turn' },
+      {
+        content: [{ type: 'text', text: 'Nothing changed' }],
+        stopReason: 'end_turn',
+      },
+    ]);
+    expect(getChatCanRestoreView(store.getState())).toBe(false);
+
+    await store.dispatch(sendChatMessage('Look at the worker'));
+    expect(getSelectedThreadIndexes(store.getState())).toEqual(new Set([1]));
+    expect(getChatCanRestoreView(store.getState())).toBe(true);
+
+    store.dispatch(restoreChatView());
+    expect(getSelectedThreadIndexes(store.getState())).toEqual(new Set([0]));
+    expect(getChatCanRestoreView(store.getState())).toBe(false);
+
+    // A turn that doesn't change the view has nothing to restore.
+    await store.dispatch(sendChatMessage('And now?'));
+    expect(getChatCanRestoreView(store.getState())).toBe(false);
+  });
+
+  it("doesn't offer to restore the view once the user changed it", async function () {
+    const store = setupWithUrl();
+    mockMessagesApi([
+      {
+        content: [
+          { type: 'tool_use', id: 'toolu_1', args: 'thread select t-1' },
+        ],
+        stopReason: 'tool_use',
+      },
+      { content: [{ type: 'text', text: 'Done' }], stopReason: 'end_turn' },
+    ]);
+    await store.dispatch(sendChatMessage('Look at the worker'));
+    expect(getChatCanRestoreView(store.getState())).toBe(true);
+
+    store.dispatch(changeSelectedTab('marker-chart'));
+    expect(getChatCanRestoreView(store.getState())).toBe(false);
   });
 
   it('accepts a message right away, ignoring a second send while the turn is prepared', async function () {

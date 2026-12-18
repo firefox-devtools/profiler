@@ -637,6 +637,11 @@ export type ChatState = {
   readonly conversationId: number;
   // The message being written, kept here so that closing the drawer keeps it.
   readonly draft: string;
+  // The URL state when the last turn started and when it ended, so that the
+  // view that the model's commands changed can be restored. Null before the
+  // first turn of a conversation, and the end one while a turn runs.
+  readonly viewBeforeTurn: UrlState | null;
+  readonly viewAfterTurn: UrlState | null;
 };
 
 /**

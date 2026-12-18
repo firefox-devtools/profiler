@@ -662,6 +662,13 @@ describe('ChatDrawer', function () {
     );
 
     expect(document.querySelector('.chatDrawer')).toMatchSnapshot();
+
+    // The model's thread select changed the view, which can be restored.
+    fireFullClick(screen.getByRole('button', { name: 'Restore my view' }));
+    expect(getSelectedThreadIndexes(store.getState())).toEqual(new Set([0]));
+    expect(
+      screen.queryByRole('button', { name: 'Restore my view' })
+    ).not.toBeInTheDocument();
   });
 
   it('says when commands are running, and shows a single command as is', function () {
@@ -675,7 +682,11 @@ describe('ChatDrawer', function () {
       input: { args },
     });
     act(() => {
-      store.dispatch({ type: 'CHAT_MESSAGE_SENT', conversationId });
+      store.dispatch({
+        type: 'CHAT_MESSAGE_SENT',
+        conversationId,
+        viewBeforeTurn: store.getState().urlState,
+      });
       store.dispatch({
         type: 'CHAT_MESSAGES_APPENDED',
         conversationId,
@@ -964,6 +975,7 @@ describe('ChatDrawer', function () {
         type: 'CHAT_TURN_FINISHED',
         conversationId: store.getState().chat.conversationId,
         outcome: { type: 'context-full' },
+        viewAfterTurn: store.getState().urlState,
       });
     });
 

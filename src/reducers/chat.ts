@@ -31,6 +31,8 @@ const INITIAL_STATE: ChatState = {
   hasCredentials: false,
   conversationId: 0,
   draft: '',
+  viewBeforeTurn: null,
+  viewAfterTurn: null,
 };
 
 function _startNewConversation(state: ChatState): ChatState {
@@ -42,6 +44,8 @@ function _startNewConversation(state: ChatState): ChatState {
     conversation: _emptyConversation(state.providerPreset),
     streamingText: '',
     conversationId: state.conversationId + 1,
+    viewBeforeTurn: null,
+    viewAfterTurn: null,
   };
 }
 
@@ -135,6 +139,8 @@ const chat: Reducer<ChatState> = (state = INITIAL_STATE, action) => {
         notice: null,
         streamingText: '',
         draft: '',
+        viewBeforeTurn: action.viewBeforeTurn,
+        viewAfterTurn: null,
       };
     case 'CHAT_TURN_RETRIED':
       return {
@@ -143,6 +149,8 @@ const chat: Reducer<ChatState> = (state = INITIAL_STATE, action) => {
         error: null,
         notice: null,
         streamingText: '',
+        viewBeforeTurn: action.viewBeforeTurn,
+        viewAfterTurn: null,
       };
     case 'CHAT_TURN_STARTED':
       return {
@@ -164,6 +172,7 @@ const chat: Reducer<ChatState> = (state = INITIAL_STATE, action) => {
         status: 'idle',
         streamingText: '',
         notice: action.outcome.type === 'done' ? null : action.outcome,
+        viewAfterTurn: action.viewAfterTurn,
       };
     case 'CHAT_TURN_FAILED':
       return {
@@ -171,6 +180,7 @@ const chat: Reducer<ChatState> = (state = INITIAL_STATE, action) => {
         status: 'error',
         streamingText: '',
         error: action.error,
+        viewAfterTurn: action.viewAfterTurn,
         // Unless the user started writing another message meanwhile.
         draft:
           action.unsentText !== null && state.draft === ''

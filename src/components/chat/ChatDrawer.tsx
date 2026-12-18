@@ -12,6 +12,7 @@ import {
   closeChat,
   forgetChatApiKey,
   resetChat,
+  restoreChatView,
   retryChatTurn,
   saveChatProviderSettings,
   sendChatMessage,
@@ -29,6 +30,7 @@ import {
   getChatStreamingText,
   getChatTranscript,
   getChatViewContext,
+  getChatCanRestoreView,
   getIsChatTurnRunning,
 } from 'firefox-profiler/selectors/chat';
 import { ChatProviderSettings } from './ChatProviderSettings';
@@ -61,12 +63,14 @@ type StateProps = {
   readonly draft: string;
   readonly suggestions: ChatSuggestion[];
   readonly viewContext: ChatViewContextItem[];
+  readonly canRestoreView: boolean;
 };
 
 type DispatchProps = {
   readonly closeChat: typeof closeChat;
   readonly resetChat: typeof resetChat;
   readonly retryChatTurn: typeof retryChatTurn;
+  readonly restoreChatView: typeof restoreChatView;
   readonly forgetChatApiKey: typeof forgetChatApiKey;
   readonly saveChatProviderSettings: typeof saveChatProviderSettings;
   readonly sendChatMessage: typeof sendChatMessage;
@@ -123,6 +127,8 @@ class ChatDrawerImpl extends PureComponent<Props, State> {
       closeChat,
       resetChat,
       retryChatTurn,
+      restoreChatView,
+      canRestoreView,
       forgetChatApiKey,
       cancelChatTurn,
       updateChatDraft,
@@ -205,6 +211,8 @@ class ChatDrawerImpl extends PureComponent<Props, State> {
                 onRetry={retryChatTurn}
                 onOpenSettings={this._openSettings}
                 onNewChat={resetChat}
+                canRestoreView={canRestoreView}
+                onRestoreView={restoreChatView}
               />
               <ChatComposer
                 isTurnRunning={isTurnRunning}
@@ -239,11 +247,13 @@ export const ChatDrawer = explicitConnect<{}, StateProps, DispatchProps>({
     draft: getChatDraft(state),
     suggestions: getChatSuggestions(state),
     viewContext: getChatViewContext(state),
+    canRestoreView: getChatCanRestoreView(state),
   }),
   mapDispatchToProps: {
     closeChat,
     resetChat,
     retryChatTurn,
+    restoreChatView,
     forgetChatApiKey,
     saveChatProviderSettings,
     sendChatMessage,

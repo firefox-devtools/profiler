@@ -36,6 +36,9 @@ type Props = {
   readonly onRetry: () => void;
   readonly onOpenSettings: () => void;
   readonly onNewChat: () => void;
+  // Whether the last turn changed the view, which can be restored.
+  readonly canRestoreView: boolean;
+  readonly onRestoreView: () => void;
 };
 
 /**
@@ -785,6 +788,8 @@ export function ChatTranscript({
   onRetry,
   onOpenSettings,
   onNewChat,
+  canRestoreView,
+  onRestoreView,
 }: Props) {
   const { l10n } = useLocalization();
   const onContinue = React.useCallback(
@@ -906,6 +911,13 @@ export function ChatTranscript({
           preset={preset}
           onRetry={onRetry}
           onOpenSettings={onOpenSettings}
+        />
+      ) : null}
+      {canRestoreView ? (
+        <ChatActionButton
+          l10nId="ChatTranscript--restore-view-button"
+          text="Restore my view"
+          onClick={onRestoreView}
         />
       ) : null}
     </div>

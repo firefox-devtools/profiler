@@ -11,7 +11,9 @@ import {
 import {
   getAllCommittedRanges,
   getSelectedTab,
+  getUrlState,
 } from 'firefox-profiler/selectors/url-state';
+import { urlFromState } from 'firefox-profiler/app-logic/url-handling';
 import {
   selectedNodeSelectors,
   selectedThreadSelectors,
@@ -35,6 +37,7 @@ import type {
   Milliseconds,
   Selector,
   State,
+  UrlState,
 } from 'firefox-profiler/types';
 
 export const getChat: Selector<ChatState> = (state) => state.chat;
@@ -63,6 +66,27 @@ export const getChatHasCredentials: Selector<boolean> = (state) =>
 export const getChatConversationId: Selector<number> = (state) =>
   getChat(state).conversationId;
 export const getChatDraft: Selector<string> = (state) => getChat(state).draft;
+
+export const getChatViewBeforeTurn: Selector<UrlState | null> = (state) =>
+  getChat(state).viewBeforeTurn;
+const getChatViewAfterTurn: Selector<UrlState | null> = (state) =>
+  getChat(state).viewAfterTurn;
+
+/**
+ * Whether the last turn changed the view, and the user is still looking at the
+ * view it left, so that the one from before can be restored. The URLs tell
+ * whether two views differ.
+ */
+export const getChatCanRestoreView: Selector<boolean> = createSelector(
+  getChatViewBeforeTurn,
+  getChatViewAfterTurn,
+  getUrlState,
+  (before, after, current) =>
+    before !== null &&
+    after !== null &&
+    urlFromState(before) !== urlFromState(after) &&
+    urlFromState(current) === urlFromState(after)
+);
 
 export const getIsChatTurnRunning: Selector<boolean> = (state) => {
   const status = getChatStatus(state);
