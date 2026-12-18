@@ -4,6 +4,10 @@ on:
   push:
     branches:
       - main
+  schedule:
+    # Runs at 8 AM UTC every day, to deploy the strings that have waited long
+    # enough for their translations.
+    - cron: '0 8 * * *'
 
 # The job pushes with the deploy key, not with GITHUB_TOKEN.
 permissions:

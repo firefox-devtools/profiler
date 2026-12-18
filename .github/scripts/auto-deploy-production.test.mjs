@@ -3,9 +3,10 @@ import { test } from 'node:test';
 
 import {
   deployToProduction,
-  getAddedOrChangedStringIds,
   getDeployBlockers,
+  getUntranslatedStrings,
   parseProfileVersions,
+  REQUIRED_LOCALES,
 } from './auto-deploy-production.mjs';
 
 // The deployments of these tests must not end up in the summary of a CI run.
@@ -32,60 +33,61 @@ export const PROCESSED_PROFILE_VERSION = 79;
 
 const CLI_PACKAGE = '{ "name": "profiler-cli", "version": "0.13.0" }';
 
-test('getAddedOrChangedStringIds ignores comments, moves and removals', () => {
-  const reordered = `Button--save =
-    .title = Save the { -brand-name } profile
+const NEW_STRING = 'Greeting--bye = Goodbye\n';
+
+/**
+ * Give every required locale the same source text, except for `overrides`.
+ */
+function localeStrings(source, overrides = {}) {
+  return {
+    ...Object.fromEntries(REQUIRED_LOCALES.map((locale) => [locale, source])),
+    ...overrides,
+  };
+}
+
+test('getUntranslatedStrings ignores changed, moved and removed strings', () => {
+  const changed = `Button--save =
+    .title = Download the { -brand-name } profile
 
 # Another comment
--brand-name = Firefox
+-brand-name = Nightly
 `;
-  assert.deepEqual(getAddedOrChangedStringIds(STRINGS, STRINGS), []);
-  assert.deepEqual(getAddedOrChangedStringIds(STRINGS, reordered), []);
-});
-
-test('getAddedOrChangedStringIds finds new and changed strings', () => {
   assert.deepEqual(
-    getAddedOrChangedStringIds(
-      STRINGS,
-      `${STRINGS}Greeting--bye = Goodbye\n`
-        .replace('= Firefox', '= Nightly')
-        .replace('.title = Save', '.title = Download')
-    ),
-    ['-brand-name', 'Button--save', 'Greeting--bye']
+    getUntranslatedStrings(STRINGS, STRINGS, localeStrings('')),
+    new Map()
   );
   assert.deepEqual(
-    getAddedOrChangedStringIds(
-      STRINGS,
-      `${STRINGS}    .aria-label = Save\n`.replace('= Hello', '=\n    Hello')
-    ),
-    ['Greeting--hello', 'Button--save']
+    getUntranslatedStrings(STRINGS, changed, localeStrings('')),
+    new Map()
   );
 });
 
-test('getAddedOrChangedStringIds compares every line of a multi-line string', () => {
+test('getUntranslatedStrings lists the locales that miss a new string', () => {
+  const mainStrings = `${STRINGS}${NEW_STRING}-vendor-name = Mozilla\n`;
   assert.deepEqual(
-    getAddedOrChangedStringIds(
+    getUntranslatedStrings(
       STRINGS,
-      STRINGS.replace('release population.', 'release population.\n# A comment')
+      mainStrings,
+      localeStrings(`${NEW_STRING}-vendor-name = Mozilla\n`, {
+        de: '-vendor-name = Mozilla\n',
+        'zh-TW': '# Greeting--bye = Goodbye\n',
+      })
     ),
-    []
+    new Map([
+      ['Greeting--bye', ['de', 'zh-TW']],
+      ['-vendor-name', ['zh-TW']],
+    ])
   );
+});
+
+test('getUntranslatedStrings leaves out the strings that every required locale has', () => {
   assert.deepEqual(
-    getAddedOrChangedStringIds(
+    getUntranslatedStrings(
       STRINGS,
-      STRINGS.replace('release population', 'users of a release')
+      `${STRINGS}${NEW_STRING}`,
+      localeStrings('Greeting--bye =\n    Tschüss\n')
     ),
-    ['Warning--debug-build']
-  );
-  assert.deepEqual(
-    getAddedOrChangedStringIds(
-      STRINGS,
-      STRINGS.replace(
-        'release population.',
-        'release population.\n    Be careful.'
-      )
-    ),
-    ['Warning--debug-build']
+    new Map()
   );
 });
 
@@ -100,10 +102,12 @@ test('parseProfileVersions reads both format versions', () => {
   );
 });
 
-test('getDeployBlockers lists string changes and version bumps', () => {
+test('getDeployBlockers lists untranslated strings and version bumps', () => {
   const unchanged = {
     productionStrings: STRINGS,
     mainStrings: STRINGS,
+    mainLocaleStrings: localeStrings(''),
+    getDaysOnMain: () => 0,
     productionConstants: CONSTANTS,
     mainConstants: CONSTANTS,
     productionCliPackage: CLI_PACKAGE,
@@ -113,15 +117,35 @@ test('getDeployBlockers lists string changes and version bumps', () => {
   assert.deepEqual(
     getDeployBlockers({
       ...unchanged,
-      mainStrings: `${STRINGS}Greeting--bye = Goodbye\n`,
+      mainStrings: `${STRINGS}${NEW_STRING}`,
+      mainLocaleStrings: localeStrings(NEW_STRING, { it: '', ru: '' }),
       mainConstants: CONSTANTS.replace('38', '39').replace('79', '80'),
       mainCliPackage: CLI_PACKAGE.replace('0.13.0', '0.14.0'),
     }),
     [
-      'locales/en-US/app.ftl has new or changed strings: Greeting--bye',
+      'The new string Greeting--bye has no translation yet in it, ru',
       'GECKO_PROFILE_VERSION changed from 38 to 39',
       'PROCESSED_PROFILE_VERSION changed from 79 to 80',
       'The profiler-cli version changed from 0.13.0 to 0.14.0',
+    ]
+  );
+});
+
+test('getDeployBlockers stops waiting for translations after 5 days', () => {
+  const daysOnMain = { 'Greeting--bye': 5, 'Greeting--night': 4.9 };
+  assert.deepEqual(
+    getDeployBlockers({
+      productionStrings: STRINGS,
+      mainStrings: `${STRINGS}${NEW_STRING}Greeting--night = Good night\n`,
+      mainLocaleStrings: localeStrings(''),
+      getDaysOnMain: (id) => daysOnMain[id],
+      productionConstants: CONSTANTS,
+      mainConstants: CONSTANTS,
+      productionCliPackage: CLI_PACKAGE,
+      mainCliPackage: CLI_PACKAGE,
+    }),
+    [
+      `The new string Greeting--night has no translation yet in ${REQUIRED_LOCALES.join(', ')}`,
     ]
   );
 });
@@ -130,6 +154,8 @@ const PRODUCTION = 'a'.repeat(40);
 const MAIN = 'b'.repeat(40);
 const MERGE_COMMIT = 'c'.repeat(40);
 const MAIN_TREE = 'd'.repeat(40);
+const NOW = Date.UTC(2026, 11, 18);
+const DAY_IN_SECONDS = 24 * 60 * 60;
 
 /**
  * Create a fake git command for a repository whose main branch has two commits
@@ -138,6 +164,8 @@ const MAIN_TREE = 'd'.repeat(40);
 function createFakeGit({
   commits = '- Fix a bug\n- Clarify a comment',
   mainStrings = STRINGS,
+  mainLocaleStrings = localeStrings(''),
+  newStringCommitTimes = '',
   mainConstants = CONSTANTS,
   mainCliPackage = CLI_PACKAGE,
   mergedTree = MAIN_TREE,
@@ -152,6 +180,14 @@ function createFakeGit({
     ],
     [`show ${PRODUCTION}:locales/en-US/app.ftl`, STRINGS],
     [`show ${MAIN}:locales/en-US/app.ftl`, mainStrings],
+    ...REQUIRED_LOCALES.map((locale) => [
+      `show ${MAIN}:locales/${locale}/app.ftl`,
+      mainLocaleStrings[locale],
+    ]),
+    [
+      `log --first-parent --format=%ct -G^Greeting--bye[[:space:]]*= ${PRODUCTION}..${MAIN} -- locales/en-US/app.ftl`,
+      newStringCommitTimes,
+    ],
     [`show ${PRODUCTION}:src/app-logic/constants.ts`, CONSTANTS],
     [`show ${MAIN}:src/app-logic/constants.ts`, mainConstants],
     [`show ${PRODUCTION}:profiler-cli/package.json`, CLI_PACKAGE],
@@ -219,13 +255,55 @@ test('deployToProduction has nothing to do when production contains main', () =>
   assert.deepEqual(changingCalls(calls), []);
 });
 
-test('deployToProduction waits for a manual release after a string change', () => {
+test('deployToProduction waits for the translations of a new string', () => {
   const { git, calls } = createFakeGit({
-    mainStrings: `${STRINGS}Greeting--bye = Goodbye\n`,
+    mainStrings: `${STRINGS}${NEW_STRING}`,
+    mainLocaleStrings: localeStrings(NEW_STRING, { nl: '' }),
+    newStringCommitTimes: String(NOW / 1000 - DAY_IN_SECONDS),
   });
   assert.equal(
-    deployToProduction({ remote: 'origin', dryRun: false, git }),
+    deployToProduction({ remote: 'origin', dryRun: false, git, now: NOW }),
     null
+  );
+  assert.deepEqual(changingCalls(calls), []);
+});
+
+test('deployToProduction deploys a new string that every required locale has', () => {
+  const { git, calls } = createFakeGit({
+    mainStrings: `${STRINGS}${NEW_STRING}`,
+    mainLocaleStrings: localeStrings(NEW_STRING),
+  });
+  assert.equal(
+    deployToProduction({ remote: 'origin', dryRun: false, git, now: NOW }),
+    MERGE_COMMIT
+  );
+  assert.equal(changingCalls(calls).length, 2);
+});
+
+test('deployToProduction deploys an untranslated string 5 days after it landed', () => {
+  const { git, calls } = createFakeGit({
+    mainStrings: `${STRINGS}${NEW_STRING}`,
+    // The string was changed again a day ago.
+    newStringCommitTimes: [
+      NOW / 1000 - DAY_IN_SECONDS,
+      NOW / 1000 - 5 * DAY_IN_SECONDS,
+    ].join('\n'),
+  });
+  assert.equal(
+    deployToProduction({ remote: 'origin', dryRun: false, git, now: NOW }),
+    MERGE_COMMIT
+  );
+  assert.equal(changingCalls(calls).length, 2);
+});
+
+test('deployToProduction fails when it cannot date a new string', () => {
+  const { git, calls } = createFakeGit({
+    mainStrings: `${STRINGS}${NEW_STRING}`,
+  });
+  assert.throws(
+    () =>
+      deployToProduction({ remote: 'origin', dryRun: false, git, now: NOW }),
+    /Could not find the commit that added Greeting--bye/
   );
   assert.deepEqual(changingCalls(calls), []);
 });
