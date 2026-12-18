@@ -112,6 +112,7 @@ import {
   collectMarkerInfo,
   collectProfileLogs,
   collectProfileMarkers,
+  resolveMarkerHandle,
 } from './formatters/marker-info';
 import { collectThreadPageLoad } from './formatters/page-load';
 import {
@@ -474,16 +475,11 @@ export class ProfileQuerier {
     // Check if it's a marker handle (e.g., "m-1")
     if (rangeName.startsWith('m-') && !rangeName.includes(',')) {
       const state = this._store.getState();
-      // Look up the marker
-      const { threadIndexes, markerIndex } =
-        this._markerMap.markerForHandle(rangeName);
-      const threadSelectors = getThreadSelectors(threadIndexes);
-      const fullMarkerList = threadSelectors.getFullMarkerList(state);
-      const marker = fullMarkerList[markerIndex];
-
-      if (!marker) {
-        throw new Error(`Marker ${rangeName} not found`);
-      }
+      const { threadIndexes, marker } = resolveMarkerHandle(
+        state,
+        this._markerMap,
+        rangeName
+      );
 
       // Check if marker is an interval marker (has end time)
       if (marker.end === null) {
@@ -499,7 +495,8 @@ export class ProfileQuerier {
           markerHandle: rangeName,
           markerName: marker.name,
           threadHandle: this._threadMap.handleForThreadIndexes(threadIndexes),
-          threadName: threadSelectors.getFriendlyThreadName(state),
+          threadName:
+            getThreadSelectors(threadIndexes).getFriendlyThreadName(state),
         },
       };
     }
@@ -1471,7 +1468,11 @@ export class ProfileQuerier {
   private _urlStateForView(view: PermalinkView): UrlState {
     const marker: MarkerId | null =
       view.markerHandle !== undefined
-        ? this._markerMap.markerForHandle(view.markerHandle)
+        ? resolveMarkerHandle(
+            this._store.getState(),
+            this._markerMap,
+            view.markerHandle
+          )
         : null;
     const threadIndexes =
       view.threadHandle === undefined && marker !== null

@@ -34,6 +34,7 @@ import type {
 } from 'firefox-profiler/types';
 import type { ThreadMap } from './thread-map';
 import type { MarkerMap } from './marker-map';
+import { resolveMarkerHandle } from './formatters/marker-info';
 import type {
   SavedScreenshot,
   ScreenshotFrame,
@@ -223,15 +224,10 @@ export function getScreenshotFramesForHandles(
   const tracksByKey = new Map<string, ScreenshotTrackFrames>();
 
   for (const markerHandle of markerHandles) {
-    const { threadIndexes, threadsKey, markerIndex } =
-      markerMap.markerForHandle(markerHandle);
-    const threadSelectors = getThreadSelectors(threadIndexes);
-    const marker = threadSelectors.getFullMarkerList(state)[markerIndex];
-    if (
-      !marker ||
-      getScreenshotImageData(marker.data, markerSchemaByName) === null
-    ) {
-      const markerType = marker?.data?.type;
+    const { threadIndexes, threadsKey, markerIndex, marker } =
+      resolveMarkerHandle(state, markerMap, markerHandle);
+    if (getScreenshotImageData(marker.data, markerSchemaByName) === null) {
+      const markerType = marker.data?.type;
       const what =
         markerType === undefined
           ? 'is not a screenshot'

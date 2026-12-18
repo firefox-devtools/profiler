@@ -35,7 +35,7 @@ import {
 import { changeMarkersSearchString } from '../../actions/profile-view';
 import type { Store } from '../../types/store';
 import type { ThreadMap } from '../thread-map';
-import type { MarkerMap } from '../marker-map';
+import { type MarkerId, type MarkerMap } from '../marker-map';
 import { createViewTimestampFormatter } from '../timestamps';
 import type {
   Marker,
@@ -47,6 +47,7 @@ import type {
   MarkerSchemaByName,
   MarkerFormatType,
   Milliseconds,
+  State,
 } from 'firefox-profiler/types';
 import type { StringTable } from 'firefox-profiler/utils/string-table';
 import type {
@@ -1218,6 +1219,25 @@ function collectStackTrace(
 }
 
 /**
+ * Look up the marker of a marker handle in the full marker list of its
+ * threads. Throws if the handle is unknown or the marker doesn't exist.
+ */
+export function resolveMarkerHandle(
+  state: State,
+  markerMap: MarkerMap,
+  markerHandle: string
+): MarkerId & { marker: Marker } {
+  const markerId = markerMap.markerForHandle(markerHandle);
+  const marker = getThreadSelectors(markerId.threadIndexes).getFullMarkerList(
+    state
+  )[markerId.markerIndex];
+  if (marker === undefined) {
+    throw new Error(`Marker ${markerHandle} not found`);
+  }
+  return { ...markerId, marker };
+}
+
+/**
  * Collect marker stack trace data in structured format.
  */
 export function collectMarkerStack(
@@ -1227,17 +1247,14 @@ export function collectMarkerStack(
   markerHandle: string
 ): MarkerStackResult {
   const state = store.getState();
-  const { threadIndexes, markerIndex } =
-    markerMap.markerForHandle(markerHandle);
+  const { threadIndexes, markerIndex, marker } = resolveMarkerHandle(
+    state,
+    markerMap,
+    markerHandle
+  );
 
   const threadSelectors = getThreadSelectors(threadIndexes);
   const friendlyThreadName = threadSelectors.getFriendlyThreadName(state);
-  const fullMarkerList = threadSelectors.getFullMarkerList(state);
-  const marker = fullMarkerList[markerIndex];
-
-  if (!marker) {
-    throw new Error(`Marker ${markerHandle} not found`);
-  }
 
   const threadHandleDisplay = threadMap.handleForThreadIndexes(threadIndexes);
   const profile = getProfile(state);
@@ -1416,17 +1433,14 @@ export function collectMarkerInfo(
   markerHandle: string
 ): MarkerInfoResult {
   const state = store.getState();
-  const { threadIndexes, markerIndex } =
-    markerMap.markerForHandle(markerHandle);
+  const { threadIndexes, markerIndex, marker } = resolveMarkerHandle(
+    state,
+    markerMap,
+    markerHandle
+  );
 
   const threadSelectors = getThreadSelectors(threadIndexes);
   const friendlyThreadName = threadSelectors.getFriendlyThreadName(state);
-  const fullMarkerList = threadSelectors.getFullMarkerList(state);
-  const marker = fullMarkerList[markerIndex];
-
-  if (!marker) {
-    throw new Error(`Marker ${markerHandle} not found`);
-  }
 
   const categories = getCategories(state);
   const markerSchemaByName = getMarkerSchemaByName(state);
