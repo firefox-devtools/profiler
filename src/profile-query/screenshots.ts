@@ -21,6 +21,7 @@ import {
 } from 'firefox-profiler/selectors/profile';
 import { getThreadSelectors } from 'firefox-profiler/selectors/per-thread';
 import { findScreenshotAtTime } from 'firefox-profiler/profile-logic/marker-data';
+import { getThreadsKey } from 'firefox-profiler/profile-logic/profile-data';
 import { getScreenshotImageData } from 'firefox-profiler/profile-logic/marker-schema';
 import { decodeDataUrl } from 'firefox-profiler/utils/base64';
 import type { Store } from '../types/store';
@@ -216,7 +217,6 @@ export function selectScreenshotFrames(
 export function getScreenshotFramesForHandles(
   store: Store,
   threadMap: ThreadMap,
-  markerMap: MarkerMap,
   markerHandles: string[]
 ): ScreenshotTrackFrames[] {
   const state = store.getState();
@@ -224,8 +224,10 @@ export function getScreenshotFramesForHandles(
   const tracksByKey = new Map<string, ScreenshotTrackFrames>();
 
   for (const markerHandle of markerHandles) {
-    const { threadIndexes, threadsKey, markerIndex, marker } =
-      resolveMarkerHandle(state, markerMap, markerHandle);
+    const { threadIndexes, markerIndex, marker } = resolveMarkerHandle(
+      state,
+      markerHandle
+    );
     if (getScreenshotImageData(marker.data, markerSchemaByName) === null) {
       const markerType = marker.data?.type;
       const what =
@@ -237,7 +239,7 @@ export function getScreenshotFramesForHandles(
       );
     }
 
-    const key = `${threadsKey}:${marker.name}`;
+    const key = `${getThreadsKey(threadIndexes)}:${marker.name}`;
     let track = tracksByKey.get(key);
     if (track === undefined) {
       track = {
@@ -340,7 +342,7 @@ type ScreenshotFile = {
 
 /**
  * Decode the image of every frame, and pick the file it goes to in the
- * `dirPath` directory: "<time>-<m-N>.<ext>", so that they sort by time and
+ * `dirPath` directory: "<time>-<m-T-N>.<ext>", so that they sort by time and
  * never collide.
  */
 function prepareScreenshotFiles(

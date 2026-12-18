@@ -35,7 +35,11 @@ import {
 import { changeMarkersSearchString } from '../../actions/profile-view';
 import type { Store } from '../../types/store';
 import type { ThreadMap } from '../thread-map';
-import { type MarkerId, type MarkerMap } from '../marker-map';
+import {
+  parseMarkerHandle,
+  type MarkerId,
+  type MarkerMap,
+} from '../marker-map';
 import { createViewTimestampFormatter } from '../timestamps';
 import type {
   Marker,
@@ -1219,22 +1223,23 @@ function collectStackTrace(
 }
 
 /**
- * Look up the marker of a marker handle in the full marker list of its
- * threads. Throws if the handle is unknown or the marker doesn't exist.
+ * Parse a marker handle and look up its marker in the full marker list of its
+ * threads. Throws if the handle is malformed or the marker doesn't exist.
  */
 export function resolveMarkerHandle(
   state: State,
-  markerMap: MarkerMap,
   markerHandle: string
 ): MarkerId & { marker: Marker } {
-  const markerId = markerMap.markerForHandle(markerHandle);
-  const marker = getThreadSelectors(markerId.threadIndexes).getFullMarkerList(
-    state
-  )[markerId.markerIndex];
+  const { threadIndexes, markerIndex } = parseMarkerHandle(
+    markerHandle,
+    getProfile(state).threads.length
+  );
+  const marker =
+    getThreadSelectors(threadIndexes).getFullMarkerList(state)[markerIndex];
   if (marker === undefined) {
     throw new Error(`Marker ${markerHandle} not found`);
   }
-  return { ...markerId, marker };
+  return { threadIndexes, markerIndex, marker };
 }
 
 /**
@@ -1242,14 +1247,12 @@ export function resolveMarkerHandle(
  */
 export function collectMarkerStack(
   store: Store,
-  markerMap: MarkerMap,
   threadMap: ThreadMap,
   markerHandle: string
 ): MarkerStackResult {
   const state = store.getState();
   const { threadIndexes, markerIndex, marker } = resolveMarkerHandle(
     state,
-    markerMap,
     markerHandle
   );
 
@@ -1428,14 +1431,12 @@ function collectMarkerData(
  */
 export function collectMarkerInfo(
   store: Store,
-  markerMap: MarkerMap,
   threadMap: ThreadMap,
   markerHandle: string
 ): MarkerInfoResult {
   const state = store.getState();
   const { threadIndexes, markerIndex, marker } = resolveMarkerHandle(
     state,
-    markerMap,
     markerHandle
   );
 

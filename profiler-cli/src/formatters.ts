@@ -589,16 +589,6 @@ export function formatMarkerInfoMultiResult(
     const verb = result.errors.length === 1 ? 'was' : 'were';
     output += `\n\n${result.errors.length} of ${total} requested markers ${verb} not found.`;
   }
-  const spread = result.rangeSpansThreadsWarning;
-  if (spread) {
-    const rangeList = spread.ranges.join(', ');
-    const threadList = spread.threadHandles.join(', ');
-    output +=
-      `\n\nWarning: the range ${rangeList} covers markers in more than one thread ` +
-      `(${threadList}). Handle ranges are numeric, so a range that runs past the end of ` +
-      `the listing you were reading picks up unrelated markers. Re-run the listing and ` +
-      `check the handles.`;
-  }
   return output;
 }
 
@@ -1632,7 +1622,7 @@ export function formatThreadMarkersResult(
   }
 
   lines.push(
-    'Use --search <term>, --category <name>, --min-duration <ms>, --max-duration <ms>, --has-stack, --limit <N>, --group-by <keys>, --auto-group, or --top-n <N> to filter/group markers, or m-<N> handles to inspect individual markers or zoom into their time range (profiler-cli zoom push m-<N>).'
+    'Use --search <term>, --category <name>, --min-duration <ms>, --max-duration <ms>, --has-stack, --limit <N>, --group-by <keys>, --auto-group, or --top-n <N> to filter/group markers, or m-<T>-<N> handles to inspect individual markers or zoom into their time range (profiler-cli zoom push m-<T>-<N>).'
   );
 
   return lines.join('\n');
@@ -2373,7 +2363,7 @@ export function formatProfileMarkersResult(
     );
   }
   lines.push(
-    'Use --thread <handle> to restrict the sweep, or "marker info m-<N>" to inspect one marker.'
+    'Use --thread <handle> to restrict the sweep, or "marker info m-<T>-<N>" to inspect one marker.'
   );
 
   return lines.join('\n');
@@ -2765,7 +2755,7 @@ export function formatScreenshotListResult(
 
   lines.push(
     '',
-    "Save frames as images with 'profiler-cli screenshot save <m-N> -o <dir>'."
+    "Save frames as images with 'profiler-cli screenshot save <m-T-N> -o <dir>'."
   );
   return lines.join('\n');
 }

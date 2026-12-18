@@ -274,7 +274,7 @@ export function computeThreadNetworkSummary(
 
   const range = getCommittedRange(state);
   // Use the combined selectors so the marker handle matches this exact thread
-  // selection (which is what `zoom push m-N` will resolve against). Pick a
+  // selection (which is what `zoom push m-T-N` will resolve against). Pick a
   // representative single index only for the record's threadIndex field.
   const [representativeIndex] = threadIndexes;
   const records = gatherNetworkRecords(

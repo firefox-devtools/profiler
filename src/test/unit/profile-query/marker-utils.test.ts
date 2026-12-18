@@ -14,7 +14,8 @@ import {
 import {
   MarkerMap,
   expandMarkerHandleSpecs,
-  expandMarkerHandleSpecsDetailed,
+  getMarkerHandle,
+  parseMarkerHandle,
   MAX_MARKER_RANGE_SIZE,
 } from 'firefox-profiler/profile-query/marker-map';
 import { ThreadMap } from 'firefox-profiler/profile-query/thread-map';
@@ -546,7 +547,7 @@ describe('marker-info utility functions', function () {
 
 describe('collectMarkerInfo', function () {
   it('returns structured data with correct fields for an interval marker', function () {
-    const { store, threadMap, markerMap, registerMarker } = setupWithMarkers([
+    const { store, threadMap, registerMarker } = setupWithMarkers([
       [
         'DOMEvent',
         10,
@@ -556,7 +557,7 @@ describe('collectMarkerInfo', function () {
     ]);
     const handle = registerMarker(0);
 
-    const result = collectMarkerInfo(store, markerMap, threadMap, handle);
+    const result = collectMarkerInfo(store, threadMap, handle);
 
     expect(result.type).toBe('marker-info');
     expect(result.name).toBe('DOMEvent');
@@ -590,7 +591,7 @@ describe('collectMarkerInfo', function () {
     const markerMap = new MarkerMap();
     const handle = markerMap.handleForMarker(new Set([0]), 1);
     const getRunAt = () =>
-      collectMarkerInfo(store, markerMap, threadMap, handle).fields!.find(
+      collectMarkerInfo(store, threadMap, handle).fields!.find(
         (f) => f.key === 'runAt'
       )!.formattedValue;
 
@@ -601,19 +602,19 @@ describe('collectMarkerInfo', function () {
   });
 
   it('returns undefined duration for instant markers', function () {
-    const { store, threadMap, markerMap, registerMarker } = setupWithMarkers([
+    const { store, threadMap, registerMarker } = setupWithMarkers([
       ['DOMEvent', 5, null, { type: 'DOMEvent', eventType: 'scroll' }],
     ]);
     const handle = registerMarker(0);
 
-    const result = collectMarkerInfo(store, markerMap, threadMap, handle);
+    const result = collectMarkerInfo(store, threadMap, handle);
 
     expect(result.end).toBeNull();
     expect(result.duration).toBeUndefined();
   });
 
   it('excludes hidden fields from result', function () {
-    const { store, threadMap, markerMap, registerMarker } = setupWithMarkers([
+    const { store, threadMap, registerMarker } = setupWithMarkers([
       [
         'MarkerWithHiddenField',
         0,
@@ -623,65 +624,113 @@ describe('collectMarkerInfo', function () {
     ]);
     const handle = registerMarker(0);
 
-    const result = collectMarkerInfo(store, markerMap, threadMap, handle);
+    const result = collectMarkerInfo(store, threadMap, handle);
 
     const hiddenField = result.fields?.find((f) => f.key === 'hiddenString');
     expect(hiddenField).toBeUndefined();
   });
 });
 
+describe('marker handles', function () {
+  it('encodes the thread index and the marker index', function () {
+    expect(getMarkerHandle(new Set([3]), 42)).toBe('m-3-42');
+  });
+
+  it('encodes a merged thread selection in ascending order', function () {
+    expect(getMarkerHandle(new Set([2, 0]), 42)).toBe('m-0+2-42');
+  });
+
+  it('parses single and merged thread handles', function () {
+    expect(parseMarkerHandle('m-3-42', 4)).toEqual({
+      threadIndexes: new Set([3]),
+      markerIndex: 42,
+    });
+    expect(parseMarkerHandle('m-0+2-42', 4)).toEqual({
+      threadIndexes: new Set([0, 2]),
+      markerIndex: 42,
+    });
+  });
+
+  it('rejects malformed handles and unknown threads', function () {
+    expect(() => parseMarkerHandle('m-42', 4)).toThrow('Unknown marker m-42');
+    expect(() => parseMarkerHandle('m-4-0', 4)).toThrow('Unknown marker m-4-0');
+    expect(() => parseMarkerHandle('m-0+4-0', 4)).toThrow(
+      'Unknown marker m-0+4-0'
+    );
+  });
+
+  it('rejects other spellings of a handle', function () {
+    expect(() => parseMarkerHandle('m-00-5', 4)).toThrow(
+      'Unknown marker m-00-5'
+    );
+    expect(() => parseMarkerHandle('m-2+0-5', 4)).toThrow(
+      'Unknown marker m-2+0-5'
+    );
+  });
+});
+
 describe('expandMarkerHandleSpecs', function () {
   it('passes single handles through in order', function () {
-    expect(expandMarkerHandleSpecs(['m-5', 'm-1', 'm-3'])).toEqual([
-      'm-5',
-      'm-1',
-      'm-3',
+    expect(expandMarkerHandleSpecs(['m-0-5', 'm-1-1', 'm-0+1-3'])).toEqual([
+      'm-0-5',
+      'm-1-1',
+      'm-0+1-3',
     ]);
   });
 
   it('expands an inclusive range', function () {
-    expect(expandMarkerHandleSpecs(['m-3..m-6'])).toEqual([
-      'm-3',
-      'm-4',
-      'm-5',
-      'm-6',
+    expect(expandMarkerHandleSpecs(['m-2-3..m-2-6'])).toEqual([
+      'm-2-3',
+      'm-2-4',
+      'm-2-5',
+      'm-2-6',
     ]);
   });
 
-  it('accepts a range whose end omits the m- prefix', function () {
-    expect(expandMarkerHandleSpecs(['m-8..10'])).toEqual([
-      'm-8',
-      'm-9',
-      'm-10',
+  it('accepts a range whose end omits the thread prefix', function () {
+    expect(expandMarkerHandleSpecs(['m-2-8..10'])).toEqual([
+      'm-2-8',
+      'm-2-9',
+      'm-2-10',
+    ]);
+  });
+
+  it('expands a range on a merged thread selection', function () {
+    expect(expandMarkerHandleSpecs(['m-0+2-8..9'])).toEqual([
+      'm-0+2-8',
+      'm-0+2-9',
     ]);
   });
 
   it('accepts a single-marker range', function () {
-    expect(expandMarkerHandleSpecs(['m-7..m-7'])).toEqual(['m-7']);
+    expect(expandMarkerHandleSpecs(['m-0-7..m-0-7'])).toEqual(['m-0-7']);
   });
 
   it('mixes handles, ranges and comma-separated lists', function () {
-    expect(expandMarkerHandleSpecs(['m-1,m-4..m-6', 'm-9'])).toEqual([
-      'm-1',
-      'm-4',
-      'm-5',
-      'm-6',
-      'm-9',
+    expect(expandMarkerHandleSpecs(['m-0-1,m-1-4..m-1-6', 'm-0-9'])).toEqual([
+      'm-0-1',
+      'm-1-4',
+      'm-1-5',
+      'm-1-6',
+      'm-0-9',
     ]);
   });
 
   it('drops duplicates, keeping the first occurrence', function () {
-    expect(expandMarkerHandleSpecs(['m-2..m-4', 'm-3', 'm-4..m-5'])).toEqual([
-      'm-2',
-      'm-3',
-      'm-4',
-      'm-5',
-    ]);
+    expect(
+      expandMarkerHandleSpecs(['m-0-2..m-0-4', 'm-0-3', 'm-0-4..m-0-5'])
+    ).toEqual(['m-0-2', 'm-0-3', 'm-0-4', 'm-0-5']);
+  });
+
+  it('rejects a range that spans threads', function () {
+    expect(() => expandMarkerHandleSpecs(['m-0-4..m-1-9'])).toThrow(
+      'start and end must be on the same thread'
+    );
   });
 
   it('rejects a reversed range', function () {
-    expect(() => expandMarkerHandleSpecs(['m-9..m-4'])).toThrow(
-      'end m-4 is before start m-9'
+    expect(() => expandMarkerHandleSpecs(['m-0-9..m-0-4'])).toThrow(
+      'end m-0-4 is before start m-0-9'
     );
   });
 
@@ -689,7 +738,7 @@ describe('expandMarkerHandleSpecs', function () {
     // The size check passes here (end - start is 1), but incrementing past
     // 2^53-1 never reaches the end, so the expansion would hang.
     expect(() =>
-      expandMarkerHandleSpecs(['m-9007199254740991..m-9007199254740992'])
+      expandMarkerHandleSpecs(['m-0-9007199254740991..9007199254740992'])
     ).toThrow('handle numbers are too large');
   });
 
@@ -697,11 +746,14 @@ describe('expandMarkerHandleSpecs', function () {
     expect(() => expandMarkerHandleSpecs(['t-3'])).toThrow(
       'Invalid marker handle t-3'
     );
+    expect(() => expandMarkerHandleSpecs(['m-3'])).toThrow(
+      'Invalid marker handle m-3'
+    );
   });
 
   it('accepts a range exactly at the size limit', function () {
     const handles = expandMarkerHandleSpecs([
-      `m-1..m-${MAX_MARKER_RANGE_SIZE}`,
+      `m-0-1..m-0-${MAX_MARKER_RANGE_SIZE}`,
     ]);
 
     expect(handles).toHaveLength(MAX_MARKER_RANGE_SIZE);
@@ -710,26 +762,9 @@ describe('expandMarkerHandleSpecs', function () {
   it('rejects a range wider than the size limit', function () {
     const end = MAX_MARKER_RANGE_SIZE + 1;
 
-    expect(() => expandMarkerHandleSpecs([`m-1..m-${end}`])).toThrow(
+    expect(() => expandMarkerHandleSpecs([`m-0-1..m-0-${end}`])).toThrow(
       `covers ${end} handles, more than the maximum of ${MAX_MARKER_RANGE_SIZE}`
     );
-  });
-
-  it('reports which specs were multi-element ranges', function () {
-    const { handles, ranges } = expandMarkerHandleSpecsDetailed([
-      'm-1',
-      'm-4..m-6',
-      'm-9..m-9',
-    ]);
-
-    expect(handles).toEqual(['m-1', 'm-4', 'm-5', 'm-6', 'm-9']);
-    // A single-element range cannot straddle two listings, so it is not
-    // reported as a range needing a provenance check. Each reported range
-    // carries the handles it expanded to, so a caller can check that range's
-    // own markers rather than the whole result set.
-    expect(ranges).toEqual([
-      { spec: 'm-4..m-6', handles: ['m-4', 'm-5', 'm-6'] },
-    ]);
   });
 });
 
@@ -969,7 +1004,7 @@ describe('collectThreadMarkers list option', function () {
         list: true,
       }
     );
-    const info = collectMarkerInfo(store, markerMap, threadMap, handle);
+    const info = collectMarkerInfo(store, threadMap, handle);
 
     expect(listed.flatMarkers![0].fields).toEqual(info.fields);
   });
@@ -1164,12 +1199,12 @@ describe('collectThreadMarkers list option', function () {
 
 describe('collectMarkerStack', function () {
   it('returns null stack for a marker without a cause', function () {
-    const { store, threadMap, markerMap, registerMarker } = setupWithMarkers([
+    const { store, threadMap, registerMarker } = setupWithMarkers([
       ['DOMEvent', 0, 5, { type: 'DOMEvent', eventType: 'click', latency: 1 }],
     ]);
     const handle = registerMarker(0);
 
-    const result = collectMarkerStack(store, markerMap, threadMap, handle);
+    const result = collectMarkerStack(store, threadMap, handle);
 
     expect(result.type).toBe('marker-stack');
     expect(result.markerName).toBe('DOMEvent');
@@ -1212,7 +1247,7 @@ describe('collectMarkerStack', function () {
     threadMap.handleForThreadIndex(0);
     const handle = markerMap.handleForMarker(new Set([0]), 0);
 
-    const result = collectMarkerStack(store, markerMap, threadMap, handle);
+    const result = collectMarkerStack(store, threadMap, handle);
 
     expect(result.stack).not.toBeNull();
     expect(result.stack!.frames.length).toBeGreaterThan(0);
@@ -1281,10 +1316,10 @@ describe('marker time base', function () {
   });
 
   it('reports markerInfo start and end relative to the profile start', function () {
-    const { store, threadMap, markerMap, registerMarker } = setup();
+    const { store, threadMap, registerMarker } = setup();
     const handle = registerMarker(1);
 
-    const result = collectMarkerInfo(store, markerMap, threadMap, handle);
+    const result = collectMarkerInfo(store, threadMap, handle);
 
     expect(result.start).toBe(500);
     expect(result.end).toBe(520);
@@ -1303,7 +1338,7 @@ describe('marker time base', function () {
       undefined,
       { list: true }
     );
-    const infoResult = collectMarkerInfo(store, markerMap, threadMap, handle);
+    const infoResult = collectMarkerInfo(store, threadMap, handle);
 
     const listed = listResult.flatMarkers!.find((m) => m.handle === handle);
     expect(listed!.start).toBe(infoResult.start);
@@ -1355,8 +1390,8 @@ describe('marker time base', function () {
     threadMap.handleForThreadIndex(0);
     const handle = markerMap.handleForMarker(new Set([0]), 0);
 
-    const stackResult = collectMarkerStack(store, markerMap, threadMap, handle);
-    const infoResult = collectMarkerInfo(store, markerMap, threadMap, handle);
+    const stackResult = collectMarkerStack(store, threadMap, handle);
+    const infoResult = collectMarkerInfo(store, threadMap, handle);
 
     expect(stackResult.stack!.capturedAt).toBe(30);
     expect(infoResult.start).toBe(30);
@@ -1952,7 +1987,7 @@ describe('collectThreadNetwork', function () {
 
     const result = collectThreadNetwork(store, threadMap, markerMap);
 
-    expect(result.requests[0].markerHandle).toBe('m-1');
+    expect(result.requests[0].markerHandle).toBe('m-0-0');
   });
 });
 

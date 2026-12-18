@@ -80,7 +80,6 @@ import { getLibNameForFunc, getLibsForFunc } from './function-list';
 import {
   MarkerMap,
   expandMarkerHandleSpecs,
-  expandMarkerHandleSpecsDetailed,
   type MarkerId,
 } from './marker-map';
 import {
@@ -461,7 +460,7 @@ export class ProfileQuerier {
   /**
    * Resolve a range spec as "zoom push" accepts it into absolute timestamps.
    * Supports multiple formats:
-   * - Marker handle: "m-1" (uses marker's start/end times)
+   * - Marker handle: "m-3-42" (uses marker's start/end times)
    * - Timestamp names: "ts-6,ts-7"
    * - Seconds: "2.7,3.1" (default if no suffix)
    * - Milliseconds: "2700ms,3100ms"
@@ -472,14 +471,10 @@ export class ProfileQuerier {
     end: number;
     markerInfo: ViewRangeResult['markerInfo'];
   } {
-    // Check if it's a marker handle (e.g., "m-1")
+    // Check if it's a marker handle (e.g., "m-3-42")
     if (rangeName.startsWith('m-') && !rangeName.includes(',')) {
       const state = this._store.getState();
-      const { threadIndexes, marker } = resolveMarkerHandle(
-        state,
-        this._markerMap,
-        rangeName
-      );
+      const { threadIndexes, marker } = resolveMarkerHandle(state, rangeName);
 
       // Check if marker is an interval marker (has end time)
       if (marker.end === null) {
@@ -505,7 +500,7 @@ export class ProfileQuerier {
     const parts = rangeName.split(',').map((s) => s.trim());
     if (parts.length !== 2) {
       throw new Error(
-        `Invalid range format: "${rangeName}". Expected a marker handle (e.g., "m-1") or two comma-separated values (e.g., "2.7,3.1" or "ts-6,ts-7")`
+        `Invalid range format: "${rangeName}". Expected a marker handle (e.g., "m-3-42") or two comma-separated values (e.g., "2.7,3.1" or "ts-6,ts-7")`
       );
     }
     const start = this._resolveTimeValue(parts[0]);
@@ -1468,11 +1463,7 @@ export class ProfileQuerier {
   private _urlStateForView(view: PermalinkView): UrlState {
     const marker: MarkerId | null =
       view.markerHandle !== undefined
-        ? resolveMarkerHandle(
-            this._store.getState(),
-            this._markerMap,
-            view.markerHandle
-          )
+        ? resolveMarkerHandle(this._store.getState(), view.markerHandle)
         : null;
     const threadIndexes =
       view.threadHandle === undefined && marker !== null
@@ -1499,7 +1490,7 @@ export class ProfileQuerier {
     if (marker !== null) {
       profileSpecific.selectedMarkers = {
         ...profileSpecific.selectedMarkers,
-        [marker.threadsKey]: marker.markerIndex,
+        [getThreadsKey(marker.threadIndexes)]: marker.markerIndex,
       };
     }
     return {
@@ -1829,7 +1820,6 @@ export class ProfileQuerier {
       tracks = getScreenshotFramesForHandles(
         this._store,
         this._threadMap,
-        this._markerMap,
         expandMarkerHandleSpecs(markerHandleSpecs)
       );
     } else {
@@ -1872,7 +1862,6 @@ export class ProfileQuerier {
   ): Promise<WithContext<MarkerInfoResult>> {
     const result = await collectMarkerInfo(
       this._store,
-      this._markerMap,
       this._threadMap,
       markerHandle
     );
@@ -1889,20 +1878,14 @@ export class ProfileQuerier {
   async markerInfoMulti(
     markerHandleSpecs: string[]
   ): Promise<WithContext<MarkerInfoMultiResult>> {
-    const { handles, ranges } =
-      expandMarkerHandleSpecsDetailed(markerHandleSpecs);
+    const handles = expandMarkerHandleSpecs(markerHandleSpecs);
     const markers: MarkerInfoResult[] = [];
     const errors: MarkerInfoMultiResult['errors'] = [];
 
     for (const markerHandle of handles) {
       try {
         markers.push(
-          await collectMarkerInfo(
-            this._store,
-            this._markerMap,
-            this._threadMap,
-            markerHandle
-          )
+          await collectMarkerInfo(this._store, this._threadMap, markerHandle)
         );
       } catch (error) {
         errors.push({
@@ -1912,51 +1895,11 @@ export class ProfileQuerier {
       }
     }
 
-    // Only ranges are checked: a typed-out list of handles from several threads
-    // is a deliberate comparison, not an accident of numbering. Each range is
-    // judged on the markers it expanded to, so an unrelated handle elsewhere in
-    // the command cannot make a single-thread range look like it spans threads.
-    const threadHandleFor = new Map(
-      markers.map((marker) => [marker.markerHandle, marker.threadHandle])
-    );
-    let rangeSpansThreadsWarning:
-      | MarkerInfoMultiResult['rangeSpansThreadsWarning']
-      | undefined;
-    const spanningRanges: string[] = [];
-    const spanningThreadHandles: string[] = [];
-    for (const range of ranges) {
-      const threadHandles: string[] = [];
-      for (const handle of range.handles) {
-        const threadHandle = threadHandleFor.get(handle);
-        if (
-          threadHandle !== undefined &&
-          !threadHandles.includes(threadHandle)
-        ) {
-          threadHandles.push(threadHandle);
-        }
-      }
-      if (threadHandles.length > 1) {
-        spanningRanges.push(range.spec);
-        for (const threadHandle of threadHandles) {
-          if (!spanningThreadHandles.includes(threadHandle)) {
-            spanningThreadHandles.push(threadHandle);
-          }
-        }
-      }
-    }
-    if (spanningRanges.length > 0) {
-      rangeSpansThreadsWarning = {
-        ranges: spanningRanges,
-        threadHandles: spanningThreadHandles,
-      };
-    }
-
     return {
       type: 'marker-info-multi',
       requested: handles,
       markers,
       errors,
-      rangeSpansThreadsWarning,
       context: this._getContext(),
     };
   }
@@ -1966,7 +1909,6 @@ export class ProfileQuerier {
   ): Promise<WithContext<MarkerStackResult>> {
     const result = await collectMarkerStack(
       this._store,
-      this._markerMap,
       this._threadMap,
       markerHandle
     );

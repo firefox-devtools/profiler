@@ -38,17 +38,16 @@ describe('profiler-cli screenshot', () => {
     expect(result.stdout).toContain(
       '"CompositorScreenshot 42" on t-0 (Parent Process): 2 frames, 1280×1000'
     );
-    expect(result.stdout).toMatch(/m-1\s+t=0\.006s\s+6ms/);
-    expect(result.stdout).toMatch(/m-2\s+t=0\.012s\s+2ms/);
+    expect(result.stdout).toMatch(/m-0-4\s+t=0\.006s\s+6ms/);
+    expect(result.stdout).toMatch(/m-0-8\s+t=0\.012s\s+2ms/);
   });
 
   it('marker info points at screenshot save for a screenshot', async () => {
     await cli(ctx, ['load', PROFILE]);
-    await cli(ctx, ['screenshot', 'list']);
 
-    const marker = await cli(ctx, ['marker', 'info', 'm-1']);
+    const marker = await cli(ctx, ['marker', 'info', 'm-0-4']);
     expect(marker.stdout).toContain(
-      "'profiler-cli screenshot save m-1 -o <dir>'"
+      "'profiler-cli screenshot save m-0-4 -o <dir>'"
     );
   });
 
