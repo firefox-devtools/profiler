@@ -18,6 +18,7 @@ import { getLeafFuncIndex } from 'firefox-profiler/profile-logic/profile-data';
 import { getFunctionHandle } from 'firefox-profiler/profile-query/function-map';
 import { getMarkerHandle } from 'firefox-profiler/profile-query/marker-map';
 import type {
+  CallNodePath,
   IndexIntoFuncTable,
   MarkerIndex,
   State,
@@ -26,8 +27,27 @@ import type {
 export const VIEW_CONTEXT_START = '<current_view>';
 
 /**
+ * Whether a call node path is the only root of the call tree. That node covers
+ * the whole thread, and the call tree selects it by itself when the samples
+ * have no deeper stacks, so it doesn't point at anything.
+ */
+function _isOnlyRoot(state: State, path: CallNodePath): boolean {
+  if (path.length !== 1) {
+    return false;
+  }
+  // The roots of the inverted tree are the functions that ran. The call tree
+  // only has the roots with samples, unlike the call node table, which comes
+  // from the stacks of all threads.
+  return (
+    !selectedThreadSelectors.getCallNodeInfo(state).isInverted() &&
+    selectedThreadSelectors.getCallTree(state).getRoots().length === 1
+  );
+}
+
+/**
  * The function of the selected call node, or null when the selected tab
- * doesn't show the call node selection.
+ * doesn't show the call node selection, or when the selection is the only
+ * root of the call tree.
  */
 export function getChatSelectedFunc(state: State): IndexIntoFuncTable | null {
   switch (getSelectedTab(state)) {
@@ -35,7 +55,9 @@ export function getChatSelectedFunc(state: State): IndexIntoFuncTable | null {
     case 'flame-graph':
     case 'stack-chart': {
       const path = selectedThreadSelectors.getSelectedCallNodePath(state);
-      return path.length === 0 ? null : getLeafFuncIndex(path);
+      return path.length === 0 || _isOnlyRoot(state, path)
+        ? null
+        : getLeafFuncIndex(path);
     }
     default:
       return null;

@@ -30,6 +30,7 @@ import {
 import { getSelectedThreadIndexes } from 'firefox-profiler/selectors/url-state';
 import { getProfile } from 'firefox-profiler/selectors/profile';
 import {
+  changeInvertCallstack,
   changeSelectedCallNode,
   changeSelectedMarker,
   changeSelectedNetworkMarker,
@@ -272,6 +273,29 @@ describe('profile chat', function () {
     store.dispatch(changeSelectedMarker(0, markerIndex));
     store.dispatch(changeSelectedTab('calltree'));
     expect(getItems()).toEqual([{ type: 'marker', name }]);
+  });
+
+  it("doesn't count the only root of the call tree as a selected function", function () {
+    const store = setup();
+    const { funcTable, stringArray } = getProfile(store.getState()).shared;
+    const funcIndexByName = (name: string) =>
+      funcTable.name.findIndex((nameIndex) => stringArray[nameIndex] === name);
+    const getSelectedFunctionNames = () =>
+      getChatViewContext(store.getState()).flatMap((item) =>
+        item.type === 'function' ? [item.name] : []
+      );
+
+    // A is the only root, so selecting it selects the whole thread.
+    store.dispatch(changeSelectedCallNode(0, [funcIndexByName('A')]));
+    expect(getSelectedFunctionNames()).toEqual([]);
+    expect(
+      getChatSuggestions(store.getState()).map((suggestion) => suggestion.type)
+    ).not.toContain('selected-function');
+
+    // The roots of the inverted tree are the functions that ran.
+    store.dispatch(changeInvertCallstack(true));
+    store.dispatch(changeSelectedCallNode(0, [funcIndexByName('B')]));
+    expect(getSelectedFunctionNames()).toEqual(['B']);
   });
 
   it('accepts a message right away, ignoring a second send while the turn is prepared', async function () {
