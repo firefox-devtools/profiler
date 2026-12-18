@@ -881,7 +881,7 @@ describe('ChatDrawer', function () {
     expect(getInput()).toHaveValue('What is the worker doing?');
   });
 
-  it('only says to open the settings for a rejected key outside of them', async function () {
+  it('offers to open the settings for a rejected key outside of them', async function () {
     const { openChat, send } = setup({ apiKey: 'sk-ant-test' });
     window.fetchMock.post('https://api.anthropic.com/v1/messages', {
       status: 401,
@@ -894,14 +894,16 @@ describe('ChatDrawer', function () {
     await send('Hi');
 
     expect(await screen.findByText(/rejected the API key/)).toBeInTheDocument();
-    expect(screen.getByText(/Open “Settings”/)).toBeInTheDocument();
     // Sending the same key again wouldn't help.
     expect(
       screen.queryByRole('button', { name: 'Retry' })
     ).not.toBeInTheDocument();
-    fireFullClick(getDrawer().getByRole('button', { name: 'Settings' }));
+    fireFullClick(screen.getByRole('button', { name: 'Open settings' }));
+    expect(screen.getByLabelText('Provider')).toHaveFocus();
     expect(screen.getByText(/rejected the API key/)).toBeInTheDocument();
-    expect(screen.queryByText(/Open “Settings”/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Open settings' })
+    ).not.toBeInTheDocument();
   });
 
   it('retries a turn that failed', async function () {
@@ -924,6 +926,53 @@ describe('ChatDrawer', function () {
     expect(await screen.findByText('Hello')).toBeInTheDocument();
     expect(screen.queryByText(/Something went wrong/)).not.toBeInTheDocument();
     expect(screen.getAllByText('Hi')).toHaveLength(1);
+  });
+
+  it('lets an answer that was cut off continue', async function () {
+    const { openChat, send } = setup({ apiKey: 'sk-ant-test' });
+    const requests = mockMessagesApi([
+      {
+        content: [{ type: 'text', text: 'The first part' }],
+        stopReason: 'max_tokens',
+      },
+      {
+        content: [{ type: 'text', text: 'The second part' }],
+        stopReason: 'end_turn',
+      },
+    ]);
+    openChat();
+    await send('Hi');
+
+    expect(await screen.findByText(/was cut off/)).toBeInTheDocument();
+    fireFullClick(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByText('The second part')).toBeInTheDocument();
+    expect(requests[1].messages.at(-1).content[0].text).toBe('Continue');
+    expect(screen.queryByText(/was cut off/)).not.toBeInTheDocument();
+  });
+
+  it('offers a new chat when the conversation is too long', async function () {
+    const { store, openChat, send } = setup({ apiKey: 'sk-ant-test' });
+    mockMessagesApi([
+      { content: [{ type: 'text', text: 'Hello' }], stopReason: 'end_turn' },
+    ]);
+    openChat();
+    await send('Hi');
+    await screen.findByText('Hello');
+    act(() => {
+      store.dispatch({
+        type: 'CHAT_TURN_FINISHED',
+        conversationId: store.getState().chat.conversationId,
+        outcome: { type: 'context-full' },
+      });
+    });
+
+    fireFullClick(
+      within(screen.getByRole('log')).getByRole('button', { name: 'New chat' })
+    );
+    expect(screen.queryByText('Hello')).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/Ask a question about this profile/)
+    ).toBeInTheDocument();
   });
 
   it('renders tables in the answer', async function () {

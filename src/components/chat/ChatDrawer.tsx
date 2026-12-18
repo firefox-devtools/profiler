@@ -203,6 +203,8 @@ class ChatDrawerImpl extends PureComponent<Props, State> {
                 suggestions={suggestions}
                 onSuggestionClick={this._onSend}
                 onRetry={retryChatTurn}
+                onOpenSettings={this._openSettings}
+                onNewChat={resetChat}
               />
               <ChatComposer
                 isTurnRunning={isTurnRunning}

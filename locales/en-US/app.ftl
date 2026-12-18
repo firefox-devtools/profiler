@@ -781,7 +781,16 @@ ChatTranscript--footnotes-label = Footnotes
 ChatTranscript--notice-cancelled = Stopped.
 ChatTranscript--notice-max-tokens = The response was cut off because it got too long.
 ChatTranscript--notice-context-full = The conversation is too long for the model. Start a new chat to continue.
-ChatTranscript--notice-tool-limit = Stopped after too many profiler commands. Ask a narrower question, or send “continue”.
+ChatTranscript--notice-tool-limit = Stopped after too many profiler commands. Ask a narrower question, or let it continue.
+# A button after an answer of the AI model that was cut off. Clicking it asks
+# the model to go on.
+ChatTranscript--continue-button = Continue
+# The message sent to the AI model, and shown in the chat, when the user clicks
+# the button to let an answer that was cut off go on.
+ChatTranscript--continue-message = Continue
+# A button after the notice that the conversation is too long for the AI
+# model. Clicking it starts a new conversation.
+ChatTranscript--new-chat-button = New chat
 ChatTranscript--notice-refusal = The response was declined.
 # Variables:
 #   $explanation (String) - The reason given by the AI model. It's often in English, but can be in any language.
@@ -791,9 +800,6 @@ ChatTranscript--notice-refusal-with-explanation = The response was declined: { $
 #   $provider (String) - The provider name, such as "Anthropic", or a host name, such as "localhost:11434".
 #   $message (String) - The error message from the provider, in English.
 ChatError--auth-rejected = { $provider } rejected the API key: { $message }
-# Shown after the message that the API key was rejected, when the settings,
-# where another key can be entered, aren't open.
-ChatError--auth-rejected-settings-hint = Open “Settings” to enter a different one.
 # Variables:
 #   $provider (String) - The provider name, such as "Anthropic", or a host name, such as "localhost:11434".
 ChatError--rate-limited = { $provider } is rate limiting requests. Wait a bit and try again.
@@ -811,6 +817,9 @@ ChatError--connection-local-hint = Check that the server is running and allows r
 ChatError--other = Something went wrong: { $message }
 # A button after an error of the chat, which sends the failed request again.
 ChatError--retry-button = Retry
+# A button after an error of the chat about the API key or the model, which
+# opens the chat settings to change them.
+ChatError--open-settings-button = Open settings
 
 ## MetaInfo panel
 ## These strings are used in the panel containing the meta information about

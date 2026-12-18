@@ -33,6 +33,8 @@ type Props = {
   readonly suggestions: ChatSuggestion[];
   readonly onSuggestionClick: (text: string) => void;
   readonly onRetry: () => void;
+  readonly onOpenSettings: () => void;
+  readonly onNewChat: () => void;
 };
 
 /**
@@ -374,7 +376,14 @@ function getSuggestionText(suggestion: ChatSuggestion): {
   }
 }
 
-function ChatNotice({ notice }: { readonly notice: ChatTurnOutcome }) {
+type NoticeProps = {
+  readonly notice: ChatTurnOutcome;
+  // Asks the model to go on with its answer.
+  readonly onContinue: () => void;
+  readonly onNewChat: () => void;
+};
+
+function ChatNotice({ notice, onContinue, onNewChat }: NoticeProps) {
   switch (notice.type) {
     case 'done':
       return null;
@@ -386,29 +395,50 @@ function ChatNotice({ notice }: { readonly notice: ChatTurnOutcome }) {
       );
     case 'max-tokens':
       return (
-        <Localized id="ChatTranscript--notice-max-tokens">
-          <p className="chatNotice">
-            The response was cut off because it got too long.
-          </p>
-        </Localized>
+        <>
+          <Localized id="ChatTranscript--notice-max-tokens">
+            <p className="chatNotice">
+              The response was cut off because it got too long.
+            </p>
+          </Localized>
+          <ChatActionButton
+            l10nId="ChatTranscript--continue-button"
+            text="Continue"
+            onClick={onContinue}
+          />
+        </>
       );
     case 'context-full':
       return (
-        <Localized id="ChatTranscript--notice-context-full">
-          <p className="chatNotice">
-            The conversation is too long for the model. Start a new chat to
-            continue.
-          </p>
-        </Localized>
+        <>
+          <Localized id="ChatTranscript--notice-context-full">
+            <p className="chatNotice">
+              The conversation is too long for the model. Start a new chat to
+              continue.
+            </p>
+          </Localized>
+          <ChatActionButton
+            l10nId="ChatTranscript--new-chat-button"
+            text="New chat"
+            onClick={onNewChat}
+          />
+        </>
       );
     case 'tool-limit':
       return (
-        <Localized id="ChatTranscript--notice-tool-limit">
-          <p className="chatNotice">
-            Stopped after too many profiler commands. Ask a narrower question,
-            or send “continue”.
-          </p>
-        </Localized>
+        <>
+          <Localized id="ChatTranscript--notice-tool-limit">
+            <p className="chatNotice">
+              Stopped after too many profiler commands. Ask a narrower question,
+              or let it continue.
+            </p>
+          </Localized>
+          <ChatActionButton
+            l10nId="ChatTranscript--continue-button"
+            text="Continue"
+            onClick={onContinue}
+          />
+        </>
       );
     case 'refusal':
       return notice.explanation === null ? (
@@ -461,35 +491,48 @@ type ErrorProps = {
   readonly error: ChatError;
   // The provider of the conversation, which the error came from.
   readonly preset: ChatProviderPreset;
-  // Whether the error is shown in the settings form, where the key can be
-  // changed right away.
-  readonly isInSettings: boolean;
   // Runs the failed turn again, or null where it can't be retried.
   readonly onRetry: (() => void) | null;
+  // Null in the settings form, where the key or model can be changed right
+  // away.
+  readonly onOpenSettings: (() => void) | null;
 };
 
 export function ChatErrorMessage(props: ErrorProps) {
-  const { error, onRetry } = props;
-  // Retrying doesn't help when the provider refuses the key or the model.
-  const canRetry = error.type !== 'auth' && error.type !== 'permission';
+  const { error, onRetry, onOpenSettings } = props;
+  // Retrying doesn't help when the provider refuses the key or the model, but
+  // another key or model in the settings can.
+  const needsSettings = error.type === 'auth' || error.type === 'permission';
+  let action = null;
+  if (needsSettings && onOpenSettings !== null) {
+    action = (
+      <ChatActionButton
+        l10nId="ChatError--open-settings-button"
+        text="Open settings"
+        onClick={onOpenSettings}
+      />
+    );
+  } else if (!needsSettings && onRetry !== null) {
+    action = (
+      <ChatActionButton
+        l10nId="ChatError--retry-button"
+        text="Retry"
+        onClick={onRetry}
+      />
+    );
+  }
   return (
     <>
       <ChatErrorText {...props} />
-      {canRetry && onRetry !== null ? (
-        <ChatActionButton
-          l10nId="ChatError--retry-button"
-          text="Retry"
-          onClick={onRetry}
-        />
-      ) : null}
+      {action}
     </>
   );
 }
 
-function ChatErrorText({ error, preset, isInSettings }: ErrorProps) {
+function ChatErrorText({ error, preset }: ErrorProps) {
   switch (error.type) {
-    case 'auth': {
-      const rejected = (
+    case 'auth':
+      return (
         <Localized
           id="ChatError--auth-rejected"
           vars={{ provider: error.provider, message: error.message }}
@@ -499,19 +542,6 @@ function ChatErrorText({ error, preset, isInSettings }: ErrorProps) {
           </p>
         </Localized>
       );
-      return isInSettings ? (
-        rejected
-      ) : (
-        <>
-          {rejected}
-          <Localized id="ChatError--auth-rejected-settings-hint">
-            <p className="chatError">
-              Open “Settings” to enter a different one.
-            </p>
-          </Localized>
-        </>
-      );
-    }
     case 'rate-limit':
       return (
         <Localized
@@ -683,7 +713,17 @@ export function ChatTranscript({
   suggestions,
   onSuggestionClick,
   onRetry,
+  onOpenSettings,
+  onNewChat,
 }: Props) {
+  const { l10n } = useLocalization();
+  const onContinue = React.useCallback(
+    () =>
+      onSuggestionClick(
+        l10n.getString('ChatTranscript--continue-message', null, 'Continue')
+      ),
+    [l10n, onSuggestionClick]
+  );
   const scrollerRef = React.useRef<HTMLDivElement>(null);
   const rows = React.useMemo(() => _groupToolCalls(items), [items]);
   const isNearBottomRef = React.useRef(true);
@@ -771,13 +811,19 @@ export function ChatTranscript({
           </Localized>
         </p>
       ) : null}
-      {notice !== null ? <ChatNotice notice={notice} /> : null}
+      {notice !== null ? (
+        <ChatNotice
+          notice={notice}
+          onContinue={onContinue}
+          onNewChat={onNewChat}
+        />
+      ) : null}
       {error !== null ? (
         <ChatErrorMessage
           error={error}
           preset={preset}
-          isInSettings={false}
           onRetry={onRetry}
+          onOpenSettings={onOpenSettings}
         />
       ) : null}
     </div>
