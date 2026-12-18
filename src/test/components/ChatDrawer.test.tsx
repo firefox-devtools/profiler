@@ -5,7 +5,11 @@
 import { Provider } from 'react-redux';
 
 import { ProfileViewer } from 'firefox-profiler/components/app/ProfileViewer';
-import { getSelectedThreadIndexes } from 'firefox-profiler/selectors/url-state';
+import {
+  getSelectedTab,
+  getSelectedThreadIndexes,
+} from 'firefox-profiler/selectors/url-state';
+import { selectedThreadSelectors } from 'firefox-profiler/selectors/per-thread';
 import { ensureExists } from 'firefox-profiler/utils/types';
 import {
   render,
@@ -19,13 +23,19 @@ import {
   updateUrlState,
 } from 'firefox-profiler/actions/app';
 import {
+  changeSelectedThreads,
   commitRange,
   updatePreviewSelection,
 } from 'firefox-profiler/actions/profile-view';
 import { viewProfile } from 'firefox-profiler/actions/receive-profile';
 import { setChatFeatureEnabled } from 'firefox-profiler/actions/chat';
 import { stateFromLocation } from 'firefox-profiler/app-logic/url-handling';
-import { getProfileFromTextSamples } from 'firefox-profiler/test/fixtures/profiles/processed-profile';
+import {
+  addRawMarkersToThread,
+  getProfileFromTextSamples,
+  type TestDefinedRawMarker,
+} from 'firefox-profiler/test/fixtures/profiles/processed-profile';
+import { INTERVAL } from 'firefox-profiler/app-logic/constants';
 import { fireFullClick } from 'firefox-profiler/test/fixtures/utils';
 import { autoMockDomRect } from 'firefox-profiler/test/fixtures/mocks/domrect';
 import { computeCodeChallenge } from 'firefox-profiler/app-logic/profile-chat/providers/openrouter-auth';
@@ -63,7 +73,11 @@ describe('ChatDrawer', function () {
     jest.restoreAllMocks();
   });
 
-  function setup({ enabled = true, apiKey = null as string | null } = {}) {
+  function setup({
+    enabled = true,
+    apiKey = null as string | null,
+    workerMarkers = [] as TestDefinedRawMarker[],
+  } = {}) {
     if (enabled) {
       window.localStorage.setItem('profiler.chat.enabled', 'true');
     }
@@ -85,6 +99,7 @@ describe('ChatDrawer', function () {
     );
     profile.threads[0].name = 'GeckoMain';
     profile.threads[1].name = 'DOM Worker';
+    addRawMarkersToThread(profile.threads[1], profile.shared, workerMarkers);
     const store = blankStore();
     store.dispatch(
       updateUrlState(
@@ -906,6 +921,64 @@ describe('ChatDrawer', function () {
       within(table).getByRole('columnheader', { name: 'Samples' })
     ).toBeInTheDocument();
     expect(within(table).getByRole('cell', { name: '3' })).toBeInTheDocument();
+  });
+
+  it('shows the threads, functions and markers that an answer mentions by handle', async function () {
+    const { store, openChat, send } = setup({
+      apiKey: 'sk-ant-test',
+      workerMarkers: [
+        { name: 'DOMEvent', startTime: 0, endTime: 1, phase: INTERVAL },
+      ],
+    });
+    mockMessagesApi([
+      {
+        content: [
+          {
+            type: 'text',
+            text: 'The worker (t-1) runs `f-0` a lot, during DOMEvent (m-1-0). See [t-0](https://example.com), not t-99, f-99999 or m-1-9.\n\n```\nt-0\n```',
+          },
+        ],
+        stopReason: 'end_turn',
+      },
+    ]);
+    openChat();
+    await send('What is the worker doing?');
+
+    const transcript = within(await screen.findByRole('log'));
+    const getButton = (text: string) =>
+      ensureExists(transcript.getByText(text).closest('button'));
+    await transcript.findByText('t-1');
+    const threadButton = getButton('t-1');
+    expect(threadButton).toHaveAttribute('title', 'Select this thread');
+    fireFullClick(threadButton);
+    expect(getSelectedThreadIndexes(store.getState())).toEqual(new Set([1]));
+
+    fireFullClick(getButton('f-0'));
+    expect(getSelectedTab(store.getState())).toBe('function-list');
+    expect(
+      selectedThreadSelectors.getSelectedFunctionIndex(store.getState())
+    ).toBe(0);
+
+    act(() => {
+      store.dispatch(changeSelectedThreads(new Set([0])));
+    });
+    const markerButton = getButton('m-1-0');
+    expect(markerButton).toHaveAttribute('title', 'Select this marker');
+    fireFullClick(markerButton);
+    expect(getSelectedThreadIndexes(store.getState())).toEqual(new Set([1]));
+    expect(getSelectedTab(store.getState())).toBe('marker-chart');
+    expect(
+      selectedThreadSelectors.getSelectedMarkerIndex(store.getState())
+    ).toBe(0);
+
+    // Handles that don't exist in the profile, and the ones in links and code
+    // blocks, stay as they are.
+    expect(
+      transcript.getAllByRole('button').map((button) => button.textContent)
+    ).toEqual(['t-1', 'f-0', 'm-1-0']);
+    expect(
+      transcript.getByText(/not t-99, f-99999 or m-1-9/)
+    ).toBeInTheDocument();
   });
 
   it('keeps the footnotes heading for screen readers', async function () {

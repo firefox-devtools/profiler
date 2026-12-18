@@ -28,6 +28,18 @@ import {
   getChatProviderModel,
   getIsChatTurnRunning,
 } from 'firefox-profiler/selectors/chat';
+import { changeSelectedTab } from 'firefox-profiler/actions/app';
+import {
+  changeSelectedFunctionIndex,
+  changeSelectedMarker,
+  changeSelectedThreads,
+} from 'firefox-profiler/actions/profile-view';
+import {
+  getSelectedTab,
+  getSelectedThreadsKey,
+} from 'firefox-profiler/selectors/url-state';
+import { getThreadsKey } from 'firefox-profiler/profile-logic/profile-data';
+import { parseChatHandle } from 'firefox-profiler/app-logic/profile-chat/handles';
 import { assertExhaustiveCheck } from 'firefox-profiler/utils/types';
 import type { Middleware } from 'redux';
 import type {
@@ -382,6 +394,50 @@ export function sendChatMessage(text: string): ThunkAction<Promise<void>> {
       if (_currentTurns.get(getState) === turn) {
         _currentTurns.delete(getState);
       }
+    }
+  };
+}
+
+/**
+ * Show the thread, function or marker that an answer mentions by its handle:
+ * select the thread, show the function in the function list of the selected
+ * threads, or select the marker like profiler-cli's "marker select" does.
+ */
+export function showChatHandle(handle: string): ThunkAction<void> {
+  return (dispatch, getState) => {
+    const target = parseChatHandle(getState(), handle);
+    if (target === null) {
+      return;
+    }
+    switch (target.type) {
+      case 'thread':
+        dispatch(changeSelectedThreads(new Set([target.threadIndex])));
+        break;
+      case 'function':
+        dispatch(changeSelectedTab('function-list'));
+        // Not a pointer selection, so that the list scrolls to the function.
+        dispatch(
+          changeSelectedFunctionIndex(
+            getSelectedThreadsKey(getState()),
+            target.funcIndex,
+            { source: 'auto' }
+          )
+        );
+        break;
+      case 'marker': {
+        const { threadIndexes, markerIndex } = target;
+        dispatch(changeSelectedThreads(threadIndexes));
+        dispatch(
+          changeSelectedMarker(getThreadsKey(threadIndexes), markerIndex)
+        );
+        const selectedTab = getSelectedTab(getState());
+        if (selectedTab !== 'marker-chart' && selectedTab !== 'marker-table') {
+          dispatch(changeSelectedTab('marker-chart'));
+        }
+        break;
+      }
+      default:
+        throw assertExhaustiveCheck(target);
     }
   };
 }

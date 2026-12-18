@@ -8,6 +8,10 @@ import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import classNames from 'classnames';
 import { assertExhaustiveCheck } from 'firefox-profiler/utils/types';
+import explicitConnect from 'firefox-profiler/utils/connect';
+import { showChatHandle } from 'firefox-profiler/actions/chat';
+import { parseChatHandle } from 'firefox-profiler/app-logic/profile-chat/handles';
+import type { ConnectedProps } from 'firefox-profiler/utils/connect';
 import type {
   ChatError,
   ChatProviderPreset,
@@ -62,7 +66,166 @@ function ChatLink({
   );
 }
 
-const MARKDOWN_COMPONENTS = { a: ChatLink };
+// The thread, function and marker handles of profiler-cli, e.g. "t-3",
+// "f-120", "m-3-42", or "m-0+2-42" for a marker of merged threads.
+const HANDLE_RE = /\b(?:[tf]-\d+|m-\d+(?:\+\d+)*-\d+)\b/g;
+
+// The parts of a hast tree that the plugin below uses.
+type HastNode = {
+  type: string;
+  tagName?: string;
+  value?: string;
+  properties?: Record<string, unknown>;
+  children?: HastNode[];
+};
+
+function _splitHandles(text: string): HastNode[] {
+  const nodes: HastNode[] = [];
+  let lastIndex = 0;
+  for (const match of text.matchAll(HANDLE_RE)) {
+    if (match.index > lastIndex) {
+      nodes.push({ type: 'text', value: text.slice(lastIndex, match.index) });
+    }
+    nodes.push({
+      type: 'element',
+      tagName: 'span',
+      properties: { dataProfilerHandle: match[0] },
+      children: [{ type: 'text', value: match[0] }],
+    });
+    lastIndex = match.index + match[0].length;
+  }
+  if (lastIndex < text.length) {
+    nodes.push({ type: 'text', value: text.slice(lastIndex) });
+  }
+  return nodes;
+}
+
+function _wrapHandles(node: HastNode) {
+  // Links already go somewhere, and code blocks are mostly command output.
+  if (
+    node.children === undefined ||
+    node.tagName === 'a' ||
+    node.tagName === 'pre'
+  ) {
+    return;
+  }
+  const children: HastNode[] = [];
+  for (const child of node.children) {
+    if (child.type === 'text' && child.value !== undefined) {
+      children.push(..._splitHandles(child.value));
+    } else {
+      _wrapHandles(child);
+      children.push(child);
+    }
+  }
+  node.children = children;
+}
+
+/**
+ * A rehype plugin that wraps the thread, function and marker handles of an
+ * answer in
+ * spans with a data-profiler-handle attribute, which ChatSpan renders as
+ * buttons.
+ */
+function rehypeProfilerHandles() {
+  return (tree: HastNode) => _wrapHandles(tree);
+}
+
+type HandleOwnProps = {
+  readonly handle: string;
+  readonly children: React.ReactNode;
+};
+
+type HandleStateProps = {
+  // Whether the handle exists in the profile.
+  readonly isValid: boolean;
+};
+
+type HandleDispatchProps = {
+  readonly showChatHandle: typeof showChatHandle;
+};
+
+type HandleProps = ConnectedProps<
+  HandleOwnProps,
+  HandleStateProps,
+  HandleDispatchProps
+>;
+
+/**
+ * A thread, function or marker handle in an answer, which shows that thread,
+ * function or marker in the profiler when clicked. A handle that doesn't exist
+ * in the profile stays text.
+ */
+class ChatHandleImpl extends React.PureComponent<HandleProps> {
+  _onClick = () => {
+    this.props.showChatHandle(this.props.handle);
+  };
+
+  _renderButton(l10nId: string, title: string) {
+    return (
+      <Localized id={l10nId} attrs={{ title: true }}>
+        <button
+          type="button"
+          className="chatHandle"
+          title={title}
+          onClick={this._onClick}
+        >
+          {this.props.children}
+        </button>
+      </Localized>
+    );
+  }
+
+  override render() {
+    const { handle, children, isValid } = this.props;
+    if (!isValid) {
+      return children;
+    }
+    if (handle.startsWith('t-')) {
+      return this._renderButton(
+        'ChatTranscript--thread-handle',
+        'Select this thread'
+      );
+    }
+    if (handle.startsWith('f-')) {
+      return this._renderButton(
+        'ChatTranscript--function-handle',
+        'Show this function in the function list'
+      );
+    }
+    return this._renderButton(
+      'ChatTranscript--marker-handle',
+      'Select this marker'
+    );
+  }
+}
+
+const ChatHandle = explicitConnect<
+  HandleOwnProps,
+  HandleStateProps,
+  HandleDispatchProps
+>({
+  mapStateToProps: (state, { handle }) => ({
+    isValid: parseChatHandle(state, handle) !== null,
+  }),
+  mapDispatchToProps: { showChatHandle },
+  component: ChatHandleImpl,
+});
+
+function ChatSpan({
+  node: _node,
+  ...props
+}: React.HTMLAttributes<HTMLSpanElement> & { readonly node?: unknown }) {
+  const handle = (props as Record<string, unknown>)['data-profiler-handle'];
+  if (typeof handle === 'string') {
+    return <ChatHandle handle={handle}>{props.children}</ChatHandle>;
+  }
+  return <span {...props} />;
+}
+
+const MARKDOWN_COMPONENTS = { a: ChatLink, span: ChatSpan };
+
+const REHYPE_PLUGINS = [rehypeProfilerHandles];
 
 // GitHub-flavored markdown, mostly for tables, which models often use to
 // summarize profiler-cli output.
@@ -98,6 +261,7 @@ const ChatMarkdown = React.memo(function ChatMarkdown({
       <Markdown
         components={MARKDOWN_COMPONENTS}
         remarkPlugins={REMARK_PLUGINS}
+        rehypePlugins={REHYPE_PLUGINS}
         remarkRehypeOptions={remarkRehypeOptions}
         disallowedElements={['img']}
       >

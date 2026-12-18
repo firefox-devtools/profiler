@@ -764,6 +764,18 @@ ChatTranscript--tool-group-done =
     }
 # Shown before a profiler command that the AI model ran and that failed.
 ChatTranscript--tool-call-failed = Failed:
+# The tooltip of a thread handle, such as "t-3", in an answer of the AI model.
+# Clicking it selects the thread.
+ChatTranscript--thread-handle =
+    .title = Select this thread
+# The tooltip of a function handle, such as "f-120", in an answer of the AI
+# model. Clicking it shows the function in the function list.
+ChatTranscript--function-handle =
+    .title = Show this function in the function list
+# The tooltip of a marker handle, such as "m-3-42", in an answer of the AI
+# model. Clicking it selects the marker in the marker chart or marker table.
+ChatTranscript--marker-handle =
+    .title = Select this marker
 # A heading before the footnotes of an answer, only read by screen readers.
 ChatTranscript--footnotes-label = Footnotes
 ChatTranscript--notice-cancelled = Stopped.
