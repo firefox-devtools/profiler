@@ -1379,6 +1379,7 @@ UploadedRecordingsHome--title = Μεταφορτωμένες καταγραφέ�
 ## This is shown when a profile is loaded from a zip archive. It lists the
 ## profiles in the archive, so that the user can choose one to open.
 
+ZipFileViewer--choose-profile = Επιλέξτε προφίλ από αυτό το συμπιεσμένο αρχείο
 # Button shown below an error message. It goes back to the list of profiles
 # found in the zip archive, where the user can choose another one.
 ZipFileViewer--back-to-profile-list = ← Επιστροφή στη λίστα προφίλ
