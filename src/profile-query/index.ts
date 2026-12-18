@@ -78,8 +78,8 @@ import { updateSharingOption } from 'firefox-profiler/actions/publish';
 import * as path from 'path';
 import { getLibNameForFunc, getLibsForFunc } from './function-list';
 import {
-  MarkerMap,
   expandMarkerHandleSpecs,
+  getMarkerHandle,
   type MarkerId,
 } from './marker-map';
 import {
@@ -215,7 +215,6 @@ export class ProfileQuerier {
   _processIndexMap: Map<string, number>;
   _timestampManager: TimestampManager;
   _threadMap: ThreadMap;
-  _markerMap: MarkerMap;
   _archiveCache: Map<string, Promise<Uint8Array>>;
   /**
    * Per-thread sizes of each filter "push group". One `filter push` adds one
@@ -241,7 +240,6 @@ export class ProfileQuerier {
     // Build process index map
     const state = this._store.getState();
     const profile = getProfile(state);
-    this._markerMap = new MarkerMap();
     const uniquePids = Array.from(new Set(profile.threads.map((t) => t.pid)));
     uniquePids.forEach((pid, index) => {
       this._processIndexMap.set(pid, index);
@@ -313,7 +311,6 @@ export class ProfileQuerier {
       this._store,
       this._timestampManager,
       this._threadMap,
-      this._markerMap,
       this._processIndexMap,
       showAll,
       search
@@ -366,7 +363,6 @@ export class ProfileQuerier {
       this._store,
       this._timestampManager,
       this._threadMap,
-      this._markerMap,
       threadHandle
     );
     return {
@@ -1419,7 +1415,7 @@ export class ProfileQuerier {
     }
     const marker = threadSelectors.getFullMarkerList(state)[markerIndex];
     return {
-      markerHandle: this._markerMap.handleForMarker(threadIndexes, markerIndex),
+      markerHandle: getMarkerHandle(threadIndexes, markerIndex),
       markerIndex,
       name: marker.name,
       start: marker.start - getProfileRootRange(state).start,
@@ -1610,7 +1606,6 @@ export class ProfileQuerier {
     const result = await collectThreadMarkers(
       this._store,
       this._threadMap,
-      this._markerMap,
       threadHandle,
       filterOptions
     );
@@ -1636,7 +1631,6 @@ export class ProfileQuerier {
     const result = collectThreadNetwork(
       this._store,
       this._threadMap,
-      this._markerMap,
       threadHandle,
       filterOptions
     );
@@ -1657,7 +1651,6 @@ export class ProfileQuerier {
       this._store,
       this._threadMap,
       this._timestampManager,
-      this._markerMap,
       threadHandle,
       options
     );
@@ -1702,7 +1695,6 @@ export class ProfileQuerier {
     const result = collectProfileMarkers(
       this._store,
       this._threadMap,
-      this._markerMap,
       filterOptions
     );
     return { ...result, context: this._getContext() };
@@ -1788,7 +1780,6 @@ export class ProfileQuerier {
       at: selection.at === undefined ? undefined : selection.at - zeroAt,
       windows: collectScreenshotWindows(
         this._store,
-        this._markerMap,
         selectScreenshotFrames(this._store, tracks, selection),
         limit
       ),
@@ -1845,12 +1836,7 @@ export class ProfileQuerier {
         this._resolveScreenshotSelection(options)
       );
     }
-    const result = saveScreenshotFrames(
-      this._store,
-      this._markerMap,
-      tracks,
-      absDirPath
-    );
+    const result = saveScreenshotFrames(this._store, tracks, absDirPath);
     return { ...result, context: this._getContext() };
   }
 

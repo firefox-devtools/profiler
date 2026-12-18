@@ -50,7 +50,6 @@ import type { Store } from '../../types/store';
 import type { TimestampManager } from '../timestamps';
 import type { ThreadMap } from '../thread-map';
 import { getFunctionHandle } from '../function-map';
-import type { MarkerMap } from '../marker-map';
 import type { CallNodePath } from 'firefox-profiler/types';
 
 const threadNameSort = new Intl.Collator('en-US', { numeric: true });
@@ -160,7 +159,6 @@ export function collectThreadInfo(
   store: Store,
   timestampManager: TimestampManager,
   threadMap: ThreadMap,
-  markerMap: MarkerMap,
   threadHandle?: string
 ): ThreadInfoResult {
   const state = store.getState();
@@ -187,7 +185,6 @@ export function collectThreadInfo(
   const networkActivity = computeThreadNetworkSummary(
     store,
     threadIndexes,
-    markerMap,
     threadMap
   );
 

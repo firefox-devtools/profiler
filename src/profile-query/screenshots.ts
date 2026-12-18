@@ -34,7 +34,7 @@ import type {
   ThreadIndex,
 } from 'firefox-profiler/types';
 import type { ThreadMap } from './thread-map';
-import type { MarkerMap } from './marker-map';
+import { getMarkerHandle } from './marker-map';
 import { resolveMarkerHandle } from './formatters/marker-info';
 import type {
   SavedScreenshot,
@@ -267,7 +267,6 @@ export function getScreenshotFramesForHandles(
  */
 export function collectScreenshotWindows(
   store: Store,
-  markerMap: MarkerMap,
   tracks: ScreenshotTrackFrames[],
   limit: number | undefined
 ): ScreenshotListResult['windows'] {
@@ -286,10 +285,7 @@ export function collectScreenshotWindows(
     const frames: ScreenshotFrame[] = listedIndexes.map((markerIndex) => {
       const marker = getMarker(markerIndex);
       return {
-        markerHandle: markerMap.handleForMarker(
-          track.threadIndexes,
-          markerIndex
-        ),
+        markerHandle: getMarkerHandle(track.threadIndexes, markerIndex),
         start: marker.start - zeroAt,
         duration: marker.end === null ? null : marker.end - marker.start,
         size: getScreenshotImageData(marker.data, markerSchemaByName)?.size,
@@ -347,7 +343,6 @@ type ScreenshotFile = {
  */
 function prepareScreenshotFiles(
   store: Store,
-  markerMap: MarkerMap,
   tracks: ScreenshotTrackFrames[],
   dirPath: string
 ): Array<{ window: ScreenshotWindow; files: ScreenshotFile[] }> {
@@ -372,10 +367,7 @@ function prepareScreenshotFiles(
     );
     const files = track.markerIndexes.map((markerIndex): ScreenshotFile => {
       const marker = getMarker(markerIndex);
-      const markerHandle = markerMap.handleForMarker(
-        track.threadIndexes,
-        markerIndex
-      );
+      const markerHandle = getMarkerHandle(track.threadIndexes, markerIndex);
       const imageData = getScreenshotImageData(marker.data, markerSchemaByName);
       const decoded =
         imageData === null
@@ -412,7 +404,6 @@ function prepareScreenshotFiles(
  */
 export function saveScreenshotFrames(
   store: Store,
-  markerMap: MarkerMap,
   tracks: ScreenshotTrackFrames[],
   dirPath: string
 ): ScreenshotSaveResult {
@@ -424,7 +415,7 @@ export function saveScreenshotFrames(
     throw new Error(`${dirPath} is a file, not a directory.`);
   }
 
-  const windows = prepareScreenshotFiles(store, markerMap, tracks, dirPath);
+  const windows = prepareScreenshotFiles(store, tracks, dirPath);
   fs.mkdirSync(dirPath, { recursive: true });
   for (const { files } of windows) {
     for (const { file, bytes } of files) {

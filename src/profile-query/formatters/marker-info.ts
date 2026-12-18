@@ -36,9 +36,9 @@ import { changeMarkersSearchString } from '../../actions/profile-view';
 import type { Store } from '../../types/store';
 import type { ThreadMap } from '../thread-map';
 import {
+  getMarkerHandle,
   parseMarkerHandle,
   type MarkerId,
-  type MarkerMap,
 } from '../marker-map';
 import { createViewTimestampFormatter } from '../timestamps';
 import type {
@@ -281,7 +281,6 @@ function applyMarkerFilters(
 function createTopMarkersArray(
   items: Array<{ marker: Marker; index: MarkerIndex }>,
   threadIndexes: Set<number>,
-  markerMap: MarkerMap,
   getMarkerLabel: (markerIndex: MarkerIndex) => string,
   maxCount: number = 5
 ): Array<{
@@ -301,7 +300,7 @@ function createTopMarkersArray(
   const sortedItems = [...intervalItems, ...instantItems];
 
   return sortedItems.slice(0, maxCount).map((item) => {
-    const handle = markerMap.handleForMarker(threadIndexes, item.index);
+    const handle = getMarkerHandle(threadIndexes, item.index);
     const label = getMarkerLabel(item.index);
     const duration =
       item.marker.end !== null
@@ -496,7 +495,6 @@ function groupMarkers(
   markerSchemaByName: MarkerSchemaByName,
   stringTable: StringTable,
   threadIndexes: Set<number>,
-  markerMap: MarkerMap,
   getMarkerLabel: (markerIndex: MarkerIndex) => string,
   depth: number = 0,
   maxTopMarkers: number = 5
@@ -537,7 +535,6 @@ function groupMarkers(
     const topMarkers = createTopMarkersArray(
       items,
       threadIndexes,
-      markerMap,
       getMarkerLabel,
       maxTopMarkers
     );
@@ -552,7 +549,6 @@ function groupMarkers(
             markerSchemaByName,
             stringTable,
             threadIndexes,
-            markerMap,
             getMarkerLabel,
             depth + 1,
             maxTopMarkers
@@ -589,7 +585,6 @@ function aggregateMarkersByName(
   markers: Marker[],
   markerIndexes: MarkerIndex[],
   threadIndexes: Set<number>,
-  markerMap: MarkerMap,
   getMarkerLabel: (markerIndex: MarkerIndex) => string,
   categories: CategoryList,
   markerSchemaByName: MarkerSchemaByName,
@@ -625,7 +620,6 @@ function aggregateMarkersByName(
     const topMarkers = createTopMarkersArray(
       markerGroup,
       threadIndexes,
-      markerMap,
       getMarkerLabel,
       maxTopMarkers
     );
@@ -648,7 +642,6 @@ function aggregateMarkersByName(
           markerSchemaByName,
           stringTable,
           threadIndexes,
-          markerMap,
           getMarkerLabel,
           1,
           maxTopMarkers
@@ -714,7 +707,6 @@ function aggregateMarkersByCategory(
 export function collectThreadMarkers(
   store: Store,
   threadMap: ThreadMap,
-  markerMap: MarkerMap,
   threadHandle?: string,
   filterOptions: MarkerFilterOptions = {}
 ): ThreadMarkersResult {
@@ -802,7 +794,6 @@ export function collectThreadMarkers(
         markerSchemaByName,
         stringTable,
         threadIndexes,
-        markerMap,
         getMarkerLabel,
         0,
         maxTopMarkers
@@ -817,7 +808,6 @@ export function collectThreadMarkers(
       fullMarkerList,
       filteredIndexes,
       threadIndexes,
-      markerMap,
       getMarkerLabel,
       categories,
       markerSchemaByName,
@@ -890,7 +880,7 @@ export function collectThreadMarkers(
         limit !== undefined ? filteredIndexes.slice(0, limit) : filteredIndexes;
       for (const markerIndex of listIndexes) {
         const marker = fullMarkerList[markerIndex];
-        const handle = markerMap.handleForMarker(threadIndexes, markerIndex);
+        const handle = getMarkerHandle(threadIndexes, markerIndex);
         const duration =
           marker.end !== null ? marker.end - marker.start : undefined;
         const hasStack = Boolean(
@@ -969,7 +959,6 @@ export const MAX_PROFILE_MARKERS_ROWS = 100000;
 export function collectProfileMarkers(
   store: Store,
   threadMap: ThreadMap,
-  markerMap: MarkerMap,
   filterOptions: MarkerFilterOptions & { thread?: string } = {}
 ): ProfileMarkersResult {
   const searchString = filterOptions.searchString || '';
@@ -1064,7 +1053,7 @@ export function collectProfileMarkers(
         const marker = fullMarkerList[markerIndex];
         const label = getMarkerLabel(markerIndex);
         allMatches.push({
-          handle: markerMap.handleForMarker(threadIndexes, markerIndex),
+          handle: getMarkerHandle(threadIndexes, markerIndex),
           name: marker.name,
           label: label || marker.name,
           start: marker.start - zeroAt,
@@ -1555,7 +1544,6 @@ function buildNetworkPhases(data: NetworkPayload): NetworkPhaseTimings {
 export function collectThreadNetwork(
   store: Store,
   threadMap: ThreadMap,
-  markerMap: MarkerMap,
   threadHandle?: string,
   filterOptions: {
     searchString?: string;
@@ -1702,10 +1690,7 @@ export function collectThreadNetwork(
     const duration = clampedDurationMs(record, range);
 
     return {
-      markerHandle: markerMap.handleForMarker(
-        record.threadIndexes,
-        record.markerIndex
-      ),
+      markerHandle: getMarkerHandle(record.threadIndexes, record.markerIndex),
       url: data.URI,
       httpStatus: data.responseStatus,
       httpVersion: data.httpVersion,

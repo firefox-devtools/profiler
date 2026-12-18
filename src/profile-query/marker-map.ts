@@ -27,19 +27,6 @@ export function getMarkerHandle(
   return `m-${threads}-${markerIndex}`;
 }
 
-/**
- * Hands out marker handles to the code that lists markers. Handles no longer
- * depend on what was listed before, so this holds no state.
- */
-export class MarkerMap {
-  handleForMarker(
-    threadIndexes: Set<ThreadIndex>,
-    markerIndex: MarkerIndex
-  ): string {
-    return getMarkerHandle(threadIndexes, markerIndex);
-  }
-}
-
 /** Matches a single marker handle, e.g. "m-3-42" or "m-0+2-42". */
 const MARKER_HANDLE_RE = /^m-(\d+(?:\+\d+)*)-(\d+)$/;
 
