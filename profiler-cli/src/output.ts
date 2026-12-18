@@ -19,6 +19,7 @@ import {
   formatThreadInfoResult,
   formatThreadListResult,
   formatMarkerStackResult,
+  formatMarkerSelectResult,
   formatMarkerInfoResult,
   formatMarkerInfoMultiResult,
   formatProfileInfoResult,
@@ -102,6 +103,8 @@ function formatText(result: string | CommandResult): string {
       return formatThreadListResult(result);
     case 'marker-stack':
       return formatMarkerStackResult(result);
+    case 'marker-select':
+      return formatMarkerSelectResult(result);
     case 'marker-info':
       return formatMarkerInfoResult(result);
     case 'marker-info-multi':

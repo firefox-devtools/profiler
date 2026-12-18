@@ -69,6 +69,7 @@ profiler-cli thread network                # Show network requests with timing p
 profiler-cli thread page-load              # Show page load summary (navigation timing, resources, CPU, jank)
 profiler-cli marker info <handle>...       # Show detailed marker information; accepts several handles and ranges (e.g., m-0-1234, m-0-1234..m-0-1240)
 profiler-cli marker stack <handle>         # Show full stack trace for a marker
+profiler-cli marker select <handle>        # Select a marker and its thread (shown by status)
 profiler-cli function expand <handle>      # Show full untruncated function name (e.g., f-123)
 profiler-cli function info <handle>        # Show detailed function information and category breakdown
 profiler-cli function annotate <handle>    # Show annotated source/assembly with timing data [--mode src|asm|all] [--context 2|file|N] [--symbol-server <url>]

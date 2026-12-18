@@ -70,6 +70,11 @@ export function permalinkViewForCommand(command: ClientCommand): PermalinkView {
           throw assertExhaustiveCheck(command);
       }
     case 'marker': {
+      // `marker select` has already put the marker, its threads and a marker
+      // tab into the session state.
+      if (command.subcommand === 'select') {
+        return {};
+      }
       // `marker info` can show several markers, but a view selects at most one.
       const handles =
         command.markers !== undefined

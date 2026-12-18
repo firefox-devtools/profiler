@@ -215,13 +215,7 @@ export type StatusResult = {
     start: number;
     end: number;
   };
-  selectedMarker?: {
-    markerHandle: string;
-    markerIndex: number;
-    name: string;
-    start: number;
-    duration?: number;
-  };
+  selectedMarker?: SelectedMarkerSummary;
   /** Filter stacks for all threads that have active filters */
   filterStacks: Array<{
     threadsKey: string | number;
@@ -923,6 +917,24 @@ export type MarkerInfoMultiResult = {
     markerHandle: string;
     error: string;
   }>;
+};
+
+/**
+ * The marker selected in the session, as `status` and `marker select` report
+ * it. `start` is relative to the profile's root range.
+ */
+export type SelectedMarkerSummary = {
+  markerHandle: string;
+  markerIndex: number;
+  name: string;
+  start: number;
+  duration?: number;
+};
+
+export type MarkerSelectResult = {
+  type: 'marker-select';
+  threadHandle: string;
+  marker: SelectedMarkerSummary;
 };
 
 export type MarkerStackResult = {

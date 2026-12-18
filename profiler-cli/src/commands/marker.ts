@@ -52,24 +52,56 @@ export function registerMarkerCommand(
       .description('Show full stack trace for a marker (e.g. m-0-1234)')
       .option('--marker <handle>', 'Marker handle')
   ).action(async (handleArg: string | undefined, opts) => {
-    let markerHandle = handleArg ?? opts.marker;
-    // Expand here, so that a range fails as bad syntax rather than as an unknown
-    // marker, and spellings like `m-0-2,` resolve to one handle.
-    if (typeof markerHandle === 'string') {
-      const expanded = expandMarkerHandleSpecs([markerHandle]);
-      if (expanded.length !== 1) {
-        throw new Error(
-          expanded.length === 0
-            ? `marker stack requires a marker handle.`
-            : `marker stack takes a single handle; ranges and lists are only supported by 'marker info'.`
-        );
-      }
-      markerHandle = expanded[0];
-    }
     await runCommand(
       sessionDir,
-      { command: 'marker', subcommand: 'stack', marker: markerHandle },
+      {
+        command: 'marker',
+        subcommand: 'stack',
+        marker: expandSingleMarkerHandle(handleArg ?? opts.marker, 'stack'),
+      },
       opts
     );
   });
+
+  addGlobalOptions(
+    marker
+      .command('select [handle]')
+      .description(
+        'Select a marker and its thread, as clicking it in the marker chart does (e.g. m-0-1234). ' +
+          'Later permalinks open the marker chart with it selected.'
+      )
+      .option('--marker <handle>', 'Marker handle')
+  ).action(async (handleArg: string | undefined, opts) => {
+    await runCommand(
+      sessionDir,
+      {
+        command: 'marker',
+        subcommand: 'select',
+        marker: expandSingleMarkerHandle(handleArg ?? opts.marker, 'select'),
+      },
+      opts
+    );
+  });
+}
+
+/**
+ * Expand a single handle spec here, so that a range fails as bad syntax rather
+ * than as an unknown marker, and spellings like `m-0-2,` resolve to one handle.
+ */
+function expandSingleMarkerHandle(
+  spec: string | undefined,
+  subcommand: 'stack' | 'select'
+): string | undefined {
+  if (spec === undefined) {
+    return undefined;
+  }
+  const expanded = expandMarkerHandleSpecs([spec]);
+  if (expanded.length !== 1) {
+    throw new Error(
+      expanded.length === 0
+        ? `marker ${subcommand} requires a marker handle.`
+        : `marker ${subcommand} takes a single handle; ranges and lists are only supported by 'marker info'.`
+    );
+  }
+  return expanded[0];
 }

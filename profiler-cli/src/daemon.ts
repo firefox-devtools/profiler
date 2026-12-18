@@ -558,7 +558,10 @@ export class Daemon {
             }
             return this.querier.markerStack(command.marker);
           case 'select':
-            throw new Error('unimplemented');
+            if (!command.marker) {
+              throw new Error('marker handle required for marker select');
+            }
+            return this.querier.markerSelect(command.marker);
           default:
             throw assertExhaustiveCheck(command);
         }

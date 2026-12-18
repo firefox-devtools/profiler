@@ -44,6 +44,8 @@ import type {
   ProfileLogsResult,
   ProfileMarkersResult,
   ThreadSelectResult,
+  MarkerSelectResult,
+  SelectedMarkerSummary,
   StrategySelectResult,
   CallTreeSummaryStrategy,
   WeightType,
@@ -271,6 +273,16 @@ export function formatContextHeader(
   return `[Thread: ${threadInfo}${selectedInfo} | View: ${viewInfo} | Full: ${fullInfo}${filterInfo}${searchInfo}]`;
 }
 
+function formatSelectedMarker(
+  marker: SelectedMarkerSummary,
+  context: { currentViewRange: StartEndRange | null; rootRange: StartEndRange }
+): string {
+  const formatTimestamp = createTimestampFormatter(context);
+  const durationStr =
+    marker.duration !== undefined ? formatDuration(marker.duration) : 'instant';
+  return `${marker.markerHandle} ${marker.name} t=${formatTimestamp(marker.start)} (${durationStr})`;
+}
+
 /**
  * Format a StatusResult as plain text.
  */
@@ -313,16 +325,11 @@ export function formatStatusResult(result: StatusResult): string {
 
   let markerLine = '';
   if (result.selectedMarker) {
-    const marker = result.selectedMarker;
-    const formatTimestamp = createTimestampFormatter({
+    const markerDescription = formatSelectedMarker(result.selectedMarker, {
       currentViewRange: result.viewRanges[result.viewRanges.length - 1] ?? null,
       rootRange: result.rootRange,
     });
-    const durationStr =
-      marker.duration !== undefined
-        ? formatDuration(marker.duration)
-        : 'instant';
-    markerLine = `\n  Selected marker: ${marker.markerHandle} ${marker.name} t=${formatTimestamp(marker.start)} (${durationStr})`;
+    markerLine = `\n  Selected marker: ${markerDescription}`;
   }
 
   return `\
@@ -2585,6 +2592,16 @@ export function formatThreadSelectResult(
     return `Selected thread: ${result.threadHandle} (${names})`;
   }
   return `Selected ${count} threads: ${result.threadHandle} (${names})`;
+}
+
+export function formatMarkerSelectResult(
+  result: WithContext<MarkerSelectResult>
+): string {
+  const threads = result.context.selectedThreads
+    .map(formatThreadAndProcess)
+    .join('; ');
+  return `Selected marker: ${formatSelectedMarker(result.marker, result.context)}
+Selected thread: ${result.threadHandle} (${threads})`;
 }
 
 function describeSourceMapLocation(sourceMap: SourceMapLocation): string {
