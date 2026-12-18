@@ -9,7 +9,7 @@ import { isNetworkMarker } from 'firefox-profiler/profile-logic/marker-data';
 import type { Store } from '../../types/store';
 import type { ThreadMap } from '../thread-map';
 import type { TimestampManager } from '../timestamps';
-import type { MarkerMap } from '../marker-map';
+import { getMarkerHandle } from '../marker-map';
 import type {
   ThreadPageLoadResult,
   PageLoadResourceEntry,
@@ -192,7 +192,6 @@ export function collectThreadPageLoad(
   store: Store,
   threadMap: ThreadMap,
   timestampManager: TimestampManager,
-  markerMap: MarkerMap,
   threadHandle?: string,
   options: { navigationIndex?: number; jankLimit?: number } = {}
 ): ThreadPageLoadResult {
@@ -368,7 +367,7 @@ export function collectThreadPageLoad(
           url: d.URI,
           durationMs: d.endTime - d.startTime,
           resourceType: classifyContentType(d.contentType),
-          markerHandle: markerMap.handleForMarker(threadIndexes, i),
+          markerHandle: getMarkerHandle(threadIndexes, i),
         });
       }
     } else if (
@@ -469,7 +468,7 @@ export function collectThreadPageLoad(
     return {
       startMs: jStart - navStart,
       durationMs: jEnd - jStart,
-      markerHandle: markerMap.handleForMarker(threadIndexes, i),
+      markerHandle: getMarkerHandle(threadIndexes, i),
       startHandle: timestampManager.nameForTimestamp(jStart),
       endHandle: timestampManager.nameForTimestamp(jEnd),
       topFunctions,
@@ -488,7 +487,7 @@ export function collectThreadPageLoad(
     milestones: nav.milestones.map((m) => ({
       name: m.name,
       timeMs: m.timeMs,
-      markerHandle: markerMap.handleForMarker(threadIndexes, m.markerIndex),
+      markerHandle: getMarkerHandle(threadIndexes, m.markerIndex),
     })),
     resourceCount,
     resourceAvgMs,

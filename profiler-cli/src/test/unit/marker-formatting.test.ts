@@ -52,7 +52,7 @@ function makeResult(
 
 function makeFlat(overrides: Partial<FlatMarkerItem> = {}): FlatMarkerItem {
   return {
-    handle: 'm-1',
+    handle: 'm-0-1',
     name: 'DOMEvent',
     label: 'DOMEvent',
     start: 100,
@@ -67,26 +67,26 @@ describe('formatThreadMarkersResult flat list mode', function () {
     const result = makeResult({
       filteredMarkerCount: 2,
       flatMarkers: [
-        makeFlat({ handle: 'm-1', name: 'DOMEvent', label: 'DOMEvent' }),
-        makeFlat({ handle: 'm-2', name: 'DOMEvent', label: 'DOMEvent' }),
+        makeFlat({ handle: 'm-0-1', name: 'DOMEvent', label: 'DOMEvent' }),
+        makeFlat({ handle: 'm-0-2', name: 'DOMEvent', label: 'DOMEvent' }),
       ],
     });
 
     const output = formatThreadMarkersResult(result);
     const markerLines = output
       .split('\n')
-      .filter((l) => l.includes('m-1') || l.includes('m-2'));
+      .filter((l) => l.includes('m-0-1') || l.includes('m-0-2'));
     expect(markerLines).toHaveLength(2);
   });
 
   it('shows handle and marker name on each line', function () {
     const result = makeResult({
       filteredMarkerCount: 1,
-      flatMarkers: [makeFlat({ handle: 'm-42', name: 'Paint' })],
+      flatMarkers: [makeFlat({ handle: 'm-0-42', name: 'Paint' })],
     });
 
     const output = formatThreadMarkersResult(result);
-    expect(output).toContain('m-42');
+    expect(output).toContain('m-0-42');
     expect(output).toContain('Paint');
   });
 
@@ -94,12 +94,12 @@ describe('formatThreadMarkersResult flat list mode', function () {
     const result = makeResult({
       filteredMarkerCount: 1,
       flatMarkers: [
-        makeFlat({ name: 'DOMEvent', label: 'click', handle: 'm-10' }),
+        makeFlat({ name: 'DOMEvent', label: 'click', handle: 'm-0-10' }),
       ],
     });
 
     const output = formatThreadMarkersResult(result);
-    const line = output.split('\n').find((l) => l.includes('m-10'))!;
+    const line = output.split('\n').find((l) => l.includes('m-0-10'))!;
     expect(line).toContain('click');
   });
 
@@ -107,12 +107,12 @@ describe('formatThreadMarkersResult flat list mode', function () {
     const result = makeResult({
       filteredMarkerCount: 1,
       flatMarkers: [
-        makeFlat({ name: 'Paint', label: 'Paint', handle: 'm-20' }),
+        makeFlat({ name: 'Paint', label: 'Paint', handle: 'm-0-20' }),
       ],
     });
 
     const output = formatThreadMarkersResult(result);
-    const line = output.split('\n').find((l) => l.includes('m-20'))!;
+    const line = output.split('\n').find((l) => l.includes('m-0-20'))!;
     // "Paint" appears once (as the name), not twice
     expect(line.indexOf('Paint')).toBe(line.lastIndexOf('Paint'));
   });
@@ -142,8 +142,8 @@ describe('formatThreadMarkersResult flat list mode', function () {
     const result = makeResult({
       filteredMarkerCount: 2,
       flatMarkers: [
-        makeFlat({ handle: 'm-1', hasStack: true }),
-        makeFlat({ handle: 'm-2', hasStack: false }),
+        makeFlat({ handle: 'm-0-1', hasStack: true }),
+        makeFlat({ handle: 'm-0-2', hasStack: false }),
       ],
     });
 
@@ -156,7 +156,10 @@ describe('formatThreadMarkersResult flat list mode', function () {
     const result = makeResult({
       totalMarkerCount: 100,
       filteredMarkerCount: 7183,
-      flatMarkers: [makeFlat({ handle: 'm-1' }), makeFlat({ handle: 'm-2' })],
+      flatMarkers: [
+        makeFlat({ handle: 'm-0-1' }),
+        makeFlat({ handle: 'm-0-2' }),
+      ],
     });
 
     const output = formatThreadMarkersResult(result);
@@ -168,7 +171,10 @@ describe('formatThreadMarkersResult flat list mode', function () {
   it('does not claim truncation when the whole list is shown', function () {
     const result = makeResult({
       filteredMarkerCount: 2,
-      flatMarkers: [makeFlat({ handle: 'm-1' }), makeFlat({ handle: 'm-2' })],
+      flatMarkers: [
+        makeFlat({ handle: 'm-0-1' }),
+        makeFlat({ handle: 'm-0-2' }),
+      ],
     });
 
     const output = formatThreadMarkersResult(result);
@@ -194,11 +200,11 @@ describe('formatThreadMarkersResult flat list mode', function () {
     const result = makeResult({
       context: { ...createContext(), rootRange: { start: 9.2, end: 3000 } },
       filteredMarkerCount: 1,
-      flatMarkers: [makeFlat({ handle: 'm-1', start: 549.34 })],
+      flatMarkers: [makeFlat({ handle: 'm-0-1', start: 549.34 })],
     });
 
     const output = formatThreadMarkersResult(result);
-    const line = output.split('\n').find((l) => l.includes('m-1'))!;
+    const line = output.split('\n').find((l) => l.includes('m-0-1'))!;
     expect(line).toContain('t=0.549s');
     expect(line).not.toContain('0.540s'); // 549.34 - 9.2, if subtracted twice
   });
@@ -247,7 +253,7 @@ function makeMarkerInfo(
     type: 'marker-info',
     threadHandle: 't-0',
     friendlyThreadName: 'GeckoMain',
-    markerHandle: 'm-1',
+    markerHandle: 'm-0-1',
     markerIndex: 0,
     name: 'DOMEvent',
     markerType: 'DOMEvent',
@@ -265,7 +271,7 @@ function makeMultiResult(
   return {
     context: createContext(),
     type: 'marker-info-multi',
-    requested: ['m-1'],
+    requested: ['m-0-1'],
     markers: [makeMarkerInfo()],
     errors: [],
     ...overrides,
@@ -313,7 +319,7 @@ describe.each([
         markerIndex: 0,
         threadHandle: 't-0',
         friendlyThreadName: 'GeckoMain',
-        markerHandle: 'm-1',
+        markerHandle: 'm-0-1',
         markerName: 'DOMEvent',
         stack: {
           capturedAt: start,
@@ -417,8 +423,8 @@ describe('formatProfileMarkersResult', function () {
         totalCount: 3,
         matchingThreadCount: 2,
         markers: [
-          makeProfileMarker({ handle: 'm-1', name: 'CompositorScreenshot' }),
-          makeProfileMarker({ handle: 'm-2', name: 'CompositorScreenshot' }),
+          makeProfileMarker({ handle: 'm-0-1', name: 'CompositorScreenshot' }),
+          makeProfileMarker({ handle: 'm-0-2', name: 'CompositorScreenshot' }),
         ],
         byThread: [
           {
@@ -442,8 +448,8 @@ describe('formatProfileMarkersResult', function () {
 
     expect(output).toContain('3 markers across 2 of 3 threads');
     // The thread handle precedes the marker handle on each row.
-    expect(output).toMatch(/t-90\s+m-1\s+CompositorScreenshot/);
-    expect(output).toMatch(/t-90\s+m-2\s+CompositorScreenshot/);
+    expect(output).toMatch(/t-90\s+m-0-1\s+CompositorScreenshot/);
+    expect(output).toMatch(/t-90\s+m-0-2\s+CompositorScreenshot/);
     // Rows were capped here (2 of 3), so the counts are flagged as exact.
     expect(output).toContain('Matches by thread (exact counts):');
     expect(output).toContain('GPU Process (gpu, pid 2446)');
@@ -592,7 +598,7 @@ describe('formatProfileMarkersResult', function () {
 
     // Every row already carries the thread handle, so the table adds nothing.
     expect(output).not.toContain('Matches by thread');
-    expect(output).toMatch(/t-90\s+m-1/);
+    expect(output).toMatch(/t-90\s+m-0-1/);
   });
 
   it('flags the breakdown counts as exact when the rows were capped', function () {
@@ -629,7 +635,7 @@ describe('formatProfileMarkersResult', function () {
       makeProfileMarkersResult({
         totalCount: 2,
         matchingThreadCount: 2,
-        markers: [makeProfileMarker(), makeProfileMarker({ handle: 'm-2' })],
+        markers: [makeProfileMarker(), makeProfileMarker({ handle: 'm-0-2' })],
         byThread: [
           { ...byThread[0], count: 1 },
           { ...byThread[1], count: 1 },
@@ -657,26 +663,26 @@ describe('formatMarkerInfoMultiResult', function () {
   it('prints one record per requested handle, in order', function () {
     const output = formatMarkerInfoMultiResult(
       makeMultiResult({
-        requested: ['m-2', 'm-1'],
+        requested: ['m-0-2', 'm-0-1'],
         markers: [
-          makeMarkerInfo({ markerHandle: 'm-2', name: 'Paint' }),
-          makeMarkerInfo({ markerHandle: 'm-1', name: 'DOMEvent' }),
+          makeMarkerInfo({ markerHandle: 'm-0-2', name: 'Paint' }),
+          makeMarkerInfo({ markerHandle: 'm-0-1', name: 'DOMEvent' }),
         ],
       })
     );
 
-    expect(output).toContain('[1/2] Marker m-2: Paint');
-    expect(output).toContain('[2/2] Marker m-1: DOMEvent');
-    expect(output.indexOf('m-2')).toBeLessThan(output.indexOf('m-1'));
+    expect(output).toContain('[1/2] Marker m-0-2: Paint');
+    expect(output).toContain('[2/2] Marker m-0-1: DOMEvent');
+    expect(output.indexOf('m-0-2')).toBeLessThan(output.indexOf('m-0-1'));
   });
 
   it('prints the session context header only once', function () {
     const output = formatMarkerInfoMultiResult(
       makeMultiResult({
-        requested: ['m-1', 'm-2'],
+        requested: ['m-0-1', 'm-0-2'],
         markers: [
-          makeMarkerInfo({ markerHandle: 'm-1' }),
-          makeMarkerInfo({ markerHandle: 'm-2' }),
+          makeMarkerInfo({ markerHandle: 'm-0-1' }),
+          makeMarkerInfo({ markerHandle: 'm-0-2' }),
         ],
       })
     );
@@ -690,10 +696,10 @@ describe('formatMarkerInfoMultiResult', function () {
   it('separates records with a rule', function () {
     const output = formatMarkerInfoMultiResult(
       makeMultiResult({
-        requested: ['m-1', 'm-2'],
+        requested: ['m-0-1', 'm-0-2'],
         markers: [
-          makeMarkerInfo({ markerHandle: 'm-1' }),
-          makeMarkerInfo({ markerHandle: 'm-2' }),
+          makeMarkerInfo({ markerHandle: 'm-0-1' }),
+          makeMarkerInfo({ markerHandle: 'm-0-2' }),
         ],
       })
     );
@@ -704,20 +710,22 @@ describe('formatMarkerInfoMultiResult', function () {
   it('reports an unresolved handle in place and keeps the others', function () {
     const output = formatMarkerInfoMultiResult(
       makeMultiResult({
-        requested: ['m-1', 'm-9999', 'm-2'],
+        requested: ['m-0-1', 'm-0-9999', 'm-0-2'],
         markers: [
-          makeMarkerInfo({ markerHandle: 'm-1' }),
-          makeMarkerInfo({ markerHandle: 'm-2' }),
+          makeMarkerInfo({ markerHandle: 'm-0-1' }),
+          makeMarkerInfo({ markerHandle: 'm-0-2' }),
         ],
-        errors: [{ markerHandle: 'm-9999', error: 'Unknown marker m-9999' }],
+        errors: [
+          { markerHandle: 'm-0-9999', error: 'Unknown marker m-0-9999' },
+        ],
       })
     );
 
-    expect(output).toContain('[1/3] Marker m-1: DOMEvent');
+    expect(output).toContain('[1/3] Marker m-0-1: DOMEvent');
     expect(output).toContain(
-      '[2/3] Marker m-9999: error: Unknown marker m-9999'
+      '[2/3] Marker m-0-9999: error: Unknown marker m-0-9999'
     );
-    expect(output).toContain('[3/3] Marker m-2: DOMEvent');
+    expect(output).toContain('[3/3] Marker m-0-2: DOMEvent');
     expect(output).toContain('1 of 3 requested markers was not found.');
   });
 
@@ -727,36 +735,16 @@ describe('formatMarkerInfoMultiResult', function () {
     expect(output).not.toContain('not found');
   });
 
-  it('warns when a range strayed into another thread', function () {
-    const output = formatMarkerInfoMultiResult(
-      makeMultiResult({
-        requested: ['m-1', 'm-2'],
-        markers: [
-          makeMarkerInfo({ markerHandle: 'm-1', threadHandle: 't-0' }),
-          makeMarkerInfo({ markerHandle: 'm-2', threadHandle: 't-1' }),
-        ],
-        rangeSpansThreadsWarning: {
-          ranges: ['m-1..m-2'],
-          threadHandles: ['t-0', 't-1'],
-        },
-      })
-    );
-
-    expect(output).toContain(
-      'Warning: the range m-1..m-2 covers markers in more than one thread (t-0, t-1)'
-    );
-  });
-
   // Mirrors the single-handle guard: `start` is already profile-start-relative,
   // so each record must use that time base. Needs a non-zero `rootRange.start`.
   it('renders record times without re-subtracting rootRange.start', function () {
     const output = formatMarkerInfoMultiResult(
       makeMultiResult({
         context: { ...createContext(), rootRange: { start: 9.2, end: 3000 } },
-        requested: ['m-1', 'm-2'],
+        requested: ['m-0-1', 'm-0-2'],
         markers: [
-          makeMarkerInfo({ markerHandle: 'm-1', start: 549.34 }),
-          makeMarkerInfo({ markerHandle: 'm-2', start: 700, end: 750 }),
+          makeMarkerInfo({ markerHandle: 'm-0-1', start: 549.34 }),
+          makeMarkerInfo({ markerHandle: 'm-0-2', start: 700, end: 750 }),
         ],
       })
     );
