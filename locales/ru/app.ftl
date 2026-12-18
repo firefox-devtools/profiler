@@ -721,6 +721,13 @@ MenuButtons--publish--cancel-upload = Отменить выгрузку
 MenuButtons--publish--message-something-went-wrong = Ой, что-то пошло не так при загрузке профиля.
 MenuButtons--publish--message-try-again = Попробовать снова
 MenuButtons--publish--save = Сохранить
+# The arrow button next to the Save button in the save panel. It opens a menu
+# with other file formats to save the profile in.
+MenuButtons--publish--save-formats-button =
+    .title = Сохранить в другом формате
+# A menu item that saves the profile as a gzipped JSON file instead of the
+# default format.
+MenuButtons--publish--save-as-json = Сохранить как JSON
 MenuButtons--publish--compressing = Сжатие…
 MenuButtons--publish--error-while-compressing = Ошибка при сжатии, попробуйте снять некоторые флажки, чтобы уменьшить размер профиля.
 

@@ -5,6 +5,7 @@ import esbuild from 'esbuild';
 import { chmodSync, copyFileSync, readFileSync } from 'fs';
 import { createRequire } from 'module';
 import { nodeBaseConfig } from './lib/esbuild-configs.mjs';
+import { noReactPlugin } from './lib/esbuild-plugins.mjs';
 
 const require = createRequire(import.meta.url);
 
@@ -34,6 +35,7 @@ const profilerCliConfig = {
     FORMAT_WORKER_PATH: JSON.stringify('/format.worker.js'),
   },
   external: [...nodeBaseConfig.external, 'gecko-profiler-demangle'],
+  plugins: [...nodeBaseConfig.plugins, noReactPlugin()],
 };
 
 async function build() {
@@ -52,4 +54,7 @@ async function build() {
   console.log('✅ profiler-cli build completed');
 }
 
-build().catch(console.error);
+build().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

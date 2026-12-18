@@ -10,4 +10,7 @@ async function buildPhoton() {
   console.log('✅ Photon build completed');
 }
 
-buildPhoton().catch(console.error);
+buildPhoton().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

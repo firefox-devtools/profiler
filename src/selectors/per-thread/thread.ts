@@ -4,8 +4,6 @@
 import { createSelector } from 'reselect';
 import memoize from 'memoize-immutable';
 import MixedTupleMap from 'mixedtuplemap';
-import * as React from 'react';
-import { Localized } from '@fluent/react';
 
 import * as Transforms from '../../profile-logic/transforms';
 import * as UrlState from '../url-state';
@@ -727,17 +725,6 @@ export function getThreadSelectorsWithMarkersPerThread(
       Transforms.getTransformLabelL10nIds
     );
 
-  const getLocalizedTransformLabels: Selector<React.ReactNode[]> =
-    createSelector(getTransformLabelL10nIds, (transformL10nIds) =>
-      transformL10nIds.map((transform) => (
-        <Localized
-          id={transform.l10nId}
-          vars={{ item: transform.item }}
-          key={transform.item}
-        ></Localized>
-      ))
-    );
-
   return {
     getTransformStack,
     getRangeAndTransformFilteredThread,
@@ -751,6 +738,5 @@ export function getThreadSelectorsWithMarkersPerThread(
     getHasFilteredCtssSamples,
     getHasPreviewFilteredCtssSamples,
     getTransformLabelL10nIds,
-    getLocalizedTransformLabels,
   };
 }

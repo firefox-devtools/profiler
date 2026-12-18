@@ -720,6 +720,13 @@ MenuButtons--publish--cancel-upload = Opladen annulearje
 MenuButtons--publish--message-something-went-wrong = Och heden, der is wat misgien by it opladen fan it profyl.
 MenuButtons--publish--message-try-again = Opnij probearje
 MenuButtons--publish--save = Bewarje
+# The arrow button next to the Save button in the save panel. It opens a menu
+# with other file formats to save the profile in.
+MenuButtons--publish--save-formats-button =
+    .title = Bewarje yn in oar formaat
+# A menu item that saves the profile as a gzipped JSON file instead of the
+# default format.
+MenuButtons--publish--save-as-json = Bewarje as JSON
 MenuButtons--publish--compressing = Komprimearje…
 MenuButtons--publish--error-while-compressing = Flater by it komprimearjen. Probearje guon seleksjefakjes út te skeakeljen om de profylgrutte te ferlytsjen.
 

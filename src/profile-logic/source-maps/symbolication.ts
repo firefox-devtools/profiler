@@ -744,6 +744,10 @@ function _probeExactName(
  *   identifier. For renamed params (`profile` -> `e`), the GLB lookup there
  *   returns the parameter name. Skip funcOffset and probe
  *   `nameMappingLocations` only.
+ *
+ * Class constructors:
+ *   Some minifiers (terser) name the mapping at funcOffset `constructor`.
+ *   Skip funcOffset and probe the class name in `nameMappingLocations` only.
  */
 function _resolveCompiledName(
   scope: FunctionScope,
@@ -799,6 +803,12 @@ function _resolveCompiledName(
     if (keyName !== null) {
       resolvedName = `${resolvedName}[${keyName}]`;
     }
+  }
+
+  // Without a resolvable class name, keep `constructor` instead of falling
+  // through to an anonymous `outer/<`.
+  if (resolvedName === null && scope.kind === 'constructor') {
+    resolvedName = 'constructor';
   }
 
   return resolvedName;
@@ -869,6 +879,9 @@ function _resolveAncestorSegment(
       name: scope.astName,
       contributesTo: scope.contributesTo,
     };
+  }
+  if (scope.kind === 'constructor') {
+    return { kind: 'named', name: 'constructor', contributesTo: false };
   }
   return { kind: 'anonymous' };
 }

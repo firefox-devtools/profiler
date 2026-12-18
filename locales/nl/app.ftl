@@ -720,6 +720,13 @@ MenuButtons--publish--cancel-upload = Uploaden annuleren
 MenuButtons--publish--message-something-went-wrong = O jee, er is iets misgegaan bij het uploaden van het profiel.
 MenuButtons--publish--message-try-again = Opnieuw proberen
 MenuButtons--publish--save = Opslaan
+# The arrow button next to the Save button in the save panel. It opens a menu
+# with other file formats to save the profile in.
+MenuButtons--publish--save-formats-button =
+    .title = Opslaan als ander formaat
+# A menu item that saves the profile as a gzipped JSON file instead of the
+# default format.
+MenuButtons--publish--save-as-json = Opslaan als JSON
 MenuButtons--publish--compressing = Comprimeren…
 MenuButtons--publish--error-while-compressing = Fout bij comprimeren. Probeer enkele selectievakjes uit te schakelen om de profielgrootte te verkleinen.
 

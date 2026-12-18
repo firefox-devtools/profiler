@@ -18,6 +18,12 @@ declare module 'devtools-reps' {
   export function maybeEscapePropertyName(name: string): string;
   export function getGripPreviewItems(grip: any): any[];
 
+  export { ValueSummaryReader } from 'devtools-reps/reps/value-summary-reader.mjs';
+}
+
+// Declare just the value-summary-reader.mjs module, so that profile-data.ts can
+// import it without the 'devtools-reps' root module, which pulls in React.
+declare module 'devtools-reps/reps/value-summary-reader.mjs' {
   type FilterValuesBufferResult = {
     valuesBuffer: ArrayBuffer;
     entryIndices: Array<number | null>;

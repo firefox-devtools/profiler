@@ -92,8 +92,8 @@ import {
 import { changeStoredProfileNameInDb } from 'firefox-profiler/app-logic/uploaded-profiles-db';
 import type { TabSlug } from '../app-logic/tabs-handling';
 import type { CallNodeInfo } from '../profile-logic/call-node-info';
-import type { SingleColumnSortState } from '../components/shared/TreeView';
-import { ColumnSortState } from '../components/shared/TreeView';
+import type { SingleColumnSortState } from 'firefox-profiler/utils/column-sort-state';
+import { ColumnSortState } from 'firefox-profiler/utils/column-sort-state';
 import {
   findCallNodePathToSelectAfterTransform,
   findFunctionToSelectAfterTransform,

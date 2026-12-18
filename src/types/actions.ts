@@ -37,7 +37,7 @@ import type { Transform, TransformStacksPerThread } from './transforms';
 import type { IndexIntoZipFileTable } from '../profile-logic/zip-files';
 import type { CallNodeInfo } from '../profile-logic/call-node-info';
 import type { FormatEdits } from '../profile-logic/js-format/types';
-import type { SingleColumnSortState } from '../components/shared/TreeView';
+import type { SingleColumnSortState } from 'firefox-profiler/utils/column-sort-state';
 import type { TabSlug } from '../app-logic/tabs-handling';
 import type {
   UrlState,
@@ -49,6 +49,7 @@ import type {
   TableViewOptions,
   DecodedInstruction,
   ProfileEncodingResult,
+  PublishProfileFormat,
 } from './state';
 import type { CssPixels, StartEndRange, Milliseconds } from './units';
 import type { BrowserConnectionStatus } from '../app-logic/browser-connection';
@@ -710,18 +711,21 @@ type PublishAction =
   | {
       readonly type: 'SANITIZED_PROFILE_ENCODING_STARTED';
       readonly mode: SharingMode;
+      readonly format: PublishProfileFormat;
       readonly sanitizedProfile: Profile;
       readonly encodingPromise: Promise<ProfileEncodingResult>;
     }
   | {
       readonly type: 'SANITIZED_PROFILE_ENCODING_COMPLETED';
       readonly mode: SharingMode;
+      readonly format: PublishProfileFormat;
       readonly sanitizedProfile: Profile;
       readonly profileData: Blob;
     }
   | {
       readonly type: 'SANITIZED_PROFILE_ENCODING_FAILED';
       readonly mode: SharingMode;
+      readonly format: PublishProfileFormat;
       readonly sanitizedProfile: Profile;
       readonly error: Error;
     }
