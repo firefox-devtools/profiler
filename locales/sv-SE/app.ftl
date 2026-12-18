@@ -715,6 +715,13 @@ MenuButtons--publish--cancel-upload = Avbryt uppladdning
 MenuButtons--publish--message-something-went-wrong = Hoppsan, något gick fel när du laddade upp profilen.
 MenuButtons--publish--message-try-again = Försök igen
 MenuButtons--publish--save = Spara
+# The arrow button next to the Save button in the save panel. It opens a menu
+# with other file formats to save the profile in.
+MenuButtons--publish--save-formats-button =
+    .title = Spara i ett annat format
+# A menu item that saves the profile as a gzipped JSON file instead of the
+# default format.
+MenuButtons--publish--save-as-json = Spara som JSON
 MenuButtons--publish--compressing = Komprimerar…
 MenuButtons--publish--error-while-compressing = Fel vid komprimering, försök avmarkera några kryssrutor för att minska profilstorleken.
 
