@@ -42,12 +42,13 @@ export class Root extends PureComponent<RootProps> {
                   {/* The ServiceWorkerManager is outside of the UrlManager so
                       that it listens to the service worker events while the
                       profile loads. */}
-                  <ServiceWorkerManager />
-                  <UrlManager>
-                    <ProfileLoader />
-                    <AppViewRouter />
-                    <WindowTitle />
-                  </UrlManager>
+                  <ServiceWorkerManager>
+                    <UrlManager>
+                      <ProfileLoader />
+                      <AppViewRouter />
+                      <WindowTitle />
+                    </UrlManager>
+                  </ServiceWorkerManager>
                 </DragAndDrop>
               </LocalizedErrorBoundary>
             </Localized>

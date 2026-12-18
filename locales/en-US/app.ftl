@@ -329,6 +329,11 @@ ErrorBoundary--report-error-on-github = Report the error on GitHub
 
 SettingsMenu--button =
     .title = Settings
+# The settings button shows a badge when the settings popup contains a notice
+# about a new version of the application. This title replaces the one above and
+# is also read by screen readers.
+SettingsMenu--button-with-update-notice =
+    .title = Settings (a new version of the application is available)
 SettingsMenu--docs = Documentation
 SettingsMenu--legal = Legal
 SettingsMenu--privacy = Privacy
@@ -1050,7 +1055,9 @@ Root--error-boundary-message =
 
 ## ServiceWorkerManager
 ## This is the component responsible for handling the service worker installation
-## and update. It appears at the top of the UI.
+## and update. Its notices about new versions appear in the settings popup,
+## opened from the cog icon in the top bar. The notice shown on the error page
+## appears at the top of the UI.
 
 ServiceWorkerManager--applying-button = Applying…
 ServiceWorkerManager--pending-button = Apply and reload
@@ -1062,9 +1069,6 @@ ServiceWorkerManager--new-version-is-ready =
     A new version of the application has been downloaded and is ready to use.
 ServiceWorkerManager--updating-after-error =
     A new version of the application is being installed. The page will reload automatically when it’s ready.
-ServiceWorkerManager--hide-notice-button =
-    .title = Hide the reload notice
-    .aria-label = Hide the reload notice
 
 ## StackSettings
 ## This is the settings component that is used in Call Tree, Flame Graph and Stack
