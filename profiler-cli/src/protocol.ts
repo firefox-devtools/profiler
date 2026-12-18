@@ -66,6 +66,8 @@ export type {
   MarkerInfoResult,
   MarkerInfoMultiResult,
   MarkerStackResult,
+  MarkerSelectResult,
+  SelectedMarkerSummary,
   StackTraceData,
   ProfileInfoResult,
   ProfileMetaResult,
@@ -113,6 +115,7 @@ import type {
   ThreadListResult,
   ThreadListOptions,
   MarkerStackResult,
+  MarkerSelectResult,
   MarkerInfoResult,
   MarkerInfoMultiResult,
   ProfileInfoResult,
@@ -223,7 +226,7 @@ export type ClientCommand =
   | {
       command: 'marker';
       subcommand: 'info' | 'select' | 'stack';
-      /** Single handle, for `stack`. */
+      /** Single handle, for `stack` and `select`. */
       marker?: string;
       /** Handle specs for `info`, e.g. ["m-0-42", "m-0-50..m-0-53"]. */
       markers?: string[];
@@ -320,6 +323,7 @@ export type CommandResult =
   | WithContext<ThreadInfoResult>
   | WithContext<ThreadListResult>
   | WithContext<MarkerStackResult>
+  | WithContext<MarkerSelectResult>
   | WithContext<MarkerInfoResult>
   | WithContext<MarkerInfoMultiResult>
   | WithContext<ProfileInfoResult>

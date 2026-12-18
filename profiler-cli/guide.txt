@@ -112,6 +112,7 @@ CORE WORKFLOW
     profiler-cli marker info m-0-1234 m-0-1240   Several markers in one call (one record per handle)
     profiler-cli marker info m-0-1234..m-0-1240  Inclusive range of marker indexes on one thread
     profiler-cli marker stack m-0-1234           Full stack trace at the time of a marker
+    profiler-cli marker select m-0-1234          Select a marker and its thread, shown by status
     profiler-cli screenshot list                 Screenshot frames of the view (m-T-N handles), by window
     profiler-cli screenshot save m-0-88 -o dir             Save a frame as an image file you can look at
     profiler-cli screenshot save --range m-0-500 -o dir    Every frame on screen during jank m-0-500

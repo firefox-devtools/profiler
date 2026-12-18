@@ -42,6 +42,7 @@ import { storeWithProfile } from '../../fixtures/stores';
 import { profilePublished } from 'firefox-profiler/actions/publish';
 import { triggerLoadingFromUrl } from 'firefox-profiler/actions/receive-profile';
 import { changeIncludeIdleSamples } from 'firefox-profiler/actions/profile-view';
+import { changeSelectedTab } from 'firefox-profiler/actions/app';
 import { mergeProfilesForDiffing } from 'firefox-profiler/profile-logic/merge-compare';
 import { stateFromLocation } from 'firefox-profiler/app-logic/url-handling';
 import { getFunctionHandle } from 'firefox-profiler/profile-query/function-map';
@@ -1788,6 +1789,73 @@ describe('ProfileQuerier', function () {
 
         await expect(querier.markerInfoMulti(['m-0-1..m-1-0'])).rejects.toThrow(
           'start and end must be on the same thread'
+        );
+      });
+
+      it('selects a marker and its thread', async function () {
+        const querier = await querierWithTwoThreads();
+        await querier.threadSelect('t-0');
+
+        const result = await querier.markerSelect('m-1-1');
+
+        expect(result.threadHandle).toBe('t-1');
+        expect(result.marker).toMatchObject({
+          markerHandle: 'm-1-1',
+          name: 'Delta',
+        });
+        const status = await querier.getStatus();
+        expect(status.selectedThreadHandle).toBe('t-1');
+        expect(status.selectedMarker?.markerHandle).toBe('m-1-1');
+      });
+
+      function publishedQuerierOnTab(tab: 'calltree' | 'marker-table') {
+        const profile = getProfileWithMarkers(
+          [['Alpha', 10, null, { type: 'tracing', category: 'Test' }]],
+          [['Gamma', 30, null, { type: 'tracing', category: 'Test' }]]
+        );
+        const store = storeWithProfile(profile);
+        store.dispatch(profilePublished('abc123', 'my profile', null));
+        store.dispatch(changeSelectedTab(tab));
+        return new ProfileQuerier(store, getProfileRootRange(store.getState()));
+      }
+
+      it('makes later permalinks open the marker chart with the marker selected', async function () {
+        const querier = publishedQuerierOnTab('calltree');
+
+        await querier.markerSelect('m-1-0');
+
+        const url = new URL((await querier.permalink()).url);
+        expect(url.pathname).toBe('/public/abc123/marker-chart/');
+        expect(url.searchParams.get('thread')).toBe('1');
+        expect(url.searchParams.get('marker')).toBe('0');
+      });
+
+      it('keeps the marker table when it is the selected tab', async function () {
+        const querier = publishedQuerierOnTab('marker-table');
+
+        await querier.markerSelect('m-1-0');
+
+        const url = new URL((await querier.permalink()).url);
+        expect(url.pathname).toBe('/public/abc123/marker-table/');
+        expect(url.searchParams.get('marker')).toBe('0');
+      });
+
+      it('refuses to select a marker outside the current view', async function () {
+        const querier = await querierWithTwoThreads();
+        await querier.pushViewRange('25ms,45ms');
+
+        await expect(querier.markerSelect('m-0-0')).rejects.toThrow(
+          'Marker m-0-0 is outside the current view'
+        );
+        const result = await querier.markerSelect('m-1-1');
+        expect(result.marker.name).toBe('Delta');
+      });
+
+      it('refuses to select a marker past the end of its thread', async function () {
+        const querier = await querierWithTwoThreads();
+
+        await expect(querier.markerSelect('m-1-2')).rejects.toThrow(
+          'Marker m-1-2 not found'
         );
       });
     });

@@ -36,14 +36,17 @@ import {
   getProfileSpecificState,
   getSymbolServerUrl,
   getDataSource,
+  getSelectedTab,
   getUrlState,
 } from 'firefox-profiler/selectors/url-state';
+import { changeSelectedTab } from 'firefox-profiler/actions/app';
 import { urlFromState } from 'firefox-profiler/app-logic/url-handling';
 import { shortenUrl } from 'firefox-profiler/utils/shorten-url';
 import {
   commitRange,
   popCommittedRanges,
   changeSelectedThreads,
+  changeSelectedMarker,
   changeCallTreeSearchString,
   changeCallTreeSummaryStrategy,
   changeIncludeIdleSamples,
@@ -67,7 +70,10 @@ import {
   basename,
   type EligibleSource,
 } from 'firefox-profiler/profile-logic/source-maps/matching';
-import { assertExhaustiveCheck } from 'firefox-profiler/utils/types';
+import {
+  assertExhaustiveCheck,
+  ensureExists,
+} from 'firefox-profiler/utils/types';
 import { encodeProfileForFilename } from 'firefox-profiler/profile-logic/profile-file-encoding';
 import {
   getFilenameStem,
@@ -148,6 +154,8 @@ import type {
   ThreadListOptions,
   ThreadListResult,
   MarkerStackResult,
+  MarkerSelectResult,
+  SelectedMarkerSummary,
   MarkerInfoResult,
   MarkerInfoMultiResult,
   ProfileInfoResult,
@@ -1403,7 +1411,7 @@ export class ProfileQuerier {
 
   private _describeSelectedMarker(
     state: ReturnType<Store['getState']>
-  ): StatusResult['selectedMarker'] {
+  ): SelectedMarkerSummary | undefined {
     const threadIndexes = getSelectedThreadIndexes(state);
     if (threadIndexes.size === 0) {
       return undefined;
@@ -1886,6 +1894,50 @@ export class ProfileQuerier {
       requested: handles,
       markers,
       errors,
+      context: this._getContext(),
+    };
+  }
+
+  /**
+   * Select a marker, as clicking it in the marker chart does. Its threads
+   * become the selected threads too, and the marker chart the selected tab
+   * unless a marker tab already is, so that the selection is visible in
+   * `status` and in permalinks.
+   */
+  async markerSelect(
+    markerHandle: string
+  ): Promise<WithContext<MarkerSelectResult>> {
+    const state = this._store.getState();
+    const { threadIndexes, markerIndex } = resolveMarkerHandle(
+      state,
+      markerHandle
+    );
+    if (
+      !getThreadSelectors(threadIndexes)
+        .getCommittedRangeFilteredMarkerIndexes(state)
+        .includes(markerIndex)
+    ) {
+      throw new Error(
+        `Marker ${markerHandle} is outside the current view. Run "zoom pop" or "zoom clear" to widen it.`
+      );
+    }
+
+    this._store.dispatch(changeSelectedThreads(threadIndexes));
+    this._store.dispatch(
+      changeSelectedMarker(getThreadsKey(threadIndexes), markerIndex)
+    );
+    const selectedTab = getSelectedTab(this._store.getState());
+    if (selectedTab !== 'marker-chart' && selectedTab !== 'marker-table') {
+      this._store.dispatch(changeSelectedTab('marker-chart'));
+    }
+
+    return {
+      type: 'marker-select',
+      threadHandle: this._threadMap.handleForThreadIndexes(threadIndexes),
+      marker: ensureExists(
+        this._describeSelectedMarker(this._store.getState()),
+        'The marker that was just selected should be described.'
+      ),
       context: this._getContext(),
     };
   }

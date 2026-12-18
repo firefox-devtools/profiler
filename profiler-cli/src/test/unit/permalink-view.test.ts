@@ -108,5 +108,12 @@ describe('permalinkViewForCommand', function () {
     expect(
       permalinkViewForCommand({ command: 'zoom', subcommand: 'pop' })
     ).toEqual({});
+    expect(
+      permalinkViewForCommand({
+        command: 'marker',
+        subcommand: 'select',
+        marker: 'm-0-4',
+      })
+    ).toEqual({});
   });
 });
