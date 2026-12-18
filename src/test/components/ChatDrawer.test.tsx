@@ -631,12 +631,14 @@ describe('ChatDrawer', function () {
     );
     expect(getSelectedThreadIndexes(store.getState())).toEqual(new Set([1]));
 
-    // Consecutive commands are collapsed to one line.
-    const group = ensureExists(
-      drawer.getByText(/^Ran \W?2\W? profiler commands$/).closest('details')
+    // Consecutive commands are collapsed to one line, which says that the
+    // thread select changed the view.
+    const groupSummary = drawer.getByText(
+      /^Ran \W?2\W? profiler commands and changed the view$/
     );
+    const group = ensureExists(groupSummary.closest('details'));
     expect(group.open).toBe(false);
-    fireFullClick(drawer.getByText(/^Ran \W?2\W? profiler commands$/));
+    fireFullClick(groupSummary);
     expect(group.open).toBe(true);
 
     const chip = ensureExists(
@@ -648,6 +650,7 @@ describe('ChatDrawer', function () {
     fireFullClick(drawer.getByText('pq thread select t-1'));
     expect(chip.open).toBe(true);
     expect(chip.querySelector('pre')).toHaveTextContent('DOM Worker');
+    expect(chip).toHaveTextContent('Changed the view: pq thread select t-1');
 
     const failedChip = drawer
       .getByText('pq thread select t-99')
@@ -655,6 +658,7 @@ describe('ChatDrawer', function () {
     expect(failedChip).toHaveClass('chatToolCallError');
     // Not only shown with colors.
     expect(failedChip).toHaveTextContent('Failed: pq thread select t-99');
+    expect(failedChip).not.toHaveTextContent('Changed the view');
     // A long command is cut off, so the full one is in the tooltip.
     expect(chip.querySelector('summary')).toHaveAttribute(
       'title',

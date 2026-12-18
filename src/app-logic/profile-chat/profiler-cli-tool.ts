@@ -50,3 +50,31 @@ export function getProfilerCliArgs(
     ? getProfilerCliArgsFromInput(input)
     : null;
 }
+
+// The profiler-cli commands that change what the user sees, by their first
+// words. `strategy` changes the view unless it lists the strategies.
+const VIEW_CHANGING_COMMANDS = [
+  'thread select',
+  'marker select',
+  'zoom push',
+  'zoom pop',
+  'zoom clear',
+  'filter push',
+  'filter pop',
+  'filter clear',
+];
+
+// The same commands, for the system prompt.
+export const VIEW_CHANGING_COMMANDS_DESCRIPTION =
+  'thread select, marker select, zoom push/pop/clear, filter push/pop/clear, strategy <name>';
+
+/**
+ * Whether a profiler-cli command line changes what the user sees.
+ */
+export function isViewChangingCommand(command: string): boolean {
+  const words = command.trim().split(/\s+/);
+  if (words[0] === 'strategy') {
+    return words.length > 1 && words[1] !== 'list' && !words[1].startsWith('-');
+  }
+  return VIEW_CHANGING_COMMANDS.includes(words.slice(0, 2).join(' '));
+}

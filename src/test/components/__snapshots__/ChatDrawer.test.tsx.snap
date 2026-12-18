@@ -59,7 +59,7 @@ exports[`ChatDrawer runs a turn, showing the commands and the answer 1`] = `
         class="chatToolCallSummary"
       >
         <span>
-          Ran ⁨2⁩ profiler commands
+          Ran ⁨2⁩ profiler commands and changed the view
         </span>
       </summary>
       <div
@@ -73,6 +73,12 @@ exports[`ChatDrawer runs a turn, showing the commands and the answer 1`] = `
             class="chatToolCallSummary"
             title="pq thread select t-1"
           >
+            <span
+              class="chatToolCallChangedView"
+            >
+              Changed the view:
+            </span>
+             
             <code>
               pq 
               thread select t-1

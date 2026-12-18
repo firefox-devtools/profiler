@@ -762,6 +762,19 @@ ChatTranscript--tool-group-done =
         [one] Ran { $count } profiler command
        *[other] Ran { $count } profiler commands
     }
+# Shown in place of the profiler commands that the AI model ran, when some of
+# them changed the view, for example the selected thread or the zoomed-in
+# range. It can be expanded to see the commands and their output.
+# Variables:
+#   $count (Number) - The number of commands, at least 2.
+ChatTranscript--tool-group-done-changed-view =
+    { $count ->
+        [one] Ran { $count } profiler command and changed the view
+       *[other] Ran { $count } profiler commands and changed the view
+    }
+# Shown before a profiler command that the AI model ran and that changed the
+# view, for example the selected thread or the zoomed-in range.
+ChatTranscript--tool-call-changed-view = Changed the view:
 # Shown before a profiler command that the AI model ran and that failed.
 ChatTranscript--tool-call-failed = Failed:
 # The tooltip of a thread handle, such as "t-3", in an answer of the AI model.

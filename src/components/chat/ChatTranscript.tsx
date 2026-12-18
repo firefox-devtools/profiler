@@ -12,6 +12,7 @@ import { assertExhaustiveCheck } from 'firefox-profiler/utils/types';
 import explicitConnect from 'firefox-profiler/utils/connect';
 import { showChatHandle } from 'firefox-profiler/actions/chat';
 import { parseChatHandle } from 'firefox-profiler/app-logic/profile-chat/handles';
+import { isViewChangingCommand } from 'firefox-profiler/app-logic/profile-chat/profiler-cli-tool';
 import type { ConnectedProps } from 'firefox-profiler/utils/connect';
 import type {
   ChatError,
@@ -599,6 +600,15 @@ function ChatErrorText({ error, preset }: ErrorProps) {
   }
 }
 
+// A command that failed didn't change anything, and a running one isn't done.
+function _hasChangedView(toolCall: ChatTranscriptToolCall): boolean {
+  return (
+    toolCall.result !== null &&
+    !toolCall.result.isError &&
+    isViewChangingCommand(toolCall.command)
+  );
+}
+
 function ChatSpinner() {
   return <span className="chatSpinner" aria-hidden="true" />;
 }
@@ -630,6 +640,13 @@ function ChatToolCallChip({
             </Localized>{' '}
           </>
         ) : null}
+        {_hasChangedView(toolCall) ? (
+          <>
+            <Localized id="ChatTranscript--tool-call-changed-view">
+              <span className="chatToolCallChangedView">Changed the view:</span>
+            </Localized>{' '}
+          </>
+        ) : null}
         <code>pq {command}</code>
       </summary>
       {result !== null ? (
@@ -650,29 +667,44 @@ function ChatToolCallGroup({
 }) {
   // The results of a round of commands all come at once, at its end.
   const isRunning = toolCalls.some((toolCall) => toolCall.result === null);
+  let summary;
+  if (isRunning) {
+    summary = (
+      <>
+        <ChatSpinner />
+        <Localized id="ChatTranscript--tool-group-running">
+          <span>Running profiler commands…</span>
+        </Localized>
+      </>
+    );
+  } else if (toolCalls.some(_hasChangedView)) {
+    summary = (
+      <Localized
+        id="ChatTranscript--tool-group-done-changed-view"
+        vars={{ count: toolCalls.length }}
+      >
+        <span>
+          Ran {toolCalls.length} profiler commands and changed the view
+        </span>
+      </Localized>
+    );
+  } else {
+    summary = (
+      <Localized
+        id="ChatTranscript--tool-group-done"
+        vars={{ count: toolCalls.length }}
+      >
+        <span>Ran {toolCalls.length} profiler commands</span>
+      </Localized>
+    );
+  }
   return (
     <details
       className={classNames('chatToolCallGroup', {
         chatToolCallRunning: isRunning,
       })}
     >
-      <summary className="chatToolCallSummary">
-        {isRunning ? (
-          <>
-            <ChatSpinner />
-            <Localized id="ChatTranscript--tool-group-running">
-              <span>Running profiler commands…</span>
-            </Localized>
-          </>
-        ) : (
-          <Localized
-            id="ChatTranscript--tool-group-done"
-            vars={{ count: toolCalls.length }}
-          >
-            <span>Ran {toolCalls.length} profiler commands</span>
-          </Localized>
-        )}
-      </summary>
+      <summary className="chatToolCallSummary">{summary}</summary>
       <div className="chatToolCallGroupList">
         {toolCalls.map((toolCall, index) => (
           <ChatToolCallChip key={index} toolCall={toolCall} />

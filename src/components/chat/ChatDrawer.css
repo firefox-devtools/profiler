@@ -22,6 +22,7 @@
   --internal-handle-hover-color: var(--blue-60);
   --internal-tool-background-color: var(--grey-20);
   --internal-error-foreground-color: var(--red-70);
+  --internal-changed-view-foreground-color: var(--blue-60);
   --internal-error-background-color: rgb(255 0 57 / 0.1);
 
   display: flex;
@@ -239,6 +240,11 @@
 
 /* The model often fixes a failed command right away, so failures are marked
  * without making them look like an error of the chat. */
+.chatToolCallChangedView {
+  color: var(--internal-changed-view-foreground-color);
+  font-weight: 600;
+}
+
 .chatToolCallFailed {
   color: var(--internal-error-foreground-color);
   font-weight: 600;
@@ -518,5 +524,6 @@
     --internal-dimmed-foreground-color: var(--grey-40);
     --internal-tool-background-color: var(--grey-70);
     --internal-error-foreground-color: var(--red-50);
+    --internal-changed-view-foreground-color: var(--blue-40);
   }
 }
