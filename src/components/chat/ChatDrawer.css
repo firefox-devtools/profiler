@@ -13,6 +13,7 @@
   --internal-close-icon: url(../../../res/img/svg/close-dark.svg);
   --internal-new-chat-icon: url(../../../res/img/svg/plus-dark.svg);
   --internal-settings-icon: url(../../../res/img/svg/cog-12.svg);
+  --internal-copy-icon: url(../../../res/img/svg/copy-dark.svg);
   --internal-dimmed-foreground-color: var(--grey-50);
 
   /* A light tint, so that the questions don't draw more attention than the
@@ -288,6 +289,40 @@
   }
 }
 
+/* Quiet, so that it doesn't compete with the answer above it. */
+.chatCopyButton {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 4px;
+  margin-top: -4px;
+  background: none;
+  color: var(--internal-dimmed-foreground-color);
+  font: inherit;
+  font-size: 11px;
+  gap: 4px;
+}
+
+.chatCopyButton::before {
+  width: 12px;
+  height: 12px;
+  background: var(--internal-copy-icon) no-repeat center / 12px;
+  content: '';
+  opacity: 0.7;
+}
+
+.chatCopyButton:hover {
+  background-color: var(--clickable-ghost-hover-background-color);
+  color: inherit;
+}
+
+.chatCopyButton:focus-visible {
+  box-shadow: 0 0 0 2px var(--focus-border-color);
+  outline: 0;
+}
+
 .chatActions {
   display: flex;
   gap: 6px;
@@ -479,6 +514,7 @@
     --internal-handle-hover-color: var(--blue-40);
     --internal-new-chat-icon: url(../../../res/img/svg/plus-light.svg);
     --internal-settings-icon: url(../../../res/img/svg/cog-light-12.svg);
+    --internal-copy-icon: url(../../../res/img/svg/copy-light.svg);
     --internal-dimmed-foreground-color: var(--grey-40);
     --internal-tool-background-color: var(--grey-70);
     --internal-error-foreground-color: var(--red-50);

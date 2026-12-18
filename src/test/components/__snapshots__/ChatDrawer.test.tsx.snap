@@ -125,6 +125,14 @@ exports[`ChatDrawer runs a turn, showing the commands and the answer 1`] = `
         </p>
       </div>
     </div>
+    <button
+      class="chatCopyButton"
+      type="button"
+    >
+      <span>
+        Copy
+      </span>
+    </button>
   </div>
   <div
     class="chatComposer"

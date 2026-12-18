@@ -776,6 +776,12 @@ ChatTranscript--function-handle =
 # model. Clicking it selects the marker in the marker chart or marker table.
 ChatTranscript--marker-handle =
     .title = Select this marker
+# A button after an answer of the AI model, which copies the answer as
+# markdown.
+ChatTranscript--copy-button = Copy
+# Shown in place of the label of the copy button for a moment, after the
+# answer was copied.
+ChatTranscript--copy-button-copied = Copied
 # A heading before the footnotes of an answer, only read by screen readers.
 ChatTranscript--footnotes-label = Footnotes
 ChatTranscript--notice-cancelled = Stopped.

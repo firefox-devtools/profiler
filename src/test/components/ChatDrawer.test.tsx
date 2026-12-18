@@ -3,6 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import { Provider } from 'react-redux';
+import copy from 'copy-to-clipboard';
 
 import { ProfileViewer } from 'firefox-profiler/components/app/ProfileViewer';
 import {
@@ -975,6 +976,34 @@ describe('ChatDrawer', function () {
     ).toBeInTheDocument();
   });
 
+  it('copies the text of an answer', async function () {
+    const { openChat, send } = setup({ apiKey: 'sk-ant-test' });
+    mockMessagesApi([
+      {
+        content: [
+          { type: 'text', text: 'Looking at the worker.' },
+          { type: 'tool_use', id: 'toolu_1', args: 'thread select t-1' },
+        ],
+        stopReason: 'tool_use',
+      },
+      {
+        content: [{ type: 'text', text: 'All samples are in **Ygc**.' }],
+        stopReason: 'end_turn',
+      },
+    ]);
+    openChat();
+    await send('What is the worker doing?');
+    await within(await screen.findByRole('log')).findByText('Ygc');
+
+    // A single button for the turn, after its last text.
+    const copyButton = screen.getByRole('button', { name: 'Copy' });
+    fireFullClick(copyButton);
+    expect(copy).toHaveBeenLastCalledWith(
+      'Looking at the worker.\n\nAll samples are in **Ygc**.'
+    );
+    expect(copyButton).toHaveTextContent('Copied');
+  });
+
   it('renders tables in the answer', async function () {
     const { openChat, send } = setup({ apiKey: 'sk-ant-test' });
     mockMessagesApi([
@@ -1049,7 +1078,10 @@ describe('ChatDrawer', function () {
     // Handles that don't exist in the profile, and the ones in links and code
     // blocks, stay as they are.
     expect(
-      transcript.getAllByRole('button').map((button) => button.textContent)
+      Array.from(
+        document.querySelectorAll('.chatHandle'),
+        (button) => button.textContent
+      )
     ).toEqual(['t-1', 'f-0', 'm-1-0']);
     expect(
       transcript.getByText(/not t-99, f-99999 or m-1-9/)

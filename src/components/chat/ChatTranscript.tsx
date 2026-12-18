@@ -7,6 +7,7 @@ import { Localized, useLocalization } from '@fluent/react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import classNames from 'classnames';
+import copy from 'copy-to-clipboard';
 import { assertExhaustiveCheck } from 'firefox-profiler/utils/types';
 import explicitConnect from 'firefox-profiler/utils/connect';
 import { showChatHandle } from 'firefox-profiler/actions/chat';
@@ -703,6 +704,75 @@ function _groupToolCalls(items: ChatTranscriptItem[]): TranscriptRow[] {
   return rows;
 }
 
+/**
+ * The text to copy for each answer, keyed by the row of its last text. It's
+ * all the model's text of a turn, so that the texts before its commands don't
+ * get their own button. The answer of a running turn isn't complete yet.
+ */
+function _getAnswerTexts(
+  rows: TranscriptRow[],
+  isTurnRunning: boolean
+): Map<number, string> {
+  const answers = new Map();
+  let texts: string[] = [];
+  let lastRowIndex = -1;
+  const endAnswer = () => {
+    if (texts.length > 0) {
+      answers.set(lastRowIndex, texts.join('\n\n'));
+    }
+    texts = [];
+  };
+  rows.forEach((row, rowIndex) => {
+    if (row.type !== 'item') {
+      return;
+    }
+    if (row.item.type === 'user') {
+      endAnswer();
+    } else {
+      texts.push(row.item.text);
+      lastRowIndex = rowIndex;
+    }
+  });
+  if (!isTurnRunning) {
+    endAnswer();
+  }
+  return answers;
+}
+
+// How long the copy button says that the answer was copied.
+const COPIED_LABEL_MS = 2000;
+
+/**
+ * Copies an answer as markdown, for example to paste it into a bug.
+ */
+function ChatCopyButton({ text }: { readonly text: string }) {
+  const [isCopied, setIsCopied] = React.useState(false);
+  React.useEffect(() => {
+    if (!isCopied) {
+      return undefined;
+    }
+    const timer = setTimeout(() => setIsCopied(false), COPIED_LABEL_MS);
+    return () => clearTimeout(timer);
+  }, [isCopied]);
+  const onClick = React.useCallback(() => {
+    copy(text);
+    setIsCopied(true);
+  }, [text]);
+  return (
+    <button type="button" className="chatCopyButton" onClick={onClick}>
+      {isCopied ? (
+        <Localized id="ChatTranscript--copy-button-copied">
+          <span>Copied</span>
+        </Localized>
+      ) : (
+        <Localized id="ChatTranscript--copy-button">
+          <span>Copy</span>
+        </Localized>
+      )}
+    </button>
+  );
+}
+
 export function ChatTranscript({
   items,
   preset,
@@ -726,6 +796,11 @@ export function ChatTranscript({
   );
   const scrollerRef = React.useRef<HTMLDivElement>(null);
   const rows = React.useMemo(() => _groupToolCalls(items), [items]);
+  const isTurnRunning = status === 'streaming' || status === 'running-tool';
+  const answerTexts = React.useMemo(
+    () => _getAnswerTexts(rows, isTurnRunning),
+    [rows, isTurnRunning]
+  );
   const isNearBottomRef = React.useRef(true);
 
   const onScroll = React.useCallback(() => {
@@ -752,7 +827,7 @@ export function ChatTranscript({
       role="log"
       // Screen readers announce the answer once it's complete instead of each
       // streamed update.
-      aria-busy={status === 'streaming' || status === 'running-tool'}
+      aria-busy={isTurnRunning}
     >
       {items.length === 0 ? (
         <>
@@ -788,12 +863,19 @@ export function ChatTranscript({
                 {item.text}
               </div>
             );
-          case 'assistant':
+          case 'assistant': {
+            const answerText = answerTexts.get(index);
             return (
-              <div key={index} className="chatMessage chatMessageAssistant">
-                <ChatMarkdown text={item.text} />
-              </div>
+              <React.Fragment key={index}>
+                <div className="chatMessage chatMessageAssistant">
+                  <ChatMarkdown text={item.text} />
+                </div>
+                {answerText === undefined ? null : (
+                  <ChatCopyButton text={answerText} />
+                )}
+              </React.Fragment>
             );
+          }
           default:
             throw assertExhaustiveCheck(item);
         }
