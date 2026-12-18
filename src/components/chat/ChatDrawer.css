@@ -288,6 +288,11 @@
   }
 }
 
+.chatActions {
+  display: flex;
+  gap: 6px;
+}
+
 .chatError {
   padding: 6px 8px;
   border-radius: 4px;

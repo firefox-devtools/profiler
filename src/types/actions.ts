@@ -875,6 +875,12 @@ type ChatAction =
       readonly conversationId: number;
     }
   | {
+      // Sent when a failed turn runs again on the conversation as it is,
+      // without a new message.
+      readonly type: 'CHAT_TURN_RETRIED';
+      readonly conversationId: number;
+    }
+  | {
       readonly type: 'CHAT_TURN_STARTED';
       readonly conversationId: number;
       // The user message, in the format of the conversation.

@@ -136,6 +136,14 @@ const chat: Reducer<ChatState> = (state = INITIAL_STATE, action) => {
         streamingText: '',
         draft: '',
       };
+    case 'CHAT_TURN_RETRIED':
+      return {
+        ...state,
+        status: 'streaming',
+        error: null,
+        notice: null,
+        streamingText: '',
+      };
     case 'CHAT_TURN_STARTED':
       return {
         ...state,

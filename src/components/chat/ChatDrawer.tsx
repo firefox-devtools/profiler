@@ -12,6 +12,7 @@ import {
   closeChat,
   forgetChatApiKey,
   resetChat,
+  retryChatTurn,
   saveChatProviderSettings,
   sendChatMessage,
   updateChatDraft,
@@ -65,6 +66,7 @@ type StateProps = {
 type DispatchProps = {
   readonly closeChat: typeof closeChat;
   readonly resetChat: typeof resetChat;
+  readonly retryChatTurn: typeof retryChatTurn;
   readonly forgetChatApiKey: typeof forgetChatApiKey;
   readonly saveChatProviderSettings: typeof saveChatProviderSettings;
   readonly sendChatMessage: typeof sendChatMessage;
@@ -120,6 +122,7 @@ class ChatDrawerImpl extends PureComponent<Props, State> {
       viewContext,
       closeChat,
       resetChat,
+      retryChatTurn,
       forgetChatApiKey,
       cancelChatTurn,
       updateChatDraft,
@@ -199,6 +202,7 @@ class ChatDrawerImpl extends PureComponent<Props, State> {
                 error={error}
                 suggestions={suggestions}
                 onSuggestionClick={this._onSend}
+                onRetry={retryChatTurn}
               />
               <ChatComposer
                 isTurnRunning={isTurnRunning}
@@ -237,6 +241,7 @@ export const ChatDrawer = explicitConnect<{}, StateProps, DispatchProps>({
   mapDispatchToProps: {
     closeChat,
     resetChat,
+    retryChatTurn,
     forgetChatApiKey,
     saveChatProviderSettings,
     sendChatMessage,

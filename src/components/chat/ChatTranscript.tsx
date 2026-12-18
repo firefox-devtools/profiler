@@ -32,6 +32,7 @@ type Props = {
   readonly error: ChatError | null;
   readonly suggestions: ChatSuggestion[];
   readonly onSuggestionClick: (text: string) => void;
+  readonly onRetry: () => void;
 };
 
 /**
@@ -429,6 +430,33 @@ function ChatNotice({ notice }: { readonly notice: ChatTurnOutcome }) {
   }
 }
 
+/**
+ * A button that does what a notice or an error asks the user to do.
+ */
+function ChatActionButton({
+  l10nId,
+  text,
+  onClick,
+}: {
+  readonly l10nId: string;
+  readonly text: string;
+  readonly onClick: () => void;
+}) {
+  return (
+    <div className="chatActions">
+      <Localized id={l10nId}>
+        <button
+          className="photon-button photon-button-micro"
+          type="button"
+          onClick={onClick}
+        >
+          {text}
+        </button>
+      </Localized>
+    </div>
+  );
+}
+
 type ErrorProps = {
   readonly error: ChatError;
   // The provider of the conversation, which the error came from.
@@ -436,9 +464,29 @@ type ErrorProps = {
   // Whether the error is shown in the settings form, where the key can be
   // changed right away.
   readonly isInSettings: boolean;
+  // Runs the failed turn again, or null where it can't be retried.
+  readonly onRetry: (() => void) | null;
 };
 
-export function ChatErrorMessage({ error, preset, isInSettings }: ErrorProps) {
+export function ChatErrorMessage(props: ErrorProps) {
+  const { error, onRetry } = props;
+  // Retrying doesn't help when the provider refuses the key or the model.
+  const canRetry = error.type !== 'auth' && error.type !== 'permission';
+  return (
+    <>
+      <ChatErrorText {...props} />
+      {canRetry && onRetry !== null ? (
+        <ChatActionButton
+          l10nId="ChatError--retry-button"
+          text="Retry"
+          onClick={onRetry}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function ChatErrorText({ error, preset, isInSettings }: ErrorProps) {
   switch (error.type) {
     case 'auth': {
       const rejected = (
@@ -634,6 +682,7 @@ export function ChatTranscript({
   error,
   suggestions,
   onSuggestionClick,
+  onRetry,
 }: Props) {
   const scrollerRef = React.useRef<HTMLDivElement>(null);
   const rows = React.useMemo(() => _groupToolCalls(items), [items]);
@@ -724,7 +773,12 @@ export function ChatTranscript({
       ) : null}
       {notice !== null ? <ChatNotice notice={notice} /> : null}
       {error !== null ? (
-        <ChatErrorMessage error={error} preset={preset} isInSettings={false} />
+        <ChatErrorMessage
+          error={error}
+          preset={preset}
+          isInSettings={false}
+          onRetry={onRetry}
+        />
       ) : null}
     </div>
   );

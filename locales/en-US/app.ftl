@@ -809,6 +809,8 @@ ChatError--connection-local-hint = Check that the server is running and allows r
 # Variables:
 #   $message (String) - The error message, in English.
 ChatError--other = Something went wrong: { $message }
+# A button after an error of the chat, which sends the failed request again.
+ChatError--retry-button = Retry
 
 ## MetaInfo panel
 ## These strings are used in the panel containing the meta information about

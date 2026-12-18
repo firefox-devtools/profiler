@@ -895,9 +895,35 @@ describe('ChatDrawer', function () {
 
     expect(await screen.findByText(/rejected the API key/)).toBeInTheDocument();
     expect(screen.getByText(/Open “Settings”/)).toBeInTheDocument();
+    // Sending the same key again wouldn't help.
+    expect(
+      screen.queryByRole('button', { name: 'Retry' })
+    ).not.toBeInTheDocument();
     fireFullClick(getDrawer().getByRole('button', { name: 'Settings' }));
     expect(screen.getByText(/rejected the API key/)).toBeInTheDocument();
     expect(screen.queryByText(/Open “Settings”/)).not.toBeInTheDocument();
+  });
+
+  it('retries a turn that failed', async function () {
+    const { openChat, send } = setup({ apiKey: 'sk-ant-test' });
+    mockMessagesApi([
+      () =>
+        new Response(
+          JSON.stringify({
+            type: 'error',
+            error: { type: 'api_error', message: 'Internal error' },
+          }),
+          { status: 400, headers: { 'content-type': 'application/json' } }
+        ),
+      { content: [{ type: 'text', text: 'Hello' }], stopReason: 'end_turn' },
+    ]);
+    openChat();
+    await send('Hi');
+
+    fireFullClick(await screen.findByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('Hello')).toBeInTheDocument();
+    expect(screen.queryByText(/Something went wrong/)).not.toBeInTheDocument();
+    expect(screen.getAllByText('Hi')).toHaveLength(1);
   });
 
   it('renders tables in the answer', async function () {

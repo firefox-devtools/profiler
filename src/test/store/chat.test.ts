@@ -8,6 +8,7 @@ import {
   forgetChatApiKey,
   openChat,
   resetChat,
+  retryChatTurn,
   saveChatProviderSettings,
   sendChatMessage,
   updateChatDraft,
@@ -305,6 +306,52 @@ describe('profile chat', function () {
     expect(getChatStatus(store.getState())).toBe('error');
     expect(getChatConversation(store.getState()).messages).toEqual([]);
     expect(getChatDraft(store.getState())).toBe('Hi');
+  });
+
+  it('retries a failed turn without sending its message again', async function () {
+    const store = setup();
+    const requests = mockMessagesApi([
+      () =>
+        new Response(
+          JSON.stringify({
+            type: 'error',
+            error: { type: 'api_error', message: 'Internal error' },
+          }),
+          { status: 400, headers: { 'content-type': 'application/json' } }
+        ),
+      { content: [{ type: 'text', text: 'Hello' }], stopReason: 'end_turn' },
+    ]);
+    await store.dispatch(sendChatMessage('Hi'));
+    expect(getChatStatus(store.getState())).toBe('error');
+    store.dispatch(updateChatDraft('Something else'));
+
+    await store.dispatch(retryChatTurn());
+    expect(requests[1].messages).toEqual(requests[0].messages);
+    expect(getChatError(store.getState())).toBeNull();
+    expect(getChatTranscript(store.getState())).toEqual([
+      { type: 'user', text: 'Hi' },
+      { type: 'assistant', text: 'Hello' },
+    ]);
+    expect(getChatDraft(store.getState())).toBe('Something else');
+  });
+
+  it('retries a turn that failed before it started by sending its message', async function () {
+    const store = setup();
+    jest
+      .spyOn(pqBrowserExecutor, 'getCurrentViewStatus')
+      .mockRejectedValueOnce(new Error('Loading failed'));
+    mockMessagesApi([
+      { content: [{ type: 'text', text: 'Hello' }], stopReason: 'end_turn' },
+    ]);
+    await store.dispatch(sendChatMessage('Hi'));
+    expect(getChatDraft(store.getState())).toBe('Hi');
+
+    await store.dispatch(retryChatTurn());
+    expect(getChatTranscript(store.getState())).toEqual([
+      { type: 'user', text: 'Hi' },
+      { type: 'assistant', text: 'Hello' },
+    ]);
+    expect(getChatDraft(store.getState())).toBe('');
   });
 
   it("doesn't stop the turn of another store", async function () {

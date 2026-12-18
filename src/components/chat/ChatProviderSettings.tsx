@@ -655,6 +655,7 @@ export function ChatProviderSettings({
           error={error}
           preset={selectedPreset}
           isInSettings={true}
+          onRetry={null}
         />
       ) : null}
       {info.hasSignIn && apiKey === '' ? (

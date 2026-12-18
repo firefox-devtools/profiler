@@ -22,6 +22,8 @@ import {
 } from 'firefox-profiler/app-logic/profile-chat/providers/types';
 import {
   getChatConversation,
+  getChatDraft,
+  getChatTranscript,
   getChatProviderPreset,
   getChatConversationId,
   getChatProviderBaseURL,
@@ -215,6 +217,33 @@ export function forgetChatApiKey(
  * profiler-cli commands it runs against the live store.
  */
 export function sendChatMessage(text: string): ThunkAction<Promise<void>> {
+  return _runChatTurn(text);
+}
+
+/**
+ * Run a failed turn again. When it failed after its message was added to the
+ * conversation, the conversation ends with that message or with the results of
+ * the model's commands, so the turn continues from there. Otherwise the
+ * message was put back in the message box, and it's sent again.
+ */
+export function retryChatTurn(): ThunkAction<Promise<void>> {
+  return async (dispatch, getState) => {
+    const transcript = getChatTranscript(getState());
+    const lastItem = transcript[transcript.length - 1];
+    if (lastItem !== undefined && lastItem.type !== 'assistant') {
+      await dispatch(_runChatTurn(null));
+      return;
+    }
+    const draft = getChatDraft(getState()).trim();
+    if (draft !== '') {
+      await dispatch(_runChatTurn(draft));
+    }
+  };
+}
+
+// `text` is the new user message, or null to continue the conversation as it
+// is.
+function _runChatTurn(text: string | null): ThunkAction<Promise<void>> {
   return async (dispatch, getState) => {
     const preset = getStoredProviderPreset();
     const settings = getStoredProviderSettings(preset);
@@ -248,7 +277,10 @@ export function sendChatMessage(text: string): ThunkAction<Promise<void>> {
     _currentTurns.set(getState, turn);
     // Before anything async, so that the turn shows as running and a second
     // send is ignored while the turn is prepared.
-    dispatch({ type: 'CHAT_MESSAGE_SENT', conversationId });
+    dispatch({
+      type: text === null ? 'CHAT_TURN_RETRIED' : 'CHAT_MESSAGE_SENT',
+      conversationId,
+    });
     let isMessageAdded = false;
     let flushTimer: ReturnType<typeof setTimeout> | null = null;
     const cancelStreamingText = () => {
@@ -275,22 +307,26 @@ export function sendChatMessage(text: string): ThunkAction<Promise<void>> {
         import('firefox-profiler/app-logic/profile-chat/pq-browser-executor'),
       ]);
 
-      const status = await executor.getCurrentViewStatus(store);
-      const userMessage = provider.makeUserMessage(
-        text,
-        buildViewContext(getState(), status)
-      );
-      dispatch({
-        type: 'CHAT_TURN_STARTED',
-        conversationId,
-        messages: wrap([userMessage]),
-      });
+      let turnHistory = history;
+      if (text !== null) {
+        const status = await executor.getCurrentViewStatus(store);
+        const userMessage = provider.makeUserMessage(
+          text,
+          buildViewContext(getState(), status)
+        );
+        dispatch({
+          type: 'CHAT_TURN_STARTED',
+          conversationId,
+          messages: wrap([userMessage]),
+        });
+        turnHistory = [...history, userMessage];
+      }
       isMessageAdded = true;
 
       let pendingText = '';
       return engine.runChatTurn({
         provider,
-        history: [...history, userMessage],
+        history: turnHistory,
         runTool: (args) => {
           if (controller.signal.aborted) {
             return Promise.resolve({
