@@ -500,6 +500,7 @@ MenuButtons--metaInfo--source-map-cancel = Vazgeç
 # Variable:
 #   $filename (String) - The bundle source the source map was applied to.
 MenuButtons--metaInfo--source-map-success = { $filename } için özgün kaynaklar çözümlendi.
+MenuButtons--metaInfo--source-map-error-invalid = Seçilen dosya geçerli bir kaynak eşlemesi değil.
 MenuButtons--metaInfo--cpu-model = İşlemci modeli:
 MenuButtons--metaInfo--cpu-cores = İşlemci çekirdekleri:
 MenuButtons--metaInfo--main-memory = Ana bellek:
