@@ -768,7 +768,8 @@ export function collectThreadMarkers(
       markerSchemaByName,
       categories,
       stringTable,
-      'tableLabel'
+      'tableLabel',
+      (time: Milliseconds) => formatTime(time - zeroAt)
     );
 
     // Generate thread handle for display
@@ -1052,7 +1053,8 @@ export function collectProfileMarkers(
         markerSchemaByName,
         categories,
         stringTable,
-        'tableLabel'
+        'tableLabel',
+        (time: Milliseconds) => formatTime(time - zeroAt)
       );
 
       for (const markerIndex of filteredIndexes) {
@@ -1361,18 +1363,42 @@ function truncateScreenshotDataUrl(
   return resolvedValue;
 }
 
+function hasTimeFormat(format: MarkerFormatType | undefined): boolean {
+  return (
+    format === 'time' ||
+    (typeof format === 'object' &&
+      format.type === 'table' &&
+      format.columns.some((column) => hasTimeFormat(column.type)))
+  );
+}
+
 /**
  * Payload values with the `time` format are raw profile timestamps. Make them
- * relative to the profile start.
+ * relative to the profile start, including `time` cells inside tables. Tables
+ * without a `time` column are returned as is, so their rows aren't copied.
  */
 function rebaseTimeValue(
   value: unknown,
   format: MarkerFormatType | undefined,
   zeroAt: Milliseconds
 ): unknown {
-  return format === 'time' && typeof value === 'number'
-    ? value - zeroAt
-    : value;
+  if (format === 'time' && typeof value === 'number') {
+    return value - zeroAt;
+  }
+  if (
+    typeof format === 'object' &&
+    format.type === 'table' &&
+    hasTimeFormat(format) &&
+    Array.isArray(value)
+  ) {
+    const { columns } = format;
+    return value.map((row) =>
+      Array.isArray(row)
+        ? row.map((cell, i) => rebaseTimeValue(cell, columns[i]?.type, zeroAt))
+        : row
+    );
+  }
+  return value;
 }
 
 function collectMarkerData(
@@ -1434,10 +1460,20 @@ export function collectMarkerInfo(
   const threadHandleDisplay = threadMap.handleForThreadIndexes(threadIndexes);
   const zeroAt = getZeroAt(state);
 
-  // The memoized selector, not a bare getLabelGetter: this runs once per
-  // marker, and building the getter parses every schema in the profile.
-  const tooltipLabel =
-    threadSelectors.getMarkerTooltipLabelGetter(state)(markerIndex);
+  const formatTime = createViewTimestampFormatter(getCommittedRange(state));
+  const schema = marker.data ? markerSchemaByName[marker.data.type] : undefined;
+
+  // Not the memoized selector: it formats times for the web UI. Building a
+  // getter parses every schema it is given, so only pass this marker's one.
+  const tooltipLabel = getLabelGetter(
+    () => marker,
+    schema ? [schema] : [],
+    markerSchemaByName,
+    categories,
+    stringTable,
+    'tooltipLabel',
+    (time: Milliseconds) => formatTime(time - zeroAt)
+  )(markerIndex);
 
   // Collect marker fields
   const fields = collectMarkerFields(
@@ -1446,17 +1482,12 @@ export function collectMarkerInfo(
     computeStringIndexMarkerFieldsByDataType(getMarkerSchema(state)),
     stringTable,
     zeroAt,
-    createViewTimestampFormatter(getCommittedRange(state))
+    formatTime
   );
-  let schemaInfo: MarkerInfoResult['schema'];
-
-  if (marker.data) {
-    // Include schema description if available
-    const schema = markerSchemaByName[marker.data.type];
-    if (schema?.description) {
-      schemaInfo = { description: schema.description };
-    }
-  }
+  // Include schema description if available
+  const schemaInfo: MarkerInfoResult['schema'] = schema?.description
+    ? { description: schema.description }
+    : undefined;
 
   // Collect stack trace if available (truncated to 20 frames)
   let stack: StackTraceData | undefined;
