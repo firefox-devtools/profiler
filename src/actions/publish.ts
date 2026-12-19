@@ -22,7 +22,7 @@ import {
   getPublishState,
   getShareableSources,
 } from 'firefox-profiler/selectors/publish';
-import { fetchSourceCode } from './code';
+import { fetchSourceCodesInBulk } from './code';
 import {
   findNarrowestNonEmptyPreset,
   findNarrowestPresetWithAnyOf,
@@ -517,9 +517,6 @@ type SourceCodeFetchResult = {
   wasCancelled: boolean;
 };
 
-// How many source files to fetch at once.
-const SOURCE_CODE_FETCH_CONCURRENCY = 6;
-
 /**
  * Fetch the picked source files whose contents we don't have yet into the
  * source code cache, so that the shared profile can carry them. This runs
@@ -555,33 +552,22 @@ export function fetchSourceFilesToShare(
         totalCount: roundSourceIndexes.length,
       });
 
-      let completedCount = 0;
-      let nextIndex = 0;
-
-      const fetchOne = async (sourceIndex: IndexIntoSourceTable) => {
-        // The outcome goes into the cache even after a cancellation, so that
-        // the source view doesn't show the file as loading forever.
-        await dispatch(fetchSourceCode(sourceIndex, archiveCache));
-        if (!isCancelled()) {
-          completedCount++;
-          dispatch({
-            type: 'SOURCE_CODE_FETCH_PROGRESS',
-            mode,
-            completedCount,
-          });
-        }
-      };
-
-      const worker = async () => {
-        while (nextIndex < roundSourceIndexes.length && !isCancelled()) {
-          await fetchOne(roundSourceIndexes[nextIndex++]);
-        }
-      };
-      const workerCount = Math.min(
-        SOURCE_CODE_FETCH_CONCURRENCY,
-        roundSourceIndexes.length
+      await dispatch(
+        fetchSourceCodesInBulk(
+          roundSourceIndexes,
+          archiveCache,
+          isCancelled,
+          (completedCount) => {
+            if (!isCancelled()) {
+              dispatch({
+                type: 'SOURCE_CODE_FETCH_PROGRESS',
+                mode,
+                completedCount,
+              });
+            }
+          }
+        )
       );
-      await Promise.all(Array.from({ length: workerCount }, worker));
 
       sourceIndexes = Array.from(
         getSourceFilesToFetch(getState(), mode)
