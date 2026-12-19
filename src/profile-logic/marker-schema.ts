@@ -289,7 +289,9 @@ export function parseLabel(
   markerSchema: MarkerSchema,
   categories: CategoryList,
   stringTable: StringTable,
-  label: string
+  label: string,
+  // Formats the values of 'time' fields.
+  formatTime?: (time: Milliseconds) => string
 ): (marker: Marker) => string {
   // Split the label on the "{key}" capture groups.
   // Each (zero-indexed) even entry will be a raw string label.
@@ -435,7 +437,10 @@ export function parseLabel(
                 markerSchema.name,
                 format,
                 value,
-                stringTable
+                stringTable,
+                undefined,
+                undefined,
+                formatTime
               )
             : value;
         };
@@ -482,7 +487,9 @@ export function getLabelGetter(
   _markerSchemaByName: MarkerSchemaByName,
   categoryList: CategoryList,
   stringTable: StringTable,
-  labelKey: LabelKey
+  labelKey: LabelKey,
+  // Formats the values of 'time' fields.
+  formatTime?: (time: Milliseconds) => string
 ): (markerIndex: MarkerIndex) => string {
   // Build up a list of label functions, that are tied to the schema name.
   const labelFns: Map<string, (marker: Marker) => string> = new Map();
@@ -510,7 +517,7 @@ export function getLabelGetter(
     if (labelString) {
       labelFns.set(
         schema.name,
-        parseLabel(schema, categoryList, stringTable, labelString)
+        parseLabel(schema, categoryList, stringTable, labelString, formatTime)
       );
     }
   }

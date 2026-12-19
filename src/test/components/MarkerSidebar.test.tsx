@@ -3,12 +3,19 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 import { Provider } from 'react-redux';
 
-import { render, act } from 'firefox-profiler/test/fixtures/testing-library';
+import {
+  render,
+  screen,
+  act,
+} from 'firefox-profiler/test/fixtures/testing-library';
 import { MarkerSidebar } from '../../components/sidebar/MarkerSidebar';
 import { changeSelectedMarker } from '../../actions/profile-view';
 
 import { storeWithProfile } from '../fixtures/stores';
-import { getMarkerTableProfile } from '../fixtures/profiles/processed-profile';
+import {
+  getMarkerTableProfile,
+  getProfileWithMarkers,
+} from '../fixtures/profiles/processed-profile';
 
 describe('MarkerSidebar', function () {
   function setup() {
@@ -42,5 +49,42 @@ describe('MarkerSidebar', function () {
     });
 
     expect(container.firstChild).toMatchSnapshot();
+  });
+
+  it('shows marker schema time fields relative to the profile start', () => {
+    const profile = getProfileWithMarkers([
+      [
+        'Custom',
+        1000,
+        null,
+        { type: 'Custom', happenedAt: 1005, took: 5 } as any,
+      ],
+    ]);
+    profile.meta.markerSchema = [
+      ...profile.meta.markerSchema,
+      {
+        name: 'Custom',
+        display: ['marker-table'],
+        fields: [
+          { key: 'happenedAt', label: 'Happened at', format: 'time' },
+          { key: 'took', label: 'Took', format: 'duration' },
+        ],
+      },
+    ];
+    const store = storeWithProfile(profile);
+    render(
+      <Provider store={store}>
+        <MarkerSidebar />
+      </Provider>
+    );
+
+    act(() => {
+      store.dispatch(changeSelectedMarker(0, 0));
+    });
+
+    expect(screen.getByText('Happened at:').nextSibling).toHaveTextContent(
+      '5ms'
+    );
+    expect(screen.getByText('Took:').nextSibling).toHaveTextContent('5ms');
   });
 });

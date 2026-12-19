@@ -1481,4 +1481,42 @@ describe('TooltipMarker', function () {
       expect(getMarkersSearchString(store.getState())).toBe('Reflow');
     });
   });
+
+  it('shows marker schema time fields relative to the profile start', () => {
+    const profile = getProfileWithMarkers([
+      [
+        'Custom',
+        1000,
+        null,
+        { type: 'Custom', happenedAt: 1005, took: 5 } as any,
+      ],
+    ]);
+    profile.meta.markerSchema = [
+      ...profile.meta.markerSchema,
+      {
+        name: 'Custom',
+        display: ['marker-table'],
+        fields: [
+          { key: 'happenedAt', label: 'Happened at', format: 'time' },
+          { key: 'took', label: 'Took', format: 'duration' },
+        ],
+      },
+    ];
+    const store = storeWithProfile(profile);
+    const getMarker = selectedThreadSelectors.getMarkerGetter(store.getState());
+
+    render(
+      <Provider store={store}>
+        <TooltipMarker
+          markerIndex={0}
+          marker={getMarker(0)}
+          threadsKey={0}
+          restrictHeightWidth={true}
+        />
+      </Provider>
+    );
+
+    expect(getValueForProperty('Happened at')).toBe('5ms');
+    expect(getValueForProperty('Took')).toBe('5ms');
+  });
 });

@@ -768,7 +768,8 @@ export function collectThreadMarkers(
       markerSchemaByName,
       categories,
       stringTable,
-      'tableLabel'
+      'tableLabel',
+      (time: Milliseconds) => formatTime(time - zeroAt)
     );
 
     // Generate thread handle for display
@@ -1052,7 +1053,8 @@ export function collectProfileMarkers(
         markerSchemaByName,
         categories,
         stringTable,
-        'tableLabel'
+        'tableLabel',
+        (time: Milliseconds) => formatTime(time - zeroAt)
       );
 
       for (const markerIndex of filteredIndexes) {
