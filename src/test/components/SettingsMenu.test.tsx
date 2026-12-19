@@ -6,6 +6,8 @@ import fs from 'fs';
 import { Provider } from 'react-redux';
 import { SettingsMenu } from 'firefox-profiler/components/app/SettingsMenu';
 import { AppLocalizationProvider } from 'firefox-profiler/components/app/AppLocalizationProvider';
+import { AppUpdateContext } from 'firefox-profiler/contexts/AppUpdateContext';
+import type { AppUpdateContextType } from 'firefox-profiler/contexts/AppUpdateContext';
 
 import { blankStore } from 'firefox-profiler/test/fixtures/stores';
 import { fireFullClick } from 'firefox-profiler/test/fixtures/utils';
@@ -33,13 +35,18 @@ afterEach(function () {
   localStorage.clear();
 });
 
-function setup() {
+function setup(appUpdate?: AppUpdateContextType) {
   const store = blankStore();
+  const settingsMenu = appUpdate ? (
+    <AppUpdateContext.Provider value={appUpdate}>
+      <SettingsMenu />
+    </AppUpdateContext.Provider>
+  ) : (
+    <SettingsMenu />
+  );
   return render(
     <Provider store={store}>
-      <AppLocalizationProvider>
-        <SettingsMenu />
-      </AppLocalizationProvider>
+      <AppLocalizationProvider>{settingsMenu}</AppLocalizationProvider>
     </Provider>
   );
 }
@@ -107,4 +114,29 @@ it('uses the previously requested locale at startup', async () => {
     name: 'Français',
   })) as any;
   expect(option.selected).toBeTrue();
+});
+
+it('shows the update notice and a badge when a new version is ready', async () => {
+  const applyUpdate = jest.fn();
+  const { container } = setup({
+    notice: { kind: 'new-version-ready', action: 'apply' },
+    applyUpdate,
+    reloadPage: jest.fn(),
+  });
+  expect(
+    await screen.findByRole('button', { name: /new version/ })
+  ).toBeInTheDocument();
+  expect(container.querySelector('.settingsMenuUpdateBadge')).not.toBe(null);
+
+  await openMenu();
+  expect(screen.getByText(/ready to use/)).toBeInTheDocument();
+  fireFullClick(screen.getByRole('button', { name: 'Apply and reload' }));
+  expect(applyUpdate).toHaveBeenCalled();
+});
+
+it('has no update notice and no badge by default', async () => {
+  const { container } = setup();
+  await openMenu();
+  expect(container.querySelector('.settingsMenuUpdateBadge')).toBe(null);
+  expect(screen.queryByText(/new version/)).not.toBeInTheDocument();
 });

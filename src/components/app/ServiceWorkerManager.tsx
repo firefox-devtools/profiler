@@ -1,9 +1,11 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+import * as React from 'react';
 import { PureComponent } from 'react';
 import { Localized } from '@fluent/react';
 import { Workbox } from 'workbox-window';
+import memoize from 'memoize-one';
 
 import { isLocalURL } from 'firefox-profiler/utils/url';
 import explicitConnect from 'firefox-profiler/utils/connect';
@@ -14,6 +16,12 @@ import {
 } from 'firefox-profiler/selectors/url-state';
 import { getView, getUrlSetupPhase } from 'firefox-profiler/selectors/app';
 import { getSymbolicationStatus } from 'firefox-profiler/selectors/profile';
+import { AppUpdateContext } from 'firefox-profiler/contexts/AppUpdateContext';
+import type {
+  AppUpdateAction,
+  AppUpdateContextType,
+  AppUpdateNotice,
+} from 'firefox-profiler/contexts/AppUpdateContext';
 import type {
   State as AppState,
   DataSource,
@@ -33,12 +41,16 @@ type StateProps = {
   readonly symbolicationStatus: SymbolicationStatus;
   readonly urlSetupPhase: UrlSetupPhase;
 };
-type Props = ConnectedProps<{}, StateProps, {}>;
+type OwnProps = {
+  readonly children: React.ReactNode;
+};
+type Props = ConnectedProps<OwnProps, StateProps, {}>;
 
 type InstallStatus = 'pending' | 'activating' | 'controlling' | 'idle';
 type State = {
   installStatus: InstallStatus;
-  isNoticeDisplayed: boolean;
+  // True once a new version has been downloaded.
+  hasNewVersion: boolean;
   updatedWhileNotReady: boolean;
   // True while the browser downloads the assets of a new version, after a
   // previous version was already installed.
@@ -46,10 +58,11 @@ type State = {
 };
 
 /**
- * This component is responsible for installing and updating the service worker,
- * possibly displaying an information notice for the user to switch to the new
- * service worker and reload the page whenever a new version is ready and we're
- * in a state that would accept a reload.
+ * This component is responsible for installing and updating the service worker.
+ * When a new version is ready and we're in a state that would accept a reload,
+ * it provides an AppUpdateContext notice to its descendants. The settings menu
+ * shows this notice, so that the user can switch to the new service worker and
+ * reload the page.
  *
  * Here are some assumptions:
  * - The browser checks for an update (in background) only when registering the
@@ -87,7 +100,7 @@ type State = {
 class ServiceWorkerManagerImpl extends PureComponent<Props, State> {
   override state: State = {
     installStatus: 'idle',
-    isNoticeDisplayed: false,
+    hasNewVersion: false,
     updatedWhileNotReady: false,
     isUpdateInstalling: false,
   };
@@ -134,7 +147,7 @@ class ServiceWorkerManagerImpl extends PureComponent<Props, State> {
       event.sw?.postMessage({ type: 'CACHE_ASSETS' });
       this.setState({
         installStatus: 'pending',
-        isNoticeDisplayed: true,
+        hasNewVersion: true,
         isUpdateInstalling: false,
       });
     });
@@ -346,165 +359,189 @@ class ServiceWorkerManagerImpl extends PureComponent<Props, State> {
     window.location.reload();
   };
 
-  _onCloseNotice = () => {
-    this.setState({ isNoticeDisplayed: false });
-  };
-
-  renderButton() {
+  _getAction(): AppUpdateAction | null {
+    if (!this._canUpdateServiceWorker()) {
+      return null;
+    }
     const { installStatus } = this.state;
-
     switch (installStatus) {
-      case 'activating':
-        return (
-          <Localized id="ServiceWorkerManager--applying-button">
-            <button
-              className="photon-button photon-button-micro photon-message-bar-action-button"
-              type="button"
-            >
-              Applying…
-            </button>
-          </Localized>
-        );
-      case 'idle':
-        throw new Error(
-          `We tried to render the notice's button but because we're in status 'idle', there should be no notice.`
-        );
       case 'pending':
-        return (
-          <Localized id="ServiceWorkerManager--pending-button">
-            <button
-              className="photon-button photon-button-micro photon-message-bar-action-button"
-              type="button"
-              onClick={this.applyServiceWorkerUpdate}
-            >
-              Apply and reload
-            </button>
-          </Localized>
-        );
+        return 'apply';
+      case 'activating':
+        return 'applying';
       case 'controlling':
         // Another tab applied the new service worker.
-        return (
-          <Localized id="ServiceWorkerManager--installed-button">
-            <button
-              className="photon-button photon-button-micro photon-message-bar-action-button"
-              type="button"
-              onClick={this.reloadPage}
-            >
-              Reload the application
-            </button>
-          </Localized>
-        );
+        return 'reload';
+      case 'idle':
+        return null;
       default:
-        throw assertExhaustiveCheck(installStatus as never);
+        throw assertExhaustiveCheck(installStatus);
     }
   }
 
-  override render() {
-    const {
-      isNoticeDisplayed,
-      updatedWhileNotReady,
-      isUpdateInstalling,
-      installStatus,
-    } = this.state;
-
-    if (
-      this._shouldUpdateBecauseOfError() &&
-      (isUpdateInstalling || installStatus !== 'idle')
-    ) {
-      // Tell the user that the error page will go away on its own, so that
-      // they don't reload manually. A manual reload keeps the old version.
-      return (
-        <div className="serviceworker-ready-notice-wrapper">
-          {/* We use the wrapper to horizontally center the notice */}
-          <div className="photon-message-bar serviceworker-ready-notice">
-            <div className="photon-message-bar-inner-content">
-              <div className="photon-message-bar-inner-text">
-                <Localized id="ServiceWorkerManager--updating-after-error">
-                  A new version of the application is being installed. The page
-                  will reload automatically when it’s ready.
-                </Localized>
-              </div>
-            </div>
-          </div>
-        </div>
-      );
-    }
-
-    if (!isNoticeDisplayed) {
+  _getNotice(): AppUpdateNotice | null {
+    const { hasNewVersion, updatedWhileNotReady } = this.state;
+    if (!hasNewVersion) {
       return null;
     }
 
+    const action = this._getAction();
     if (updatedWhileNotReady) {
       // The user updated the service worker from another tab, before this tab
       // was fully loaded. There may be problems if we need to load some
       // resources, for example the demangling wasm module.
-      return (
-        <div className="serviceworker-ready-notice-wrapper">
-          {/* We use the wrapper to horizontally center the notice */}
-          <div className="photon-message-bar photon-message-bar-warning serviceworker-ready-notice">
-            <div className="photon-message-bar-inner-content">
-              <div className="photon-message-bar-inner-text">
-                <Localized id="ServiceWorkerManager--updated-while-not-ready">
-                  A new version of the application was applied before this page
-                  was fully loaded. You might see malfunctions.
-                </Localized>
-              </div>
-              {this._canUpdateServiceWorker() ? this.renderButton() : null}
-            </div>
-            <Localized
-              id="ServiceWorkerManager--hide-notice-button"
-              attrs={{ 'aria-label': true, title: true }}
-            >
-              <button
-                aria-label="Hide the reload notice"
-                title="Hide the reload notice"
-                className="photon-button photon-message-bar-close-button"
-                type="button"
-                onClick={this._onCloseNotice}
-              />
-            </Localized>
-          </div>
-        </div>
-      );
+      return { kind: 'updated-while-not-ready', action };
     }
 
-    if (!this._canUpdateServiceWorker()) {
+    if (action === null) {
       // The state in the current tab shows that we're not ready to update.
       return null;
     }
+    return { kind: 'new-version-ready', action };
+  }
 
+  // The context value needs a stable identity, so that the consumers don't
+  // rerender needlessly.
+  _getContextValue = memoize(
+    (
+      kind: AppUpdateNotice['kind'] | null,
+      action: AppUpdateAction | null
+    ): AppUpdateContextType => ({
+      notice: kind === null ? null : { kind, action },
+      applyUpdate: this.applyServiceWorkerUpdate,
+      reloadPage: this.reloadPage,
+    })
+  );
+
+  _renderUpdatingAfterErrorNotice() {
+    const { isUpdateInstalling, installStatus } = this.state;
+
+    if (
+      !this._shouldUpdateBecauseOfError() ||
+      (!isUpdateInstalling && installStatus === 'idle')
+    ) {
+      return null;
+    }
+
+    // Tell the user that the error page will go away on its own, so that
+    // they don't reload manually. A manual reload keeps the old version.
     return (
       <div className="serviceworker-ready-notice-wrapper">
         {/* We use the wrapper to horizontally center the notice */}
         <div className="photon-message-bar serviceworker-ready-notice">
           <div className="photon-message-bar-inner-content">
             <div className="photon-message-bar-inner-text">
-              <Localized id="ServiceWorkerManager--new-version-is-ready">
-                A new version of the application has been downloaded and is
-                ready to use.
+              <Localized id="ServiceWorkerManager--updating-after-error">
+                A new version of the application is being installed. The page
+                will reload automatically when it’s ready.
               </Localized>
             </div>
-            {this.renderButton()}
           </div>
-          <Localized
-            id="ServiceWorkerManager--hide-notice-button"
-            attrs={{ 'aria-label': true, title: true }}
-          >
-            <button
-              aria-label="Hide the reload notice"
-              title="Hide the reload notice"
-              className="photon-button photon-message-bar-close-button"
-              type="button"
-              onClick={this._onCloseNotice}
-            />
-          </Localized>
         </div>
       </div>
     );
   }
+
+  override render() {
+    const notice = this._getNotice();
+    const contextValue = this._getContextValue(
+      notice ? notice.kind : null,
+      notice ? notice.action : null
+    );
+    return (
+      <AppUpdateContext.Provider value={contextValue}>
+        {this._renderUpdatingAfterErrorNotice()}
+        {this.props.children}
+      </AppUpdateContext.Provider>
+    );
+  }
 }
 
-export const ServiceWorkerManager = explicitConnect<{}, StateProps, {}>({
+/**
+ * This shows the AppUpdateContext notice in the settings menu panel.
+ */
+export function ServiceWorkerUpdateNotice() {
+  const { notice, applyUpdate, reloadPage } =
+    React.useContext(AppUpdateContext);
+  if (notice === null) {
+    return null;
+  }
+
+  const isWarning = notice.kind === 'updated-while-not-ready';
+  return (
+    <div
+      className={
+        isWarning
+          ? 'serviceWorkerUpdateNotice serviceWorkerUpdateNotice--warning'
+          : 'serviceWorkerUpdateNotice'
+      }
+    >
+      <p className="serviceWorkerUpdateNoticeText">
+        {isWarning ? (
+          <Localized id="ServiceWorkerManager--updated-while-not-ready">
+            A new version of the application was applied before this page was
+            fully loaded. You might see malfunctions.
+          </Localized>
+        ) : (
+          <Localized id="ServiceWorkerManager--new-version-is-ready">
+            A new version of the application has been downloaded and is ready to
+            use.
+          </Localized>
+        )}
+      </p>
+      {notice.action === null ? null : (
+        <ServiceWorkerUpdateButton
+          action={notice.action}
+          applyUpdate={applyUpdate}
+          reloadPage={reloadPage}
+        />
+      )}
+    </div>
+  );
+}
+
+function ServiceWorkerUpdateButton({
+  action,
+  applyUpdate,
+  reloadPage,
+}: {
+  readonly action: AppUpdateAction;
+  readonly applyUpdate: () => void;
+  readonly reloadPage: () => void;
+}) {
+  const className =
+    'photon-button photon-button-primary photon-button-micro serviceWorkerUpdateNoticeButton';
+  switch (action) {
+    case 'applying':
+      return (
+        <Localized id="ServiceWorkerManager--applying-button">
+          <button className={className} type="button" disabled>
+            Applying…
+          </button>
+        </Localized>
+      );
+    case 'apply':
+      return (
+        <Localized id="ServiceWorkerManager--pending-button">
+          <button className={className} type="button" onClick={applyUpdate}>
+            Apply and reload
+          </button>
+        </Localized>
+      );
+    case 'reload':
+      return (
+        <Localized id="ServiceWorkerManager--installed-button">
+          <button className={className} type="button" onClick={reloadPage}>
+            Reload the application
+          </button>
+        </Localized>
+      );
+    default:
+      throw assertExhaustiveCheck(action);
+  }
+}
+
+export const ServiceWorkerManager = explicitConnect<OwnProps, StateProps, {}>({
   mapStateToProps: (state: AppState) => ({
     phase: getView(state).phase,
     dataSource: getDataSource(state),
