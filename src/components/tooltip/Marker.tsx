@@ -250,11 +250,13 @@ class MarkerTooltipContents extends React.PureComponent<Props> {
       thread,
       threadIdToNameMap,
       processIdToNameMap,
+      zeroAt,
     } = this.props;
     const data = marker.data;
     const details: TooltipDetailComponent[] = [];
 
     if (data) {
+      const formatTime = (time: Milliseconds) => formatTimestamp(time - zeroAt);
       // Add the details for the markers based on their Marker schema.
       const schema = getSchemaFromMarker(markerSchemaByName, marker.data);
       if (schema) {
@@ -294,7 +296,8 @@ class MarkerTooltipContents extends React.PureComponent<Props> {
                 thread.stringTable,
                 threadIdToNameMap,
                 processIdToNameMap,
-                data
+                data,
+                formatTime
               )}
             </TooltipDetail>
           );
@@ -537,7 +540,9 @@ export function renderMarkerFieldValue(
   threadIdToNameMap?: Map<Tid, string>,
   processIdToNameMap?: Map<Pid, string>,
   // The payload the value comes from, for formats that refer to a sibling field.
-  payload?: MarkerPayload | null
+  payload?: MarkerPayload | null,
+  // Formats the values of 'time' fields.
+  formatTime?: (time: Milliseconds) => string
 ): React.ReactElement | string {
   if (value === undefined || value === null) {
     console.warn(`Formatting ${value} for ${JSON.stringify(markerType)}`);
@@ -550,7 +555,8 @@ export function renderMarkerFieldValue(
       value,
       stringTable,
       threadIdToNameMap,
-      processIdToNameMap
+      processIdToNameMap,
+      formatTime
     );
   }
   if (typeof format === 'object') {
@@ -595,7 +601,8 @@ export function renderMarkerFieldValue(
                             stringTable,
                             threadIdToNameMap,
                             processIdToNameMap,
-                            payload
+                            payload,
+                            formatTime
                           )}
                         </td>
                       );

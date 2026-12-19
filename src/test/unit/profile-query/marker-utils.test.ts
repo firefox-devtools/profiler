@@ -1429,6 +1429,39 @@ describe('marker time base', function () {
     ]);
   });
 
+  it('formats schema-derived labels with time fields relative to the profile start', function () {
+    const profile = getProfileWithMarkers([
+      ['Anchor', ZERO_AT, ZERO_AT + 2000, { type: 'Text', name: 'Anchor' }],
+      [
+        'Custom',
+        ZERO_AT + 40,
+        null,
+        { type: 'Custom', happenedAt: ZERO_AT + 40 } as any,
+      ],
+    ]);
+    profile.meta.markerSchema = [
+      ...profile.meta.markerSchema,
+      {
+        name: 'Custom',
+        display: ['marker-table'],
+        tableLabel: 'At {marker.data.happenedAt}',
+        fields: [{ key: 'happenedAt', format: 'time' }],
+      },
+    ];
+    const threadMap = new ThreadMap();
+    threadMap.handleForThreadIndex(0);
+
+    const listed = collectThreadMarkers(
+      storeWithProfile(profile),
+      threadMap,
+      new MarkerMap(),
+      undefined,
+      { list: true }
+    ).flatMarkers!.find((marker) => marker.markerType === 'Custom')!;
+
+    expect(listed.label).toBe('At 0.040s');
+  });
+
   it('reports network request startTime relative to the profile start', function () {
     const { store, threadMap, markerMap } = setupWithNetworkRequest();
 

@@ -14,6 +14,7 @@ import {
   getSearchTermGetter,
 } from '../../profile-logic/marker-schema';
 import { getInclusiveSampleIndexRangeForSelection } from '../../profile-logic/profile-data';
+import { formatTimestamp } from 'firefox-profiler/utils/format-numbers';
 
 import type { BasicThreadSelectorsPerThread } from './thread';
 import type {
@@ -34,6 +35,7 @@ import type {
   ValueBounds,
   IndexIntoSamplesTable,
   IndexIntoStringTable,
+  Milliseconds,
   State,
 } from 'firefox-profiler/types';
 
@@ -387,6 +389,12 @@ export function getMarkerSelectorsPerThread(
     }
   );
 
+  const getMarkerLabelTimeFormatter: Selector<(time: Milliseconds) => string> =
+    createSelector(
+      ProfileSelectors.getZeroAt,
+      (zeroAt) => (time: Milliseconds) => formatTimestamp(time - zeroAt)
+    );
+
   /**
    * This getter uses the marker schema to decide on the labels for tooltips.
    */
@@ -399,6 +407,7 @@ export function getMarkerSelectorsPerThread(
     ProfileSelectors.getCategories,
     ProfileSelectors.getStringTable,
     () => 'tooltipLabel' as const,
+    getMarkerLabelTimeFormatter,
     getLabelGetter
   );
 
@@ -414,6 +423,7 @@ export function getMarkerSelectorsPerThread(
     ProfileSelectors.getCategories,
     ProfileSelectors.getStringTable,
     () => 'tableLabel' as const,
+    getMarkerLabelTimeFormatter,
     getLabelGetter
   );
 
@@ -429,6 +439,7 @@ export function getMarkerSelectorsPerThread(
     ProfileSelectors.getCategories,
     ProfileSelectors.getStringTable,
     () => 'chartLabel' as const,
+    getMarkerLabelTimeFormatter,
     getLabelGetter
   );
 
@@ -446,6 +457,7 @@ export function getMarkerSelectorsPerThread(
     ProfileSelectors.getCategories,
     ProfileSelectors.getStringTable,
     () => 'copyLabel' as const,
+    getMarkerLabelTimeFormatter,
     getLabelGetter
   );
 
