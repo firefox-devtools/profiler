@@ -73,7 +73,17 @@ export async function buildServiceWorker(mainBuildResult, entryPoint) {
     bundle: true,
     minify: true,
     target: 'es2022',
-    define: { ASSETS: JSON.stringify(assets) },
+    define: {
+      ASSETS: JSON.stringify(assets),
+      // Identifies this version of the app files.
+      VERSION: JSON.stringify(
+        crypto
+          .createHash('md5')
+          .update(JSON.stringify(assets))
+          .digest('hex')
+          .slice(0, 16)
+      ),
+    },
   });
 
   const installCount = assets.filter((a) => a.isStartupFile).length;
