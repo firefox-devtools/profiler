@@ -7,7 +7,7 @@ import { noReactPlugin } from './lib/esbuild-plugins.mjs';
 
 const profileQueryConfig = {
   ...nodeBaseConfig,
-  entryPoints: ['src/profile-query/index.ts'],
+  entryPoints: ['src/profile-query/node.ts'],
   outfile: 'dist/profile-query.js',
   external: [...nodeBaseConfig.external, 'gecko-profiler-demangle'],
   plugins: [...nodeBaseConfig.plugins, noReactPlugin()],

@@ -9,7 +9,13 @@ import {
   getZeroAt,
 } from 'firefox-profiler/selectors/profile';
 import { isNetworkMarker } from 'firefox-profiler/profile-logic/marker-data';
-import type { Store } from '../types/store';
+import type {
+  QuerierStore,
+  NetworkSummaryRequest,
+  ThreadNetworkSummary,
+  ProfileNetworkSummary,
+  ProfileNetworkThreadBreakdown,
+} from './types';
 import type {
   ThreadIndex,
   MarkerIndex,
@@ -17,15 +23,9 @@ import type {
 } from 'firefox-profiler/types';
 import type { NetworkPayload } from 'firefox-profiler/types/markers';
 import type { ThreadMap } from './thread-map';
-import type { MarkerMap } from './marker-map';
-import type {
-  NetworkSummaryRequest,
-  ThreadNetworkSummary,
-  ProfileNetworkSummary,
-  ProfileNetworkThreadBreakdown,
-} from './types';
+import { getMarkerHandle } from './marker-map';
 
-type State = ReturnType<Store['getState']>;
+type State = ReturnType<QuerierStore['getState']>;
 
 /**
  * One derived network marker, resolved to absolute times and a handle.
@@ -204,16 +204,12 @@ function toSummaryRequest(
   record: NetworkRecord,
   range: StartEndRange,
   zeroAt: number,
-  markerMap: MarkerMap,
   threadMap: ThreadMap
 ): NetworkSummaryRequest {
   const durationMs = clampedDurationMs(record, range);
   const { count, URI, responseStatus } = record.data;
   return {
-    markerHandle: markerMap.handleForMarker(
-      record.threadIndexes,
-      record.markerIndex
-    ),
+    markerHandle: getMarkerHandle(record.threadIndexes, record.markerIndex),
     threadHandle: threadMap.handleForThreadIndexes(record.threadIndexes),
     url: URI,
     durationMs,
@@ -235,16 +231,13 @@ function topSlowest(
   range: StartEndRange,
   zeroAt: number,
   n: number,
-  markerMap: MarkerMap,
   threadMap: ThreadMap
 ): NetworkSummaryRequest[] {
   return records
     .slice()
     .sort((a, b) => clampedDurationMs(b, range) - clampedDurationMs(a, range))
     .slice(0, n)
-    .map((record) =>
-      toSummaryRequest(record, range, zeroAt, markerMap, threadMap)
-    );
+    .map((record) => toSummaryRequest(record, range, zeroAt, threadMap));
 }
 
 function isCompleted(record: NetworkRecord): boolean {
@@ -257,9 +250,8 @@ function isCompleted(record: NetworkRecord): boolean {
  * markers, so callers can omit the section entirely.
  */
 export function computeThreadNetworkSummary(
-  store: Store,
+  store: QuerierStore,
   threadIndexes: Set<ThreadIndex>,
-  markerMap: MarkerMap,
   threadMap: ThreadMap
 ): ThreadNetworkSummary | null {
   const state = store.getState();
@@ -274,7 +266,7 @@ export function computeThreadNetworkSummary(
 
   const range = getCommittedRange(state);
   // Use the combined selectors so the marker handle matches this exact thread
-  // selection (which is what `zoom push m-N` will resolve against). Pick a
+  // selection (which is what `zoom push m-T-N` will resolve against). Pick a
   // representative single index only for the record's threadIndex field.
   const [representativeIndex] = threadIndexes;
   const records = gatherNetworkRecords(
@@ -335,14 +327,7 @@ export function computeThreadNetworkSummary(
     cacheMiss,
     cacheUnknown,
     rangeDurationMs,
-    slowest: topSlowest(
-      records,
-      range,
-      getZeroAt(state),
-      3,
-      markerMap,
-      threadMap
-    ),
+    slowest: topSlowest(records, range, getZeroAt(state), 3, threadMap),
   };
 }
 
@@ -378,9 +363,8 @@ function dedupeRecords(records: NetworkRecord[]): NetworkRecord[] {
  * Returns null when no thread has network markers.
  */
 export function computeProfileNetworkSummary(
-  store: Store,
-  threadMap: ThreadMap,
-  markerMap: MarkerMap
+  store: QuerierStore,
+  threadMap: ThreadMap
 ): ProfileNetworkSummary | null {
   const state = store.getState();
   const range = getCommittedRange(state);
@@ -459,14 +443,7 @@ export function computeProfileNetworkSummary(
     peakConcurrency: peakConcurrency(dedupedIntervals),
     errorCount,
     rangeDurationMs,
-    slowest: topSlowest(
-      deduped,
-      range,
-      getZeroAt(state),
-      5,
-      markerMap,
-      threadMap
-    ),
+    slowest: topSlowest(deduped, range, getZeroAt(state), 5, threadMap),
     byThread: byThread.slice(0, 5),
   };
 }

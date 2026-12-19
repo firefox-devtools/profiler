@@ -5,7 +5,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { ProfileQuerier } from 'firefox-profiler/profile-query';
+import { ProfileQuerierNode } from 'firefox-profiler/profile-query/node';
 import { INTERVAL } from 'firefox-profiler/app-logic/constants';
 import { getProfileRootRange } from 'firefox-profiler/selectors/profile';
 import {
@@ -76,7 +76,7 @@ function setup(
     }
   }
   const store = storeWithProfile(profile);
-  const querier = new ProfileQuerier(
+  const querier = new ProfileQuerierNode(
     store,
     getProfileRootRange(store.getState())
   );
@@ -302,12 +302,12 @@ describe('ProfileQuerier screenshots', function () {
         fs
           .readdirSync(tempDir)
           .sort()
-          .map((name) => name.replace(/-m-\d+/, ''))
+          .map((name) => name.replace(/-m-\d+-\d+/, ''))
       ).toEqual(['09.500000s.png', '10.200000s.png']);
     });
 
     it('keeps frames of the same millisecond in time order in file names', async function () {
-      // Enough frames that the last two get the handles m-9 and m-10, which
+      // Enough frames that the last two get the handles m-0-9 and m-0-10, which
       // don't sort by name.
       const frames = [];
       for (let time = 0; time < 8; time++) {
@@ -323,8 +323,8 @@ describe('ProfileQuerier screenshots', function () {
         path.basename(file.path)
       );
       expect(savedInTimeOrder.slice(-2)).toEqual([
-        expect.stringMatching(/^0\.008100s-m-9\./),
-        expect.stringMatching(/^0\.008200s-m-10\./),
+        expect.stringMatching(/^0\.008100s-m-0-9\./),
+        expect.stringMatching(/^0\.008200s-m-0-10\./),
       ]);
       expect(fs.readdirSync(tempDir).sort()).toEqual(savedInTimeOrder);
     });

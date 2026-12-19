@@ -50,6 +50,10 @@ import type {
   DecodedInstruction,
   ProfileEncodingResult,
   PublishProfileFormat,
+  ChatConversation,
+  ChatError,
+  ChatProviderPreset,
+  ChatTurnOutcome,
 } from './state';
 import type { CssPixels, StartEndRange, Milliseconds } from './units';
 import type { BrowserConnectionStatus } from '../app-logic/browser-connection';
@@ -847,6 +851,70 @@ type AppAction = {
   readonly browserConnectionStatus: BrowserConnectionStatus;
 };
 
+type ChatAction =
+  | {
+      readonly type: 'CHANGE_CHAT_FEATURE_ENABLED';
+      readonly isEnabled: boolean;
+    }
+  | { readonly type: 'OPEN_CHAT' }
+  | { readonly type: 'CLOSE_CHAT' }
+  | {
+      readonly type: 'CHAT_PROVIDER_CHANGED';
+      readonly preset: ChatProviderPreset;
+      readonly model: string | null;
+      readonly baseURL: string;
+      readonly hasCredentials: boolean;
+      // Whether the current conversation can't continue with the new settings.
+      readonly startsNewConversation: boolean;
+    }
+  | { readonly type: 'RESET_CHAT' }
+  | { readonly type: 'UPDATE_CHAT_DRAFT'; readonly text: string }
+  | {
+      // Sent as soon as a message is accepted, before the turn is prepared.
+      readonly type: 'CHAT_MESSAGE_SENT';
+      readonly conversationId: number;
+      readonly viewBeforeTurn: UrlState;
+    }
+  | {
+      // Sent when a failed turn runs again on the conversation as it is,
+      // without a new message.
+      readonly type: 'CHAT_TURN_RETRIED';
+      readonly conversationId: number;
+      readonly viewBeforeTurn: UrlState;
+    }
+  | {
+      readonly type: 'CHAT_TURN_STARTED';
+      readonly conversationId: number;
+      // The user message, in the format of the conversation.
+      readonly messages: ChatConversation;
+    }
+  | {
+      readonly type: 'CHAT_STREAMING_TEXT';
+      readonly conversationId: number;
+      readonly text: string;
+    }
+  | {
+      readonly type: 'CHAT_MESSAGES_APPENDED';
+      readonly conversationId: number;
+      readonly messages: ChatConversation;
+      readonly isRunningTools: boolean;
+    }
+  | {
+      readonly type: 'CHAT_TURN_FINISHED';
+      readonly conversationId: number;
+      readonly outcome: ChatTurnOutcome;
+      readonly viewAfterTurn: UrlState;
+    }
+  | {
+      readonly type: 'CHAT_TURN_FAILED';
+      readonly conversationId: number;
+      readonly error: ChatError;
+      // The text of the message when it failed before it was added to the
+      // conversation, so that it can be put back in the composer.
+      readonly unsentText: string | null;
+      readonly viewAfterTurn: UrlState;
+    };
+
 export type Action =
   | ProfileAction
   | ReceiveProfileAction
@@ -859,4 +927,5 @@ export type Action =
   | CurrentProfileUploadedInformationAction
   | SourcesAction
   | AssemblyAction
-  | AppAction;
+  | AppAction
+  | ChatAction;

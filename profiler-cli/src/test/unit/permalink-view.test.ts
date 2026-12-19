@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-import { permalinkViewForCommand } from '../../permalink-view';
+import { permalinkViewForCommand } from 'firefox-profiler/profile-query/cli/permalink-view';
 
 describe('permalinkViewForCommand', function () {
   it('maps sample queries to the call tree with their ephemeral settings', function () {
@@ -81,16 +81,16 @@ describe('permalinkViewForCommand', function () {
       permalinkViewForCommand({
         command: 'marker',
         subcommand: 'info',
-        markers: ['m-4'],
+        markers: ['m-0-4'],
       })
-    ).toEqual({ tab: 'marker-chart', markerHandle: 'm-4' });
+    ).toEqual({ tab: 'marker-chart', markerHandle: 'm-0-4' });
     expect(
       permalinkViewForCommand({
         command: 'marker',
         subcommand: 'stack',
-        marker: 'm-5',
+        marker: 'm-0-5',
       })
-    ).toEqual({ tab: 'marker-chart', markerHandle: 'm-5' });
+    ).toEqual({ tab: 'marker-chart', markerHandle: 'm-0-5' });
   });
 
   it('selects no marker when marker info shows several', function () {
@@ -98,7 +98,7 @@ describe('permalinkViewForCommand', function () {
       permalinkViewForCommand({
         command: 'marker',
         subcommand: 'info',
-        markers: ['m-4..m-6'],
+        markers: ['m-0-4..m-0-6'],
       })
     ).toEqual({ tab: 'marker-chart', markerHandle: undefined });
   });
@@ -107,6 +107,13 @@ describe('permalinkViewForCommand', function () {
     expect(permalinkViewForCommand({ command: 'status' })).toEqual({});
     expect(
       permalinkViewForCommand({ command: 'zoom', subcommand: 'pop' })
+    ).toEqual({});
+    expect(
+      permalinkViewForCommand({
+        command: 'marker',
+        subcommand: 'select',
+        marker: 'm-0-4',
+      })
     ).toEqual({});
   });
 });

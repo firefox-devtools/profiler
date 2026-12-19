@@ -41,7 +41,7 @@ CORE WORKFLOW
 
     See the "Network activity" section in "profile info": if requests are in
     flight for much of the profile while threads are idle, the bottleneck may be
-    the network -- follow the m-N handles (zoom push / marker info) to dig in.
+    the network -- follow the m-T-N handles (zoom push / marker info) to dig in.
 
   Step 3: Select a thread to analyze
     profiler-cli thread select t-0     Select a specific thread (persists for future commands)
@@ -108,14 +108,15 @@ CORE WORKFLOW
     profiler-cli profile logs --limit 0                  All entries (no limit)
 
   Step 6: Drill into specifics
-    profiler-cli marker info m-1234          Full details for a marker (from handles in marker list)
-    profiler-cli marker info m-1234 m-1240   Several markers in one call (one record per handle)
-    profiler-cli marker info m-1234..m-1240  Inclusive range of handles, e.g. consecutive list rows
-    profiler-cli marker stack m-1234         Full stack trace at the time of a marker
-    profiler-cli screenshot list             Screenshot frames of the view (m-N handles), by window
-    profiler-cli screenshot save m-88 -o dir           Save a frame as an image file you can look at
-    profiler-cli screenshot save --range m-500 -o dir  Every frame on screen during jank m-500
-    profiler-cli screenshot save --at 2.5 -o dir       The frame on screen at 2.5s, one per window
+    profiler-cli marker info m-0-1234            Full details for a marker (from handles in marker list)
+    profiler-cli marker info m-0-1234 m-0-1240   Several markers in one call (one record per handle)
+    profiler-cli marker info m-0-1234..m-0-1240  Inclusive range of marker indexes on one thread
+    profiler-cli marker stack m-0-1234           Full stack trace at the time of a marker
+    profiler-cli marker select m-0-1234          Select a marker and its thread, shown by status
+    profiler-cli screenshot list                 Screenshot frames of the view (m-T-N handles), by window
+    profiler-cli screenshot save m-0-88 -o dir             Save a frame as an image file you can look at
+    profiler-cli screenshot save --range m-0-500 -o dir    Every frame on screen during jank m-0-500
+    profiler-cli screenshot save --at 2.5 -o dir           The frame on screen at 2.5s, one per window
     profiler-cli function info f-12          Function details (source location, library)
     profiler-cli function expand f-12        Show full untruncated function name
     profiler-cli function annotate f-12      Annotated source with per-line self/total timing
@@ -153,7 +154,7 @@ HANDLE SYSTEM
 
   Handles are short IDs shown in command output that reference specific items:
     t-0, t-1   Thread handles (from "thread list" or "profile info")
-    m-1234     Marker handles (from "thread markers")
+    m-0-1234   Marker handles (from "thread markers")
     f-12       Function handles (from "thread samples", "thread functions")
     c-0, c-1   Counter handles (from "counter list" or "profile info")
     ts-6       Timestamp handles (named points in time, usable with "zoom push")
@@ -165,7 +166,8 @@ HANDLE SYSTEM
     ──────────────────────────────────────────────────────────────────────────
     t-N      thread list,      Yes, if the same profile is loaded
              profile info
-    m-N      thread markers    No -- rebuilt each time the daemon starts
+    m-T-N    thread markers    Yes -- index N into thread T's marker list;
+                               merged selections use m-T1+T2-N
     f-N      thread samples,   Yes -- direct index into the profile's function
              thread functions  table; same profile always yields the same f-N
     c-N      counter list      Yes -- direct index into the profile's counter
@@ -185,7 +187,7 @@ ZOOM: FOCUS ON A TIME RANGE
   drilling into a specific jank period, page load phase, or marker duration.
 
     profiler-cli zoom push 2.7,3.1       Zoom to 2.7s-3.1s (relative to profile start)
-    profiler-cli zoom push m-158         Zoom to the time range of marker m-158
+    profiler-cli zoom push m-0-158       Zoom to the time range of marker m-0-158
     profiler-cli zoom push ts-6,ts-12    Zoom to the range between two named timestamps
     profiler-cli zoom pop                Undo the last zoom
     profiler-cli zoom clear              Return to full profile view
@@ -342,7 +344,7 @@ COMMON ANALYSIS PATTERNS
 
   Investigate a jank/slow period:
     profiler-cli thread markers --min-duration 50    Find long-running markers (>50ms = jank)
-    profiler-cli zoom push m-158                     Zoom into that marker's time range
+    profiler-cli zoom push m-0-158                   Zoom into that marker's time range
     profiler-cli thread samples                      What was executing during that period?
     profiler-cli zoom pop                            Back to full profile
 
@@ -522,8 +524,10 @@ ERROR HANDLING
     first to get valid handles.
 
   "Marker not found"
-    Marker handles (m-N) are session-scoped. If the daemon was restarted, re-run
-    "profiler-cli thread markers" to get fresh handles for the new session.
+    Marker handles (m-T-N) are stable for the same profile, but the marker index
+    must exist in thread T's marker list. Verify the correct profile is loaded
+    with "profiler-cli status", and re-run "profiler-cli thread markers" to see
+    valid handles.
 
   "Function not found"
     Function handles (f-N) are stable across sessions for the same profile, but only

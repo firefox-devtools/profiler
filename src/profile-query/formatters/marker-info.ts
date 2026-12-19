@@ -5,6 +5,7 @@
 import {
   getSelectedThreadIndexes,
   getAllCommittedRanges,
+  getMarkersSearchString,
 } from 'firefox-profiler/selectors/url-state';
 import {
   getProfile,
@@ -33,9 +34,12 @@ import {
   isStringIndexMarkerField,
 } from 'firefox-profiler/profile-logic/marker-schema';
 import { changeMarkersSearchString } from '../../actions/profile-view';
-import type { Store } from '../../types/store';
 import type { ThreadMap } from '../thread-map';
-import type { MarkerMap } from '../marker-map';
+import {
+  getMarkerHandle,
+  parseMarkerHandle,
+  type MarkerId,
+} from '../marker-map';
 import { createViewTimestampFormatter } from '../timestamps';
 import type {
   Marker,
@@ -47,9 +51,11 @@ import type {
   MarkerSchemaByName,
   MarkerFormatType,
   Milliseconds,
+  State,
 } from 'firefox-profiler/types';
 import type { StringTable } from 'firefox-profiler/utils/string-table';
 import type {
+  QuerierStore,
   MarkerStackResult,
   MarkerInfoResult,
   StackTraceData,
@@ -276,7 +282,6 @@ function applyMarkerFilters(
 function createTopMarkersArray(
   items: Array<{ marker: Marker; index: MarkerIndex }>,
   threadIndexes: Set<number>,
-  markerMap: MarkerMap,
   getMarkerLabel: (markerIndex: MarkerIndex) => string,
   maxCount: number = 5
 ): Array<{
@@ -296,7 +301,7 @@ function createTopMarkersArray(
   const sortedItems = [...intervalItems, ...instantItems];
 
   return sortedItems.slice(0, maxCount).map((item) => {
-    const handle = markerMap.handleForMarker(threadIndexes, item.index);
+    const handle = getMarkerHandle(threadIndexes, item.index);
     const label = getMarkerLabel(item.index);
     const duration =
       item.marker.end !== null
@@ -491,7 +496,6 @@ function groupMarkers(
   markerSchemaByName: MarkerSchemaByName,
   stringTable: StringTable,
   threadIndexes: Set<number>,
-  markerMap: MarkerMap,
   getMarkerLabel: (markerIndex: MarkerIndex) => string,
   depth: number = 0,
   maxTopMarkers: number = 5
@@ -532,7 +536,6 @@ function groupMarkers(
     const topMarkers = createTopMarkersArray(
       items,
       threadIndexes,
-      markerMap,
       getMarkerLabel,
       maxTopMarkers
     );
@@ -547,7 +550,6 @@ function groupMarkers(
             markerSchemaByName,
             stringTable,
             threadIndexes,
-            markerMap,
             getMarkerLabel,
             depth + 1,
             maxTopMarkers
@@ -584,7 +586,6 @@ function aggregateMarkersByName(
   markers: Marker[],
   markerIndexes: MarkerIndex[],
   threadIndexes: Set<number>,
-  markerMap: MarkerMap,
   getMarkerLabel: (markerIndex: MarkerIndex) => string,
   categories: CategoryList,
   markerSchemaByName: MarkerSchemaByName,
@@ -620,7 +621,6 @@ function aggregateMarkersByName(
     const topMarkers = createTopMarkersArray(
       markerGroup,
       threadIndexes,
-      markerMap,
       getMarkerLabel,
       maxTopMarkers
     );
@@ -643,7 +643,6 @@ function aggregateMarkersByName(
           markerSchemaByName,
           stringTable,
           threadIndexes,
-          markerMap,
           getMarkerLabel,
           1,
           maxTopMarkers
@@ -707,20 +706,20 @@ function aggregateMarkersByCategory(
  * Collect thread markers data in structured format for JSON output.
  */
 export function collectThreadMarkers(
-  store: Store,
+  store: QuerierStore,
   threadMap: ThreadMap,
-  markerMap: MarkerMap,
   threadHandle?: string,
   filterOptions: MarkerFilterOptions = {}
 ): ThreadMarkersResult {
-  // Apply marker search filter if provided
+  // The search of the profiler UI is put back afterwards, and doesn't filter
+  // the query.
   const searchString = filterOptions.searchString || '';
-  if (searchString) {
+  const previousSearchString = getMarkersSearchString(store.getState());
+  if (searchString !== previousSearchString) {
     store.dispatch(changeMarkersSearchString(searchString));
   }
 
   try {
-    // Get state after potentially dispatching the search action
     const state = store.getState();
     const threadIndexes =
       threadHandle !== undefined
@@ -797,7 +796,6 @@ export function collectThreadMarkers(
         markerSchemaByName,
         stringTable,
         threadIndexes,
-        markerMap,
         getMarkerLabel,
         0,
         maxTopMarkers
@@ -812,7 +810,6 @@ export function collectThreadMarkers(
       fullMarkerList,
       filteredIndexes,
       threadIndexes,
-      markerMap,
       getMarkerLabel,
       categories,
       markerSchemaByName,
@@ -885,7 +882,7 @@ export function collectThreadMarkers(
         limit !== undefined ? filteredIndexes.slice(0, limit) : filteredIndexes;
       for (const markerIndex of listIndexes) {
         const marker = fullMarkerList[markerIndex];
-        const handle = markerMap.handleForMarker(threadIndexes, markerIndex);
+        const handle = getMarkerHandle(threadIndexes, markerIndex);
         const duration =
           marker.end !== null ? marker.end - marker.start : undefined;
         const hasStack = Boolean(
@@ -936,9 +933,8 @@ export function collectThreadMarkers(
       flatMarkers,
     };
   } finally {
-    // Always clear the search string to avoid affecting other queries
-    if (searchString) {
-      store.dispatch(changeMarkersSearchString(''));
+    if (searchString !== previousSearchString) {
+      store.dispatch(changeMarkersSearchString(previousSearchString));
     }
   }
 }
@@ -962,13 +958,15 @@ export const MAX_PROFILE_MARKERS_ROWS = 100000;
  * set.
  */
 export function collectProfileMarkers(
-  store: Store,
+  store: QuerierStore,
   threadMap: ThreadMap,
-  markerMap: MarkerMap,
   filterOptions: MarkerFilterOptions & { thread?: string } = {}
 ): ProfileMarkersResult {
+  // The search of the profiler UI is put back afterwards, and doesn't filter
+  // the query.
   const searchString = filterOptions.searchString || '';
-  if (searchString) {
+  const previousSearchString = getMarkersSearchString(store.getState());
+  if (searchString !== previousSearchString) {
     store.dispatch(changeMarkersSearchString(searchString));
   }
 
@@ -1059,7 +1057,7 @@ export function collectProfileMarkers(
         const marker = fullMarkerList[markerIndex];
         const label = getMarkerLabel(markerIndex);
         allMatches.push({
-          handle: markerMap.handleForMarker(threadIndexes, markerIndex),
+          handle: getMarkerHandle(threadIndexes, markerIndex),
           name: marker.name,
           label: label || marker.name,
           start: marker.start - zeroAt,
@@ -1144,9 +1142,8 @@ export function collectProfileMarkers(
           : undefined,
     };
   } finally {
-    // Always clear the search string to avoid affecting other queries
-    if (searchString) {
-      store.dispatch(changeMarkersSearchString(''));
+    if (searchString !== previousSearchString) {
+      store.dispatch(changeMarkersSearchString(previousSearchString));
     }
   }
 }
@@ -1218,26 +1215,41 @@ function collectStackTrace(
 }
 
 /**
+ * Parse a marker handle and look up its marker in the full marker list of its
+ * threads. Throws if the handle is malformed or the marker doesn't exist.
+ */
+export function resolveMarkerHandle(
+  state: State,
+  markerHandle: string
+): MarkerId & { marker: Marker } {
+  const { threadIndexes, markerIndex } = parseMarkerHandle(
+    markerHandle,
+    getProfile(state).threads.length
+  );
+  const marker =
+    getThreadSelectors(threadIndexes).getFullMarkerList(state)[markerIndex];
+  if (marker === undefined) {
+    throw new Error(`Marker ${markerHandle} not found`);
+  }
+  return { threadIndexes, markerIndex, marker };
+}
+
+/**
  * Collect marker stack trace data in structured format.
  */
 export function collectMarkerStack(
-  store: Store,
-  markerMap: MarkerMap,
+  store: QuerierStore,
   threadMap: ThreadMap,
   markerHandle: string
 ): MarkerStackResult {
   const state = store.getState();
-  const { threadIndexes, markerIndex } =
-    markerMap.markerForHandle(markerHandle);
+  const { threadIndexes, markerIndex, marker } = resolveMarkerHandle(
+    state,
+    markerHandle
+  );
 
   const threadSelectors = getThreadSelectors(threadIndexes);
   const friendlyThreadName = threadSelectors.getFriendlyThreadName(state);
-  const fullMarkerList = threadSelectors.getFullMarkerList(state);
-  const marker = fullMarkerList[markerIndex];
-
-  if (!marker) {
-    throw new Error(`Marker ${markerHandle} not found`);
-  }
 
   const threadHandleDisplay = threadMap.handleForThreadIndexes(threadIndexes);
   const profile = getProfile(state);
@@ -1410,23 +1422,18 @@ function collectMarkerData(
  * Collect detailed marker information in structured format.
  */
 export function collectMarkerInfo(
-  store: Store,
-  markerMap: MarkerMap,
+  store: QuerierStore,
   threadMap: ThreadMap,
   markerHandle: string
 ): MarkerInfoResult {
   const state = store.getState();
-  const { threadIndexes, markerIndex } =
-    markerMap.markerForHandle(markerHandle);
+  const { threadIndexes, markerIndex, marker } = resolveMarkerHandle(
+    state,
+    markerHandle
+  );
 
   const threadSelectors = getThreadSelectors(threadIndexes);
   const friendlyThreadName = threadSelectors.getFriendlyThreadName(state);
-  const fullMarkerList = threadSelectors.getFullMarkerList(state);
-  const marker = fullMarkerList[markerIndex];
-
-  if (!marker) {
-    throw new Error(`Marker ${markerHandle} not found`);
-  }
 
   const categories = getCategories(state);
   const markerSchemaByName = getMarkerSchemaByName(state);
@@ -1538,9 +1545,8 @@ function buildNetworkPhases(data: NetworkPayload): NetworkPhaseTimings {
 }
 
 export function collectThreadNetwork(
-  store: Store,
+  store: QuerierStore,
   threadMap: ThreadMap,
-  markerMap: MarkerMap,
   threadHandle?: string,
   filterOptions: {
     searchString?: string;
@@ -1687,10 +1693,7 @@ export function collectThreadNetwork(
     const duration = clampedDurationMs(record, range);
 
     return {
-      markerHandle: markerMap.handleForMarker(
-        record.threadIndexes,
-        record.markerIndex
-      ),
+      markerHandle: getMarkerHandle(record.threadIndexes, record.markerIndex),
       url: data.URI,
       httpStatus: data.responseStatus,
       httpVersion: data.httpVersion,
@@ -1740,7 +1743,7 @@ export function collectThreadNetwork(
 }
 
 export function collectProfileLogs(
-  store: Store,
+  store: QuerierStore,
   threadMap: ThreadMap,
   filterOptions: {
     thread?: string;

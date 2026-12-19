@@ -20,6 +20,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { ProfileQuerier } from 'firefox-profiler/profile-query';
+import { ProfileQuerierNode } from 'firefox-profiler/profile-query/node';
 import { MAX_PROFILE_MARKERS_ROWS } from 'firefox-profiler/profile-query/formatters/marker-info';
 import {
   addRawMarkersToThread,
@@ -35,16 +36,32 @@ import {
   INTERVAL_START,
 } from 'firefox-profiler/app-logic/constants';
 import {
+  getPreviewSelection,
   getProfile,
   getProfileRootRange,
 } from 'firefox-profiler/selectors/profile';
+import {
+  getImplementationFilter,
+  getIncludeIdleSamples,
+  getInvertCallstack,
+  getMarkersSearchString,
+} from 'firefox-profiler/selectors/url-state';
 import { storeWithProfile } from '../../fixtures/stores';
 import { profilePublished } from 'firefox-profiler/actions/publish';
 import { triggerLoadingFromUrl } from 'firefox-profiler/actions/receive-profile';
-import { changeIncludeIdleSamples } from 'firefox-profiler/actions/profile-view';
+import {
+  changeImplementationFilter,
+  changeIncludeIdleSamples,
+  changeInvertCallstack,
+  changeMarkersSearchString,
+  updatePreviewSelection,
+} from 'firefox-profiler/actions/profile-view';
+import { changeSelectedTab } from 'firefox-profiler/actions/app';
 import { mergeProfilesForDiffing } from 'firefox-profiler/profile-logic/merge-compare';
 import { stateFromLocation } from 'firefox-profiler/app-logic/url-handling';
 import { getFunctionHandle } from 'firefox-profiler/profile-query/function-map';
+import { ensureExists } from 'firefox-profiler/utils/types';
+import type { CallTreeNode } from 'firefox-profiler/profile-query/types';
 import type { Profile } from 'firefox-profiler/types';
 
 describe('ProfileQuerier', function () {
@@ -598,6 +615,104 @@ describe('ProfileQuerier', function () {
     });
   });
 
+  describe('view settings from the UI', function () {
+    function setup(textSamples: string) {
+      const { profile } = getProfileFromTextSamples(textSamples);
+      const store = storeWithProfile(profile);
+      const querier = new ProfileQuerier(
+        store,
+        getProfileRootRange(store.getState())
+      );
+      return { store, querier };
+    }
+
+    function rootNames(node: CallTreeNode): string[] {
+      return node.children.map((child) => child.name);
+    }
+
+    it('excludes idle samples unless asked, whatever the UI shows', async function () {
+      const { store, querier } = setup(`
+        0   1   2   3
+        A   A   A   A
+        B   B   B   Idle[cat:Idle]
+      `);
+      expect(getIncludeIdleSamples(store.getState())).toBe(true);
+
+      const activeOnly = await querier.threadSamplesTopDown();
+      expect(activeOnly.activeOnly).toBe(true);
+      expect(activeOnly.regularCallTree.children[0].totalSamples).toBe(3);
+
+      const withIdle = await querier.threadSamplesTopDown(
+        undefined,
+        undefined,
+        true
+      );
+      expect(withIdle.regularCallTree.children[0].totalSamples).toBe(4);
+
+      store.dispatch(changeIncludeIdleSamples(false));
+      const withIdleHiddenInUI = await querier.threadSamplesTopDown(
+        undefined,
+        undefined,
+        true
+      );
+      expect(withIdleHiddenInUI.regularCallTree.children[0].totalSamples).toBe(
+        4
+      );
+      expect(getIncludeIdleSamples(store.getState())).toBe(false);
+    });
+
+    it('shows a top-down tree when the call tree is inverted in the UI', async function () {
+      const { store, querier } = setup(`
+        0   1
+        A   A
+        B   C
+      `);
+      store.dispatch(changeInvertCallstack(true));
+
+      const topDown = await querier.threadSamplesTopDown();
+      expect(rootNames(topDown.regularCallTree)).toEqual(['A']);
+
+      const bottomUp = await querier.threadSamplesBottomUp();
+      expect(rootNames(ensureExists(bottomUp.invertedCallTree)).sort()).toEqual(
+        ['B', 'C']
+      );
+      expect(getInvertCallstack(store.getState())).toBe(true);
+    });
+
+    it('ignores the implementation filter of the UI', async function () {
+      const { store, querier } = setup(`
+        0   1
+        A   A
+        Bjs Cjs
+        D   E
+      `);
+      store.dispatch(changeImplementationFilter('js'));
+
+      const topDown = await querier.threadSamplesTopDown();
+      expect(rootNames(topDown.regularCallTree)).toEqual(['A']);
+      expect(getImplementationFilter(store.getState())).toBe('js');
+    });
+
+    it('ignores the preview selection of the UI', async function () {
+      const { store, querier } = setup(`
+        0   1   2   3
+        A   A   A   A
+        B   B   C   C
+      `);
+      store.dispatch(
+        updatePreviewSelection({
+          isModifying: false,
+          selectionStart: 0,
+          selectionEnd: 1.5,
+        })
+      );
+
+      const topDown = await querier.threadSamplesTopDown();
+      expect(topDown.regularCallTree.children[0].totalSamples).toBe(4);
+      expect(getPreviewSelection(store.getState())).not.toBeNull();
+    });
+  });
+
   describe('counters', function () {
     function profileWithMemoryCounter() {
       const { profile } = getProfileFromTextSamples(`
@@ -908,7 +1023,9 @@ describe('ProfileQuerier', function () {
       expect(info.networkActivity).not.toBeNull();
       expect(info.networkActivity!.requestCount).toBe(2);
       expect(info.networkActivity!.slowest.length).toBeGreaterThan(0);
-      expect(info.networkActivity!.slowest[0].markerHandle).toMatch(/^m-\d+$/);
+      expect(info.networkActivity!.slowest[0].markerHandle).toMatch(
+        /^m-0-\d+$/
+      );
     });
 
     it('threadInfo includes networkActivity for a thread with network markers', async function () {
@@ -955,7 +1072,11 @@ describe('ProfileQuerier', function () {
       ]);
       const store = storeWithProfile(profile);
       const rootRange = getProfileRootRange(store.getState());
-      return { querier: new ProfileQuerier(store, rootRange), rootRange };
+      return {
+        querier: new ProfileQuerier(store, rootRange),
+        rootRange,
+        store,
+      };
     }
 
     it('restricts the default marker list to the committed (zoom) range', async function () {
@@ -985,6 +1106,24 @@ describe('ProfileQuerier', function () {
       expect(zoomedNames).toContain('Beta');
       expect(zoomedNames).not.toContain('Alpha');
       expect(zoomedNames).not.toContain('Delta');
+    });
+
+    it("neither uses nor changes the UI's marker search", async function () {
+      const { querier, store } = querierWithMarkers();
+      store.dispatch(changeMarkersSearchString('Alpha'));
+
+      const all = await querier.threadMarkers('t-0');
+      expect(all.filteredMarkerCount).toBe(4);
+      const searched = await querier.threadMarkers('t-0', {
+        searchString: 'Beta',
+      });
+      expect(searched.filteredMarkerCount).toBe(1);
+      const crossThread = await querier.profileMarkers({
+        searchString: 'Gamma',
+      });
+      expect(crossThread.markers.map(({ name }) => name)).toEqual(['Gamma']);
+
+      expect(getMarkersSearchString(store.getState())).toBe('Alpha');
     });
 
     it('restricts the --list output to the committed (zoom) range', async function () {
@@ -1022,7 +1161,7 @@ describe('ProfileQuerier', function () {
         generatedSource: [null],
       };
       const store = storeWithProfile(profile);
-      const querier = new ProfileQuerier(
+      const querier = new ProfileQuerierNode(
         store,
         getProfileRootRange(store.getState())
       );
@@ -1060,8 +1199,15 @@ describe('ProfileQuerier', function () {
     }
 
     it('rejects profiles that are not reachable by URL', async function () {
-      const { querier } = querierWithSamples();
+      const { store, querier } = querierWithSamples();
       await expect(querier.permalink()).rejects.toThrow(
+        'Upload it with the "Share" button'
+      );
+      const nodeQuerier = new ProfileQuerierNode(
+        store,
+        getProfileRootRange(store.getState())
+      );
+      await expect(nodeQuerier.permalink()).rejects.toThrow(
         'Publishing from profiler-cli is not supported yet'
       );
     });
@@ -1663,7 +1809,6 @@ describe('ProfileQuerier', function () {
       const store = storeWithProfile(profile);
       const rootRange = getProfileRootRange(store.getState());
       const querier = new ProfileQuerier(store, rootRange);
-      // Listing the markers is what hands out the m-N handles.
       const list = await querier.threadMarkers('t-0', { list: true });
       return {
         querier,
@@ -1702,13 +1847,15 @@ describe('ProfileQuerier', function () {
 
       const result = await querier.markerInfoMulti([
         handles[0],
-        'm-9999',
+        'm-0-9999',
+        'm-99-0',
         handles[1],
       ]);
 
       expect(result.markers.map((m) => m.name)).toEqual(['Alpha', 'Beta']);
       expect(result.errors).toEqual([
-        { markerHandle: 'm-9999', error: 'Unknown marker m-9999' },
+        { markerHandle: 'm-0-9999', error: 'Marker m-0-9999 not found' },
+        { markerHandle: 'm-99-0', error: 'Unknown marker m-99-0' },
       ]);
     });
 
@@ -1720,10 +1867,8 @@ describe('ProfileQuerier', function () {
       );
     });
 
-    describe('range provenance', function () {
-      // Handle numbering continues across listings, so a range running off the
-      // end of the first thread's listing resolves into the second thread's.
-      async function querierWithTwoListings() {
+    describe('handles across threads', function () {
+      async function querierWithTwoThreads() {
         const profile = getProfileWithMarkers(
           [
             ['Alpha', 10, null, { type: 'tracing', category: 'Test' }],
@@ -1736,70 +1881,125 @@ describe('ProfileQuerier', function () {
         );
         const store = storeWithProfile(profile);
         const rootRange = getProfileRootRange(store.getState());
-        const querier = new ProfileQuerier(store, rootRange);
-        const first = await querier.threadMarkers('t-0', { list: true });
-        const second = await querier.threadMarkers('t-1', { list: true });
-        return {
-          querier,
-          firstHandles: first.flatMarkers!.map((m) => m.handle),
-          secondHandles: second.flatMarkers!.map((m) => m.handle),
-        };
+        return new ProfileQuerier(store, rootRange);
       }
 
-      it('warns when a range straddles two threads', async function () {
-        const { querier, firstHandles, secondHandles } =
-          await querierWithTwoListings();
-        const spec = `${firstHandles[1]}..${secondHandles[0]}`;
+      it('encodes the thread index in each handle', async function () {
+        const querier = await querierWithTwoThreads();
+        const first = await querier.threadMarkers('t-0', { list: true });
+        const second = await querier.threadMarkers('t-1', { list: true });
 
-        const result = await querier.markerInfoMulti([spec]);
+        expect(first.flatMarkers!.map((m) => m.handle)).toEqual([
+          'm-0-0',
+          'm-0-1',
+        ]);
+        expect(second.flatMarkers!.map((m) => m.handle)).toEqual([
+          'm-1-0',
+          'm-1-1',
+        ]);
+      });
 
-        // Every handle resolves, so this would otherwise look like a success.
+      it('resolves a handle without listing the markers first', async function () {
+        const querier = await querierWithTwoThreads();
+
+        const result = await querier.markerInfo('m-1-1');
+
+        expect(result.name).toBe('Delta');
+        expect(result.threadHandle).toBe('t-1');
+      });
+
+      it('resolves handles from a merged thread selection', async function () {
+        const querier = await querierWithTwoThreads();
+        const merged = await querier.threadMarkers('t-0,t-1', { list: true });
+        const handles = merged.flatMarkers!.map((m) => m.handle);
+
+        expect(handles).toHaveLength(4);
+        for (const handle of handles) {
+          expect(handle).toMatch(/^m-0\+1-\d+$/);
+        }
+        const result = await querier.markerInfoMulti(handles);
         expect(result.errors).toEqual([]);
-        expect(result.rangeSpansThreadsWarning).toEqual({
-          ranges: [spec],
-          threadHandles: ['t-0', 't-1'],
+        expect(result.markers.map((m) => m.name).sort()).toEqual([
+          'Alpha',
+          'Beta',
+          'Delta',
+          'Gamma',
+        ]);
+      });
+
+      it('rejects a range that spans two threads', async function () {
+        const querier = await querierWithTwoThreads();
+
+        await expect(querier.markerInfoMulti(['m-0-1..m-1-0'])).rejects.toThrow(
+          'start and end must be on the same thread'
+        );
+      });
+
+      it('selects a marker and its thread', async function () {
+        const querier = await querierWithTwoThreads();
+        await querier.threadSelect('t-0');
+
+        const result = await querier.markerSelect('m-1-1');
+
+        expect(result.threadHandle).toBe('t-1');
+        expect(result.marker).toMatchObject({
+          markerHandle: 'm-1-1',
+          name: 'Delta',
         });
+        const status = await querier.getStatus();
+        expect(status.selectedThreadHandle).toBe('t-1');
+        expect(status.selectedMarker?.markerHandle).toBe('m-1-1');
       });
 
-      it('does not warn for a range inside one thread', async function () {
-        const { querier, firstHandles } = await querierWithTwoListings();
+      function publishedQuerierOnTab(tab: 'calltree' | 'marker-table') {
+        const profile = getProfileWithMarkers(
+          [['Alpha', 10, null, { type: 'tracing', category: 'Test' }]],
+          [['Gamma', 30, null, { type: 'tracing', category: 'Test' }]]
+        );
+        const store = storeWithProfile(profile);
+        store.dispatch(profilePublished('abc123', 'my profile', null));
+        store.dispatch(changeSelectedTab(tab));
+        return new ProfileQuerier(store, getProfileRootRange(store.getState()));
+      }
 
-        const result = await querier.markerInfoMulti([
-          `${firstHandles[0]}..${firstHandles[1]}`,
-        ]);
+      it('makes later permalinks open the marker chart with the marker selected', async function () {
+        const querier = publishedQuerierOnTab('calltree');
 
-        expect(result.rangeSpansThreadsWarning).toBeUndefined();
+        await querier.markerSelect('m-1-0');
+
+        const url = new URL((await querier.permalink()).url);
+        expect(url.pathname).toBe('/public/abc123/marker-chart/');
+        expect(url.searchParams.get('thread')).toBe('1');
+        expect(url.searchParams.get('marker')).toBe('0');
       });
 
-      it('does not warn when a single-thread range sits next to a handle on another thread', async function () {
-        const { querier, firstHandles, secondHandles } =
-          await querierWithTwoListings();
+      it('keeps the marker table when it is the selected tab', async function () {
+        const querier = publishedQuerierOnTab('marker-table');
 
-        // The range is entirely within t-0; only the extra bare handle is on
-        // t-1. Judging the warning on every resolved marker rather than on the
-        // range's own markers made this warn about a range that never spanned
-        // anything.
-        const spec = `${firstHandles[0]}..${firstHandles[1]}`;
-        const result = await querier.markerInfoMulti([spec, secondHandles[0]]);
+        await querier.markerSelect('m-1-0');
 
-        expect(result.errors).toEqual([]);
-        expect(result.markers).toHaveLength(3);
-        expect(result.rangeSpansThreadsWarning).toBeUndefined();
+        const url = new URL((await querier.permalink()).url);
+        expect(url.pathname).toBe('/public/abc123/marker-table/');
+        expect(url.searchParams.get('marker')).toBe('0');
       });
 
-      it('does not warn for an explicit list of handles from two threads', async function () {
-        const { querier, firstHandles, secondHandles } =
-          await querierWithTwoListings();
+      it('refuses to select a marker outside the current view', async function () {
+        const querier = await querierWithTwoThreads();
+        await querier.pushViewRange('25ms,45ms');
 
-        // Typing both handles out is a deliberate comparison, not an accident
-        // of numbering, so it must not be second-guessed.
-        const result = await querier.markerInfoMulti([
-          firstHandles[0],
-          secondHandles[0],
-        ]);
+        await expect(querier.markerSelect('m-0-0')).rejects.toThrow(
+          'Marker m-0-0 is outside the current view'
+        );
+        const result = await querier.markerSelect('m-1-1');
+        expect(result.marker.name).toBe('Delta');
+      });
 
-        expect(result.markers).toHaveLength(2);
-        expect(result.rangeSpansThreadsWarning).toBeUndefined();
+      it('refuses to select a marker past the end of its thread', async function () {
+        const querier = await querierWithTwoThreads();
+
+        await expect(querier.markerSelect('m-1-2')).rejects.toThrow(
+          'Marker m-1-2 not found'
+        );
       });
     });
   });

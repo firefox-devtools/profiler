@@ -20,6 +20,7 @@ import { computeThreadNetworkSummary } from '../network-summary';
 import { getThreadSelectors } from 'firefox-profiler/selectors/per-thread';
 import { assertExhaustiveCheck } from 'firefox-profiler/utils/types';
 import type {
+  QuerierStore,
   ThreadInfoResult,
   ThreadListItem,
   ThreadListOptions,
@@ -46,11 +47,9 @@ import {
   extractSamplesLikeTable,
 } from 'firefox-profiler/profile-logic/call-tree';
 import { getInvertedCallNodeInfo } from 'firefox-profiler/profile-logic/profile-data';
-import type { Store } from '../../types/store';
 import type { TimestampManager } from '../timestamps';
 import type { ThreadMap } from '../thread-map';
 import { getFunctionHandle } from '../function-map';
-import type { MarkerMap } from '../marker-map';
 import type { CallNodePath } from 'firefox-profiler/types';
 
 const threadNameSort = new Intl.Collator('en-US', { numeric: true });
@@ -67,7 +66,7 @@ const threadNameSort = new Intl.Collator('en-US', { numeric: true });
  * regardless of the current zoom, matching `profile info`.
  */
 export function collectThreadList(
-  store: Store,
+  store: QuerierStore,
   threadMap: ThreadMap,
   processIndexMap: Map<string, number>,
   options: ThreadListOptions = {}
@@ -157,10 +156,9 @@ export function collectThreadList(
  * Collect thread info as structured data.
  */
 export function collectThreadInfo(
-  store: Store,
+  store: QuerierStore,
   timestampManager: TimestampManager,
   threadMap: ThreadMap,
-  markerMap: MarkerMap,
   threadHandle?: string
 ): ThreadInfoResult {
   const state = store.getState();
@@ -187,7 +185,6 @@ export function collectThreadInfo(
   const networkActivity = computeThreadNetworkSummary(
     store,
     threadIndexes,
-    markerMap,
     threadMap
   );
 
@@ -221,7 +218,7 @@ export function collectThreadInfo(
  * Collect thread samples data in structured format.
  */
 export function collectThreadSamples(
-  store: Store,
+  store: QuerierStore,
   threadMap: ThreadMap,
   threadHandle?: string
 ): ThreadSamplesResult {
@@ -374,7 +371,7 @@ export function collectThreadSamples(
  * Shows the inverted call tree (callers of hot functions).
  */
 export function collectThreadSamplesBottomUp(
-  store: Store,
+  store: QuerierStore,
   threadMap: ThreadMap,
   threadHandle?: string,
   callTreeOptions?: CallTreeCollectionOptions
@@ -442,7 +439,7 @@ export function collectThreadSamplesBottomUp(
  * Shows the regular call tree (top-down view of hot paths).
  */
 export function collectThreadSamplesTopDown(
-  store: Store,
+  store: QuerierStore,
   threadMap: ThreadMap,
   threadHandle?: string,
   callTreeOptions?: CallTreeCollectionOptions
@@ -475,7 +472,7 @@ export function collectThreadSamplesTopDown(
  * Lists all functions with their weight percentages, supporting search and filtering.
  */
 export function collectThreadFunctions(
-  store: Store,
+  store: QuerierStore,
   threadMap: ThreadMap,
   threadHandle?: string,
   filterOptions?: FunctionFilterOptions

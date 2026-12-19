@@ -1,0 +1,529 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+.chatDrawerWrapper {
+  /* The profile viewer's top bar can overflow when the drawer makes it narrow,
+   * and its buttons are positioned, so they would paint over the drawer. */
+  position: relative;
+  flex-direction: row;
+}
+
+.chatDrawer {
+  --internal-close-icon: url(../../../res/img/svg/close-dark.svg);
+  --internal-new-chat-icon: url(../../../res/img/svg/plus-dark.svg);
+  --internal-settings-icon: url(../../../res/img/svg/cog-12.svg);
+  --internal-copy-icon: url(../../../res/img/svg/copy-dark.svg);
+  --internal-dimmed-foreground-color: var(--grey-50);
+
+  /* A light tint, so that the questions don't draw more attention than the
+   * answers. */
+  --internal-user-background-color: rgb(0 96 223 / 0.1);
+  --internal-handle-hover-color: var(--blue-60);
+  --internal-tool-background-color: var(--grey-20);
+  --internal-error-foreground-color: var(--red-70);
+  --internal-changed-view-foreground-color: var(--blue-60);
+  --internal-error-background-color: rgb(255 0 57 / 0.1);
+
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  background: var(--panel-background-color);
+  color: var(--base-foreground-color);
+  font-size: 12px;
+}
+
+/* As tall as the profile viewer's top bar, so that their borders line up. */
+.chatDrawerHeader {
+  display: flex;
+  height: 24px;
+  flex-shrink: 0;
+  align-items: center;
+  border-bottom: 1px solid var(--panel-border-color);
+  gap: 2px;
+  padding-inline: 12px 0;
+}
+
+.chatDrawerTitle {
+  overflow: hidden;
+  flex: 1;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chatDrawerHeaderButton {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border-radius: 0;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.chatDrawerNewChatButton {
+  background-image: var(--internal-new-chat-icon);
+  background-size: 16px;
+}
+
+.chatDrawerSettingsButton {
+  background-image: var(--internal-settings-icon);
+  background-size: 12px;
+}
+
+.chatDrawerCloseButton {
+  background-image: var(--internal-close-icon);
+  background-size: 16px;
+}
+
+.chatTranscript {
+  display: flex;
+  overflow: auto;
+  flex: 1;
+  flex-direction: column;
+  padding: 12px;
+  gap: 8px;
+  line-height: 1.5;
+}
+
+.chatTranscriptEmpty,
+.chatTranscriptThinking,
+.chatNotice {
+  margin: 0;
+  color: var(--internal-dimmed-foreground-color);
+}
+
+.chatSuggestions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.chatSuggestion {
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--panel-border-color);
+  border-radius: 8px;
+  background: var(--raised-background-color);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+.chatSuggestion:hover {
+  border-color: var(--blue-60);
+}
+
+.chatSuggestion:focus-visible {
+  border-color: var(--focus-border-color);
+  box-shadow: 0 0 0 3px var(--focus-shadow-color);
+  outline: 0;
+}
+
+.chatMessage {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.chatMessageUser {
+  align-self: flex-end;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--internal-user-background-color);
+  white-space: pre-wrap;
+}
+
+.chatMarkdown > :first-child {
+  margin-top: 0;
+}
+
+.chatMarkdown > :last-child {
+  margin-bottom: 0;
+}
+
+.chatMarkdown pre {
+  overflow: auto;
+  padding: 6px;
+  border-radius: 4px;
+  background: var(--internal-tool-background-color);
+}
+
+.chatMarkdown code {
+  font-size: 0.9em;
+}
+
+.chatMarkdown ul,
+.chatMarkdown ol {
+  padding-inline-start: 20px;
+}
+
+/* The footnotes heading, which is for screen readers only. */
+.chatMarkdown .sr-only {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* A thread or function handle, marked like a reference rather than a link,
+ * so that it doesn't draw more attention than the text around it. */
+.chatHandle {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+
+.chatHandle:hover {
+  color: var(--internal-handle-hover-color);
+  text-decoration-style: solid;
+}
+
+.chatHandle:focus-visible {
+  border-radius: 2px;
+  box-shadow: 0 0 0 2px var(--focus-border-color);
+  outline: 0;
+}
+
+.chatLinkHost {
+  color: var(--internal-dimmed-foreground-color);
+}
+
+.chatMarkdown table {
+  /* Wide tables scroll instead of widening the drawer, or breaking words in
+   * the middle. */
+  display: block;
+  border-collapse: collapse;
+  overflow-wrap: normal;
+  overflow-x: auto;
+}
+
+.chatMarkdown th,
+.chatMarkdown td {
+  padding: 2px 8px;
+  border: 1px solid var(--panel-border-color);
+  text-align: start;
+}
+
+.chatMarkdown th {
+  background: var(--internal-tool-background-color);
+}
+
+.chatToolCall,
+.chatToolCallGroup {
+  border-radius: 4px;
+  background: var(--internal-tool-background-color);
+  font-size: 11px;
+}
+
+.chatToolCallSummary {
+  overflow: hidden;
+  padding: 3px 8px;
+  cursor: default;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chatToolCallRunning > .chatToolCallSummary {
+  color: var(--internal-dimmed-foreground-color);
+}
+
+/* The model often fixes a failed command right away, so failures are marked
+ * without making them look like an error of the chat. */
+.chatToolCallChangedView {
+  color: var(--internal-changed-view-foreground-color);
+  font-weight: 600;
+}
+
+.chatToolCallFailed {
+  color: var(--internal-error-foreground-color);
+  font-weight: 600;
+}
+
+.chatToolCallOutput {
+  overflow: auto;
+  max-height: 300px;
+  padding: 6px 8px;
+  border-top: 1px solid var(--panel-border-color);
+  margin: 0;
+  font-size: 11px;
+}
+
+.chatToolCallGroupList {
+  display: flex;
+  flex-direction: column;
+  padding: 0 4px 4px;
+  gap: 2px;
+}
+
+.chatToolCallGroupList > .chatToolCall {
+  background: var(--panel-background-color);
+}
+
+.chatSpinner {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  border: 1.5px solid currentcolor;
+  border-radius: 50%;
+  animation: chatSpinnerRotate 0.8s linear infinite;
+  border-inline-end-color: transparent;
+  margin-inline-end: 6px;
+  vertical-align: -1px;
+}
+
+@keyframes chatSpinnerRotate {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chatSpinner {
+    animation: none;
+  }
+}
+
+/* Quiet, so that it doesn't compete with the answer above it. */
+.chatCopyButton {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 4px;
+  margin-top: -4px;
+  background: none;
+  color: var(--internal-dimmed-foreground-color);
+  font: inherit;
+  font-size: 11px;
+  gap: 4px;
+}
+
+.chatCopyButton::before {
+  width: 12px;
+  height: 12px;
+  background: var(--internal-copy-icon) no-repeat center / 12px;
+  content: '';
+  opacity: 0.7;
+}
+
+.chatCopyButton:hover {
+  background-color: var(--clickable-ghost-hover-background-color);
+  color: inherit;
+}
+
+.chatCopyButton:focus-visible {
+  box-shadow: 0 0 0 2px var(--focus-border-color);
+  outline: 0;
+}
+
+.chatActions {
+  display: flex;
+  gap: 6px;
+}
+
+.chatError {
+  padding: 6px 8px;
+  border-radius: 4px;
+  margin: 0;
+  background: var(--internal-error-background-color);
+  color: var(--internal-error-foreground-color);
+}
+
+.chatComposer {
+  flex-shrink: 0;
+  padding: 8px;
+  border-top: 1px solid var(--panel-border-color);
+}
+
+.chatComposerBox {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--panel-border-color);
+  border-radius: 6px;
+  background: var(--raised-background-color);
+}
+
+.chatComposerBox:focus-within {
+  border-color: var(--focus-border-color);
+  box-shadow: 0 0 0 3px var(--focus-shadow-color);
+}
+
+.chatComposerContext {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 6px 8px 0;
+  margin: 0;
+  gap: 4px;
+  list-style: none;
+}
+
+.chatComposerContextItem {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--internal-tool-background-color);
+  font-size: 11px;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.chatComposerContextLabel {
+  color: var(--internal-dimmed-foreground-color);
+}
+
+.chatComposerContextValue {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The height is set to the scroll height, which includes the padding. */
+.chatComposerInput {
+  max-height: 200px;
+  box-sizing: border-box;
+  padding: 8px 10px 4px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  outline: 0;
+  resize: none;
+}
+
+.chatComposerActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 4px;
+  gap: 8px;
+}
+
+.chatComposerModelButton {
+  overflow: hidden;
+  min-width: 0;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--internal-dimmed-foreground-color);
+  font: inherit;
+  font-size: 11px;
+  margin-inline-end: auto;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chatComposerModelButton:hover {
+  background-color: var(--clickable-ghost-hover-background-color);
+  color: inherit;
+}
+
+.chatComposerModelButton:focus-visible {
+  box-shadow: 0 0 0 2px var(--focus-border-color);
+  outline: 0;
+}
+
+.chatComposerButton {
+  flex-shrink: 0;
+  padding: 0 12px;
+  border-radius: 4px;
+}
+
+.chatComposerSendButton {
+  background-color: var(--blue-60);
+  color: #fff;
+}
+
+.chatComposerSendButton:disabled {
+  background-color: var(--clickable-background-color);
+  color: var(--internal-dimmed-foreground-color);
+  opacity: 1;
+}
+
+.chatComposerSendButton:hover:not(:disabled) {
+  background-color: var(--blue-70);
+}
+
+.chatComposerSendButton:hover:active:not(:disabled) {
+  background-color: var(--blue-80);
+}
+
+.chatProviderSettings {
+  display: flex;
+  overflow: auto;
+  flex-direction: column;
+  padding: 12px;
+  gap: 8px;
+  line-height: 1.5;
+}
+
+.chatProviderSettings p {
+  margin: 0;
+}
+
+.chatProviderSettingsPrivacy,
+.chatProviderSettingsHint {
+  color: var(--internal-dimmed-foreground-color);
+}
+
+.chatProviderSettingsField {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.chatProviderSettingsInput {
+  padding: 4px 6px;
+}
+
+.chatProviderSettingsConnectButton {
+  align-self: flex-start;
+}
+
+.chatProviderSettingsButtons {
+  display: flex;
+  gap: 8px;
+}
+
+@media (forced-colors: active) {
+  /* Box shadows and backgrounds are removed in this mode. */
+  .chatComposerBox:focus-within {
+    outline: 2px solid Highlight;
+  }
+
+  .chatMessageUser,
+  .chatToolCall,
+  .chatToolCallGroup,
+  .chatError {
+    border: 1px solid CanvasText;
+  }
+}
+
+:root.dark-mode {
+  .chatDrawer {
+    --internal-close-icon: url(../../../res/img/svg/close-light.svg);
+    --internal-user-background-color: rgb(10 132 255 / 0.2);
+    --internal-handle-hover-color: var(--blue-40);
+    --internal-new-chat-icon: url(../../../res/img/svg/plus-light.svg);
+    --internal-settings-icon: url(../../../res/img/svg/cog-light-12.svg);
+    --internal-copy-icon: url(../../../res/img/svg/copy-light.svg);
+    --internal-dimmed-foreground-color: var(--grey-40);
+    --internal-tool-background-color: var(--grey-70);
+    --internal-error-foreground-color: var(--red-50);
+    --internal-changed-view-foreground-color: var(--blue-40);
+  }
+}

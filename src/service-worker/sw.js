@@ -34,6 +34,8 @@ const NAVIGATE_FALLBACK_DENYLIST = [
   // Docs and photon example pages aren't part of the SPA.
   /^\/docs(?:\/|$)/,
   /^\/photon(?:\/|$)/,
+  // The OAuth callback pages are static pages, not part of the SPA.
+  /^\/oauth\//,
   /^\/[^/?]+\.map$/,
   /^\/sw\.js/,
 ];

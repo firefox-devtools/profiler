@@ -323,6 +323,9 @@ ErrorBoundary--report-error-to-developers-description =
 
 # This is used in a call to action button, displayed inside the error box.
 ErrorBoundary--report-error-on-github = Report the error on GitHub
+# A button in the error box that closes the part of the app that failed, for
+# example the chat drawer.
+ErrorBoundary--close-button = Close
 
 ## Settings Menu
 ## The settings popup opened from the cog icon in the top bar.
@@ -592,9 +595,254 @@ MenuButtons--index--share-error-uploading =
     .label = Error uploading
 
 MenuButtons--index--revert = Revert to Original Profile
+MenuButtons--index--ask-about-profile = Ask about this profile
+# The tooltip of the button that opens the chat. The button only shows an icon
+# when the window is narrow.
+MenuButtons--index--ask-about-profile-button =
+    .title = Ask about this profile
+# The tooltip of the button that opens the chat, when the chat is still
+# answering after its drawer was closed.
+MenuButtons--index--ask-about-profile-working-button =
+    .title = The chat is still working on an answer.
 
 MenuButtons--permalink--button =
     .label = Permalink
+
+## ChatDrawer
+## The experimental chat drawer that answers questions about the profile, using
+## an AI model that inspects the profile with profiler-cli commands. The model
+## comes from a provider the user picks: Anthropic, OpenAI, OpenRouter, a model
+## running on the user's computer, or another server compatible with the OpenAI
+## API. "Anthropic", "OpenAI", "OpenRouter", "Ollama" and "LM Studio" are
+## company or product names
+## and "profiler-cli" a program name, they should not be translated.
+
+ChatDrawer--title = Ask about this profile
+ChatDrawer--new-chat-button =
+    .title = New chat
+ChatDrawer--settings-button =
+    .title = Settings
+ChatDrawer--close-button =
+    .title = Close
+ChatDrawer--error-boundary-message =
+    .message = Uh oh, some unknown error happened in the chat.
+
+# Shown at the top of the chat the first time, before any provider is set up.
+ChatProviderSettings--intro = Ask questions about this profile in plain language. An AI model looks through the profile and explains what it finds, using your own account with the provider you choose.
+ChatProviderSettings--provider-label = Provider
+ChatProviderSettings--provider-anthropic = Anthropic
+ChatProviderSettings--provider-openai = OpenAI
+ChatProviderSettings--provider-openrouter = OpenRouter
+ChatProviderSettings--provider-local = Local model (Ollama, LM Studio)
+ChatProviderSettings--provider-custom = Other OpenAI-compatible server
+ChatProviderSettings--description-anthropic = Enter an <a>Anthropic API key</a> to ask questions about this profile.
+ChatProviderSettings--description-openai = Enter an <a>OpenAI API key</a> and pick a model to ask questions about this profile.
+ChatProviderSettings--description-openrouter = Connect your OpenRouter account to create an API key for this site, or paste an existing <a>OpenRouter key</a>. OpenRouter gives access to models from many providers.
+ChatProviderSettings--description-local = Use a model running on this computer, through its OpenAI-compatible API. The model needs to support tool calling and a long context. Ollama needs to allow requests from this site, see the <a>documentation</a>.
+ChatProviderSettings--description-custom = Use any server that implements the OpenAI Chat Completions API, such as a company gateway. The model needs to support tool calling.
+ChatProviderSettings--privacy-anthropic = Settings are stored in this browser only. Your questions and the parts of the profile needed to answer them, such as function names, URLs and marker data, are sent to Anthropic.
+ChatProviderSettings--privacy-openai = Settings are stored in this browser only. Your questions and the parts of the profile needed to answer them, such as function names, URLs and marker data, are sent to OpenAI.
+ChatProviderSettings--privacy-openrouter = Settings are stored in this browser only. Your questions and the parts of the profile needed to answer them, such as function names, URLs and marker data, are sent to OpenRouter and to the provider of the model you pick. You can revoke the key in your <a>OpenRouter settings</a>.
+ChatProviderSettings--privacy-local = Settings are stored in this browser only. Your questions and the parts of the profile needed to answer them stay on this computer, unless the URL points to another machine.
+ChatProviderSettings--privacy-custom = Settings are stored in this browser only. Your questions and the parts of the profile needed to answer them, such as function names, URLs and marker data, are sent to the server at this URL.
+ChatProviderSettings--connect-openrouter-button = Connect OpenRouter
+ChatProviderSettings--connect-waiting = Finish signing in to OpenRouter in the window that opened.
+ChatProviderSettings--connect-popup-blocked = The OpenRouter window was blocked. Allow pop-ups for this site, or paste a key instead.
+ChatProviderSettings--connect-cancelled = The OpenRouter sign-in was cancelled.
+ChatProviderSettings--connect-window-closed = The OpenRouter window was closed before the sign-in finished.
+ChatProviderSettings--connect-timed-out = The OpenRouter sign-in took too long. Connect again to retry.
+ChatProviderSettings--connect-no-code = OpenRouter didn’t send back a sign-in code. Connect again to retry.
+# Variables:
+#   $message (String) - The error message, in English.
+ChatProviderSettings--connect-error = Could not connect OpenRouter: { $message }
+ChatProviderSettings--base-url-label = Server URL
+ChatProviderSettings--api-key-label = API key
+ChatProviderSettings--api-key-optional-label = API key (optional)
+ChatProviderSettings--model-label = Model
+ChatProviderSettings--model-input =
+    .placeholder = Model name
+ChatProviderSettings--model-select-placeholder = Choose a model
+# The last option of the model list. It lets the user type a model name that
+# isn't in the list.
+ChatProviderSettings--model-select-other = Other…
+ChatProviderSettings--models-loading = Loading the model list…
+# Variables:
+#   $message (String) - The error message, in English.
+ChatProviderSettings--models-error = Could not load the model list ({ $message }). Type the model name instead.
+ChatProviderSettings--save-button = Save
+ChatProviderSettings--cancel-button = Cancel
+ChatProviderSettings--forget-key-button = Forget key
+
+# The box where the user types a question for the AI model.
+ChatComposer--input =
+    .placeholder = Ask about this profile
+    .aria-label = Your question
+# The box where the user types a question for the AI model, once the
+# conversation has started.
+ChatComposer--follow-up-input =
+    .placeholder = Ask a follow-up question
+    .aria-label = Your question
+# A list above the message box of what the user is looking at, which is sent
+# to the AI model with each question.
+ChatComposer--context-list =
+    .aria-label = Sent with your question
+# Shown before the name of the selected thread, in the list of what is sent to
+# the AI model with each question.
+ChatComposer--context-thread = Thread
+# Shown before the range that the timeline is zoomed in to, in the list of what
+# is sent to the AI model with each question.
+ChatComposer--context-committed-range = Zoomed in
+# Shown before the range selected in the timeline, in the list of what is sent
+# to the AI model with each question.
+ChatComposer--context-preview-selection = Selection
+# Shown before the name of the function selected in the call tree, flame graph
+# or stack chart, in the list of what is sent to the AI model with each
+# question.
+ChatComposer--context-function = Function
+# Shown before the name of the selected marker, in the list of what is sent to
+# the AI model with each question.
+ChatComposer--context-marker = Marker
+# Shown before the name of the network request selected in the network chart,
+# in the list of what is sent to the AI model with each question.
+ChatComposer--context-network-request = Request
+# A range of time in the profile, for example "2.1s–4.8s".
+# Variables:
+#   $start (String) - The start of the range, formatted with its unit.
+#   $end (String) - The end of the range, formatted with its unit.
+ChatComposer--context-range = { $start }–{ $end }
+# A button showing the name of the AI model that answers, which opens the chat
+# settings.
+# Variables:
+#   $model (String) - The name of the AI model, such as "claude-opus-5-5".
+ChatComposer--model-button =
+    .title = Change the provider or the model
+    .aria-label = Model: { $model }
+ChatComposer--send-button = Send
+ChatComposer--stop-button = Stop
+
+ChatTranscript--empty = Ask a question about this profile, or start with one of these.
+# A suggested question, shown as a button in the empty chat. Clicking it sends
+# this text to the AI model as the question.
+ChatTranscript--suggestion-selected-range = Why is the selected range slow?
+# A suggested question, shown as a button in the empty chat. Clicking it sends
+# this text to the AI model as the question.
+# Variables:
+#   $functionName (String) - The name of the function selected in the call tree, flame graph or stack chart.
+ChatTranscript--suggestion-selected-function = What does { $functionName } do, and what calls it?
+# A suggested question, shown as a button in the empty chat. Clicking it sends
+# this text to the AI model as the question.
+# Variables:
+#   $markerName (String) - The name of the marker selected in the marker chart or marker table.
+ChatTranscript--suggestion-selected-marker = What does the selected { $markerName } marker show?
+# A suggested question, shown as a button in the empty chat. Clicking it sends
+# this text to the AI model as the question.
+ChatTranscript--suggestion-selected-network-request = Why does the selected network request take this long?
+# A suggested question, shown as a button in the empty chat. Clicking it sends
+# this text to the AI model as the question.
+ChatTranscript--suggestion-longest-markers = Which markers take the longest?
+# A suggested question, shown as a button in the empty chat. Clicking it sends
+# this text to the AI model as the question.
+ChatTranscript--suggestion-main-thread-functions = Which functions take the most time on the main thread?
+# A suggested question, shown as a button in the empty chat. Clicking it sends
+# this text to the AI model as the question.
+ChatTranscript--suggestion-busiest-threads = Which threads are the busiest?
+# A suggested question, shown as a button in the empty chat. Clicking it sends
+# this text to the AI model as the question.
+ChatTranscript--suggestion-main-problems = What are the main performance problems in this profile?
+ChatTranscript--thinking = Thinking…
+# Shown in place of the profiler commands that the AI model is running. It can
+# be expanded to see the commands.
+ChatTranscript--tool-group-running = Running profiler commands…
+# Shown in place of the profiler commands that the AI model ran. It can be
+# expanded to see the commands and their output.
+# Variables:
+#   $count (Number) - The number of commands, at least 2.
+ChatTranscript--tool-group-done =
+    { $count ->
+        [one] Ran { $count } profiler command
+       *[other] Ran { $count } profiler commands
+    }
+# Shown in place of the profiler commands that the AI model ran, when some of
+# them changed the view, for example the selected thread or the zoomed-in
+# range. It can be expanded to see the commands and their output.
+# Variables:
+#   $count (Number) - The number of commands, at least 2.
+ChatTranscript--tool-group-done-changed-view =
+    { $count ->
+        [one] Ran { $count } profiler command and changed the view
+       *[other] Ran { $count } profiler commands and changed the view
+    }
+# Shown before a profiler command that the AI model ran and that changed the
+# view, for example the selected thread or the zoomed-in range.
+ChatTranscript--tool-call-changed-view = Changed the view:
+# Shown before a profiler command that the AI model ran and that failed.
+ChatTranscript--tool-call-failed = Failed:
+# The tooltip of a thread handle, such as "t-3", in an answer of the AI model.
+# Clicking it selects the thread.
+ChatTranscript--thread-handle =
+    .title = Select this thread
+# The tooltip of a function handle, such as "f-120", in an answer of the AI
+# model. Clicking it shows the function in the function list.
+ChatTranscript--function-handle =
+    .title = Show this function in the function list
+# The tooltip of a marker handle, such as "m-3-42", in an answer of the AI
+# model. Clicking it selects the marker in the marker chart or marker table.
+ChatTranscript--marker-handle =
+    .title = Select this marker
+# A button after an answer of the AI model, which copies the answer as
+# markdown.
+ChatTranscript--copy-button = Copy
+# Shown in place of the label of the copy button for a moment, after the
+# answer was copied.
+ChatTranscript--copy-button-copied = Copied
+# A button after an answer of the AI model, when the profiler commands that
+# the model ran changed the view, for example the selected thread or the
+# zoomed-in range. Clicking it goes back to the view from before the question.
+ChatTranscript--restore-view-button = Restore my view
+# A heading before the footnotes of an answer, only read by screen readers.
+ChatTranscript--footnotes-label = Footnotes
+ChatTranscript--notice-cancelled = Stopped.
+ChatTranscript--notice-max-tokens = The response was cut off because it got too long.
+ChatTranscript--notice-context-full = The conversation is too long for the model. Start a new chat to continue.
+ChatTranscript--notice-tool-limit = Stopped after too many profiler commands. Ask a narrower question, or let it continue.
+# A button after an answer of the AI model that was cut off. Clicking it asks
+# the model to go on.
+ChatTranscript--continue-button = Continue
+# The message sent to the AI model, and shown in the chat, when the user clicks
+# the button to let an answer that was cut off go on.
+ChatTranscript--continue-message = Continue
+# A button after the notice that the conversation is too long for the AI
+# model. Clicking it starts a new conversation.
+ChatTranscript--new-chat-button = New chat
+ChatTranscript--notice-refusal = The response was declined.
+# Variables:
+#   $explanation (String) - The reason given by the AI model. It's often in English, but can be in any language.
+ChatTranscript--notice-refusal-with-explanation = The response was declined: { $explanation }
+
+# Variables:
+#   $provider (String) - The provider name, such as "Anthropic", or a host name, such as "localhost:11434".
+#   $message (String) - The error message from the provider, in English.
+ChatError--auth-rejected = { $provider } rejected the API key: { $message }
+# Variables:
+#   $provider (String) - The provider name, such as "Anthropic", or a host name, such as "localhost:11434".
+ChatError--rate-limited = { $provider } is rate limiting requests. Wait a bit and try again.
+# Variables:
+#   $message (String) - The error message from the provider, in English.
+ChatError--permission = This API key is not allowed to use the model: { $message }
+# Variables:
+#   $provider (String) - The provider name, such as "Anthropic", or a host name, such as "localhost:11434".
+#   $message (String) - The network error message, in English.
+ChatError--connection-failed = Could not reach { $provider }: { $message }
+# OLLAMA_ORIGINS is the name of a setting and must not be translated.
+ChatError--connection-local-hint = Check that the server is running and allows requests from this site. For Ollama, set OLLAMA_ORIGINS.
+# Variables:
+#   $message (String) - The error message, in English.
+ChatError--other = Something went wrong: { $message }
+# A button after an error of the chat, which sends the failed request again.
+ChatError--retry-button = Retry
+# A button after an error of the chat about the API key or the model, which
+# opens the chat settings to change them.
+ChatError--open-settings-button = Open settings
 
 ## MetaInfo panel
 ## These strings are used in the panel containing the meta information about

@@ -11,6 +11,7 @@ import copy from 'esbuild-plugin-copy';
 import {
   externalChromeUrlsPlugin,
   circularDependencyPlugin,
+  commanderNodeShimsPlugin,
   generateHtmlPlugin,
 } from './esbuild-plugins.mjs';
 
@@ -30,6 +31,7 @@ const baseConfig = {
     '.jpg': 'file',
     '.svg': 'dataurl',
     '.worker.js': 'file',
+    '.txt': 'text',
   },
   alias: {
     'firefox-profiler': './src',
@@ -72,6 +74,7 @@ export function getMainBundlePlugins({ localeFilePaths }) {
   return [
     externalChromeUrlsPlugin(),
     circularDependencyPlugin(),
+    commanderNodeShimsPlugin({ projectRoot }),
     wasmLoader(),
     copy({
       resolveFrom: projectRoot,
@@ -80,6 +83,7 @@ export function getMainBundlePlugins({ localeFilePaths }) {
         { from: ['res/_redirects'], to: ['dist'] },
         { from: ['res/contribute.json'], to: ['dist'] },
         { from: ['res/robots.txt'], to: ['dist'] },
+        { from: ['res/oauth/*'], to: ['dist/oauth'] },
         { from: ['res/img/favicon.png'], to: ['dist/res/img'] },
         { from: ['docs-user/**/*'], to: ['dist/docs'] },
         ...(localeFilePaths === null

@@ -67,14 +67,15 @@ profiler-cli thread markers                # List markers with aggregated statis
 profiler-cli thread functions              # List all functions with CPU percentages
 profiler-cli thread network                # Show network requests with timing phases [--search] [--min-duration] [--max-duration] [--limit] [--sort]
 profiler-cli thread page-load              # Show page load summary (navigation timing, resources, CPU, jank)
-profiler-cli marker info <handle>...       # Show detailed marker information; accepts several handles and ranges (e.g., m-1234, m-1234..m-1240)
+profiler-cli marker info <handle>...       # Show detailed marker information; accepts several handles and ranges (e.g., m-0-1234, m-0-1234..m-0-1240)
 profiler-cli marker stack <handle>         # Show full stack trace for a marker
+profiler-cli marker select <handle>        # Select a marker and its thread (shown by status)
 profiler-cli function expand <handle>      # Show full untruncated function name (e.g., f-123)
 profiler-cli function info <handle>        # Show detailed function information and category breakdown
 profiler-cli function annotate <handle>    # Show annotated source/assembly with timing data [--mode src|asm|all] [--context 2|file|N] [--symbol-server <url>]
-profiler-cli screenshot list               # List screenshot frames (m-N handles) by window [--range] [--at] [--search] [--limit]
-profiler-cli screenshot save [m-N...] -o <dir> # Save screenshots as image files into a directory [--range] [--at] [--search] [--all]
-profiler-cli zoom push <range>             # Push a zoom range (e.g., 2.7,3.1 or ts-g,ts-G or m-158)
+profiler-cli screenshot list               # List screenshot frames (m-T-N handles) by window [--range] [--at] [--search] [--limit]
+profiler-cli screenshot save [m-T-N...] -o <dir> # Save screenshots as image files into a directory [--range] [--at] [--search] [--all]
+profiler-cli zoom push <range>             # Push a zoom range (e.g., 2.7,3.1 or ts-g,ts-G or m-0-158)
 profiler-cli zoom pop                      # Pop the most recent zoom range
 profiler-cli zoom clear                    # Clear all zoom ranges (return to full profile)
 profiler-cli filter push <filter-flag>     # Push a sticky sample filter (see filter flags below)

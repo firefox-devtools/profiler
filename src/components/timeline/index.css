@@ -30,7 +30,7 @@
   --internal-background-color: var(--grey-20);
   --internal-shadow-color: var(--grey-30);
 
-  width: calc(100vw - var(--vertical-scrollbar-reserved-width));
+  width: calc(100cqw - var(--vertical-scrollbar-reserved-width));
   padding: 0;
   margin: 0 0 0 calc(var(--thread-label-column-width) * -1);
   background-color: var(--internal-background-color);

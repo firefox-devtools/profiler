@@ -55,6 +55,10 @@
   animation-duration: 200ms;
   animation-name: profileViewerFadeIn;
   background-color: var(--panel-background-color);
+
+  /* The timeline sizes itself with cqw units, so that it fits next to the chat
+   * drawer instead of taking the whole viewport width. */
+  container-type: inline-size;
 }
 
 .profileViewerFadeOut {
@@ -170,4 +174,11 @@
   .profileViewerFadeInSanitized {
     animation: none;
   }
+}
+
+.profileViewerChatErrorBoundary {
+  /* The width of the chat drawer that failed, instead of half the window. */
+  width: 380px;
+  flex: none;
+  border-inline-start: 1px solid var(--panel-border-color);
 }

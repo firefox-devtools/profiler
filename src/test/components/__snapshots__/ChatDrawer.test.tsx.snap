@@ -1,0 +1,225 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`ChatDrawer runs a turn, showing the commands and the answer 1`] = `
+<aside
+  aria-labelledby="chatDrawerTitle"
+  class="chatDrawer"
+>
+  <header
+    class="chatDrawerHeader"
+  >
+    <h2
+      class="chatDrawerTitle"
+      id="chatDrawerTitle"
+    >
+      Ask about this profile
+    </h2>
+    <button
+      class="chatDrawerHeaderButton chatDrawerNewChatButton photon-button photon-button-ghost"
+      title="New chat"
+      type="button"
+    />
+    <button
+      class="chatDrawerHeaderButton chatDrawerSettingsButton photon-button photon-button-ghost"
+      title="Settings"
+      type="button"
+    />
+    <button
+      class="chatDrawerHeaderButton chatDrawerCloseButton photon-button photon-button-ghost"
+      title="Close"
+      type="button"
+    />
+  </header>
+  <div
+    aria-busy="false"
+    class="chatTranscript"
+    role="log"
+  >
+    <div
+      class="chatMessage chatMessageUser"
+    >
+      What is the worker doing?
+    </div>
+    <div
+      class="chatMessage chatMessageAssistant"
+    >
+      <div
+        class="chatMarkdown"
+      >
+        <p>
+          Looking at the worker.
+        </p>
+      </div>
+    </div>
+    <details
+      class="chatToolCallGroup"
+      open=""
+    >
+      <summary
+        class="chatToolCallSummary"
+      >
+        <span>
+          Ran ⁨2⁩ profiler commands and changed the view
+        </span>
+      </summary>
+      <div
+        class="chatToolCallGroupList"
+      >
+        <details
+          class="chatToolCall"
+          open=""
+        >
+          <summary
+            class="chatToolCallSummary"
+            title="pq thread select t-1"
+          >
+            <span
+              class="chatToolCallChangedView"
+            >
+              Changed the view:
+            </span>
+             
+            <code>
+              pq 
+              thread select t-1
+            </code>
+          </summary>
+          <pre
+            class="chatToolCallOutput"
+          >
+            Selected thread: t-1 (DOM Worker, Parent Process)
+          </pre>
+        </details>
+        <details
+          class="chatToolCall chatToolCallError"
+        >
+          <summary
+            class="chatToolCallSummary"
+            title="pq thread select t-99"
+          >
+            <span
+              class="chatToolCallFailed"
+            >
+              Failed:
+            </span>
+             
+            <code>
+              pq 
+              thread select t-99
+            </code>
+          </summary>
+          <pre
+            class="chatToolCallOutput"
+          >
+            Error: Unknown thread t-99
+          </pre>
+        </details>
+      </div>
+    </details>
+    <div
+      class="chatMessage chatMessageAssistant"
+    >
+      <div
+        class="chatMarkdown"
+      >
+        <p>
+          All samples are in 
+          <strong>
+            Ygc
+          </strong>
+          .
+        </p>
+      </div>
+    </div>
+    <button
+      class="chatCopyButton"
+      type="button"
+    >
+      <span>
+        Copy
+      </span>
+    </button>
+    <div
+      class="chatActions"
+    >
+      <button
+        class="photon-button photon-button-micro"
+        type="button"
+      >
+        Restore my view
+      </button>
+    </div>
+  </div>
+  <div
+    class="chatComposer"
+  >
+    <div
+      class="chatComposerBox"
+    >
+      <ul
+        aria-label="Sent with your question"
+        class="chatComposerContext"
+      >
+        <li
+          class="chatComposerContextItem"
+          title="DOM Worker"
+        >
+          <span
+            class="chatComposerContextLabel"
+          >
+            Thread
+          </span>
+           
+          <span
+            class="chatComposerContextValue"
+          >
+            DOM Worker
+          </span>
+        </li>
+        <li
+          class="chatComposerContextItem"
+          title="Ygc"
+        >
+          <span
+            class="chatComposerContextLabel"
+          >
+            Function
+          </span>
+           
+          <span
+            class="chatComposerContextValue"
+          >
+            Ygc
+          </span>
+        </li>
+      </ul>
+      <textarea
+        aria-label="Your question"
+        class="chatComposerInput"
+        placeholder="Ask a follow-up question"
+        rows="2"
+        style="height: 0px;"
+      />
+      <div
+        class="chatComposerActions"
+      >
+        <button
+          aria-label="Model: ⁨claude-opus-5-5⁩"
+          class="chatComposerModelButton"
+          title="Change the provider or the model"
+          type="button"
+        >
+          claude-opus-5-5
+        </button>
+        <button
+          class="chatComposerButton chatComposerSendButton photon-button photon-button-micro"
+          disabled=""
+          type="button"
+        >
+          Send
+        </button>
+      </div>
+    </div>
+  </div>
+</aside>
+`;

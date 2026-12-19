@@ -10,6 +10,7 @@
   --internal-active-background-color: rgb(0 0 0 / 0.2);
   --internal-open-in-new-icon: url(../../../../res/img/svg/open-in-new-12.svg);
   --internal-info-icon: url(../../../../res/img/svg/info-12.svg);
+  --internal-chat-icon: url(../../../../res/img/svg/chat-dark-12.svg);
   --internal-revert-icon: url(../../../../res/img/svg/undo-dark-12.svg);
   --internal-full-view-icon: url(../../../../res/img/svg/maximize-dark-12.svg);
   --internal-upload-foreground-color: var(--grey-50);
@@ -47,6 +48,7 @@
     --internal-active-background-color: rgb(255 255 255 / 0.2);
     --internal-open-in-new-icon: url(../../../../res/img/svg/open-in-new-light-12.svg);
     --internal-info-icon: url(../../../../res/img/svg/info-light-12.svg);
+    --internal-chat-icon: url(../../../../res/img/svg/chat-light-12.svg);
     --internal-revert-icon: url(../../../../res/img/svg/undo-light-12.svg);
     --internal-full-view-icon: url(../../../../res/img/svg/maximize-light-12.svg);
     --internal-upload-foreground-color: var(--grey-50);
@@ -56,6 +58,7 @@
 }
 
 .buttonWithPanel.open > .menuButtonsButton,
+.menuButtonsButton.menuButtonsChatButtonOpen,
 .menuButtonsButton:hover:active {
   background-color: var(--internal-active-background-color);
 }
@@ -74,6 +77,59 @@
   padding-right: 4px;
   background: no-repeat left/12px;
   content: '';
+}
+
+.menuButtonsChatButton::before {
+  background-image: var(--internal-chat-icon);
+}
+
+/* The icon makes way for a pulsing dot. */
+.menuButtonsChatButtonWorking::before {
+  width: 6px;
+  height: 6px;
+  box-sizing: content-box;
+  padding: 0;
+  border-radius: 50%;
+  animation: menuButtonsChatButtonPulse 1s ease-in-out infinite alternate;
+  background: var(--blue-50);
+  margin-inline: 3px 7px;
+}
+
+/* In a narrow window, only the icon is shown, so that the profile name has
+ * room. The label is still read by screen readers. */
+@container (width < 960px) {
+  .menuButtonsChatButton::before {
+    padding-right: 0;
+  }
+
+  .menuButtonsChatButtonWorking::before {
+    margin-inline-end: 3px;
+  }
+
+  .menuButtonsChatButtonLabel {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@keyframes menuButtonsChatButtonPulse {
+  from {
+    opacity: 0.3;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menuButtonsChatButtonWorking::before {
+    animation: none;
+  }
 }
 
 /* position: relative so that we can use position: absolute for the generated

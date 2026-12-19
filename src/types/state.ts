@@ -41,6 +41,9 @@ import type { TransformStacksPerThread } from './transforms';
 import type { SingleColumnSortState } from 'firefox-profiler/utils/column-sort-state';
 import type JSZip from 'jszip';
 import type { FormatEdits } from '../profile-logic/js-format/types';
+import type { BetaMessageParam } from '@anthropic-ai/sdk/resources/beta/messages/messages';
+import type { ChatCompletionMessageParam } from 'openai/resources/chat/completions';
+import type { ResponseInputItem } from 'openai/resources/responses/responses';
 import type { IndexIntoZipFileTable } from '../profile-logic/zip-files';
 import type { PathSet } from '../utils/path';
 import type { UploadedProfileInformation as ImportedUploadedProfileInformation } from '../app-logic/uploaded-profiles-db';
@@ -510,6 +513,164 @@ export type CodeState = {
   readonly sourceFormattingCache: SourceFormattingCacheState;
 };
 
+/**
+ * Profile chat state. Nothing here is URL state: a reload starts a new chat.
+ */
+export type ChatStatus = 'idle' | 'streaming' | 'running-tool' | 'error';
+
+// How a chat turn ended.
+export type ChatTurnOutcome =
+  | { readonly type: 'done' }
+  | { readonly type: 'cancelled' }
+  | { readonly type: 'max-tokens' }
+  // The conversation no longer fits in the model's context window.
+  | { readonly type: 'context-full' }
+  | { readonly type: 'tool-limit' }
+  | { readonly type: 'refusal'; readonly explanation: string | null };
+
+// Why a chat turn failed.
+// `provider` is the name shown in the message, e.g. "OpenAI" or
+// "localhost:11434".
+export type ChatError =
+  | {
+      readonly type: 'auth';
+      readonly provider: string;
+      readonly message: string;
+    }
+  | { readonly type: 'rate-limit'; readonly provider: string }
+  | { readonly type: 'permission'; readonly message: string }
+  | {
+      readonly type: 'connection';
+      readonly provider: string;
+      readonly message: string;
+    }
+  | {
+      readonly type: 'api';
+      readonly status: number | null;
+      readonly message: string;
+    }
+  | { readonly type: 'unknown'; readonly message: string };
+
+// The conversation exactly as sent to the API, in the provider's own message
+// format. Append-only.
+export type ChatConversation =
+  | { readonly format: 'anthropic'; readonly messages: BetaMessageParam[] }
+  | {
+      readonly format: 'openai-chat';
+      readonly messages: ChatCompletionMessageParam[];
+    }
+  | {
+      readonly format: 'openai-responses';
+      readonly messages: ResponseInputItem[];
+    };
+
+// A starter question offered in the empty chat. The text is localized in the
+// component.
+export type ChatSuggestion =
+  | { readonly type: 'selected-range' }
+  | { readonly type: 'selected-function'; readonly functionName: string }
+  | { readonly type: 'selected-marker'; readonly markerName: string }
+  | { readonly type: 'selected-network-request' }
+  | { readonly type: 'longest-markers' }
+  | { readonly type: 'main-thread-functions' }
+  | { readonly type: 'busiest-threads' }
+  | { readonly type: 'main-problems' };
+
+/**
+ * A part of the view that the chat tells the model about with each message,
+ * shown next to the message box. The range times are formatted.
+ */
+export type ChatViewContextItem =
+  | { readonly type: 'thread'; readonly name: string }
+  // The zoomed-in range, which the profiler commands use.
+  | {
+      readonly type: 'committed-range';
+      readonly start: string;
+      readonly end: string;
+    }
+  // The range selected in the timeline, without zooming in.
+  | {
+      readonly type: 'preview-selection';
+      readonly start: string;
+      readonly end: string;
+    }
+  | { readonly type: 'function'; readonly name: string }
+  // The selected marker of the selected threads, in any tab, like
+  // profiler-cli's status.
+  | { readonly type: 'marker'; readonly name: string }
+  // The request selected in the network chart.
+  | { readonly type: 'network-request'; readonly name: string };
+
+export type ChatConversationFormat = ChatConversation['format'];
+
+// The provider choices in the chat settings. Each one uses one conversation
+// format, see src/app-logic/profile-chat/provider-settings.ts.
+export type ChatProviderPreset =
+  | 'anthropic'
+  | 'openai'
+  | 'openrouter'
+  | 'local'
+  | 'custom';
+
+export type ChatState = {
+  // Whether the experimental chat is shown at all.
+  readonly isFeatureEnabled: boolean;
+  readonly isOpen: boolean;
+  readonly status: ChatStatus;
+  // Shown when the last turn failed.
+  readonly error: ChatError | null;
+  // Shown when the last turn ended early, e.g. cancelled or cut off.
+  readonly notice: ChatTurnOutcome | null;
+  readonly conversation: ChatConversation;
+  // Text of the response that is currently streaming in.
+  readonly streamingText: string;
+  readonly providerPreset: ChatProviderPreset;
+  // The model and server of the provider, which the conversation can't
+  // change. The base URL is '' for Anthropic, and the model is null when none
+  // is chosen yet.
+  readonly providerModel: string | null;
+  readonly providerBaseURL: string;
+  // Whether the settings of the selected provider are complete.
+  readonly hasCredentials: boolean;
+  // Incremented whenever the conversation is reset, so that a turn that is
+  // still running for the previous conversation can't write into the new one.
+  readonly conversationId: number;
+  // The message being written, kept here so that closing the drawer keeps it.
+  readonly draft: string;
+  // The URL state when the last turn started and when it ended, so that the
+  // view that the model's commands changed can be restored. Null before the
+  // first turn of a conversation, and the end one while a turn runs.
+  readonly viewBeforeTurn: UrlState | null;
+  readonly viewAfterTurn: UrlState | null;
+};
+
+/**
+ * One entry of the chat transcript as rendered, derived from the conversation.
+ */
+export type ChatTranscriptItem = ChatTranscriptMessage | ChatTranscriptToolCall;
+
+/**
+ * A message of the user or of the model, in the chat transcript.
+ */
+export type ChatTranscriptMessage =
+  | { readonly type: 'user'; readonly text: string }
+  | { readonly type: 'assistant'; readonly text: string };
+
+/**
+ * A profiler-cli command that the model ran, in the chat transcript.
+ */
+export type ChatTranscriptToolCall = {
+  readonly type: 'tool-call';
+  readonly id: string;
+  // The profiler-cli command line the model ran.
+  readonly command: string;
+  // Null while the command is still running.
+  readonly result: {
+    readonly text: string;
+    readonly isError: boolean;
+  } | null;
+};
+
 export type State = {
   readonly app: AppState;
   readonly profileView: ProfileViewState;
@@ -518,4 +679,5 @@ export type State = {
   readonly zippedProfiles: ZippedProfilesState;
   readonly publish: PublishState;
   readonly code: CodeState;
+  readonly chat: ChatState;
 };

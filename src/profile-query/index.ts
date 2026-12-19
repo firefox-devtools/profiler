@@ -5,21 +5,12 @@
 /*
  * This implements a library for querying the contents of a profile.
  *
- * To use it it first needs to be built:
- *   yarn build-profile-query
- *
- * Then it can be used from an interactive node session:
- *
- * % node
- * > const { ProfileQuerier } = (await import('./dist/profile-query.js')).default;
- * undefined
- * > const p1 = await ProfileQuerier.load("/Users/mstange/Downloads/merged-profile.json.gz");
- * > const p2 = await ProfileQuerier.load("https://profiler.firefox.com/from-url/http%3A%2F%2Fexample.com%2Fprofile.json/");
- * > const p3 = await ProfileQuerier.load("https://share.firefox.dev/4oLEjCw");
+ * This module is browser-safe: it only talks to a Redux store. Loading a
+ * profile from disk or a URL, saving it, and reading source map files live in
+ * `./node.ts`, see the usage notes there.
  */
 
-import * as fs from 'fs';
-
+import memoizeOne from 'memoize-one';
 import {
   getProfile,
   getProfileRootRange,
@@ -28,7 +19,6 @@ import {
 } from 'firefox-profiler/selectors/profile';
 import {
   getAllCommittedRanges,
-  getIncludeIdleSamples,
   getSelectedThreadIndexes,
   getTransformStack,
   getCurrentSearchString,
@@ -36,17 +26,19 @@ import {
   getProfileSpecificState,
   getSymbolServerUrl,
   getDataSource,
+  getSelectedTab,
   getUrlState,
 } from 'firefox-profiler/selectors/url-state';
+import { changeSelectedTab } from 'firefox-profiler/actions/app';
 import { urlFromState } from 'firefox-profiler/app-logic/url-handling';
 import { shortenUrl } from 'firefox-profiler/utils/shorten-url';
 import {
   commitRange,
   popCommittedRanges,
   changeSelectedThreads,
+  changeSelectedMarker,
   changeCallTreeSearchString,
   changeCallTreeSummaryStrategy,
-  changeIncludeIdleSamples,
   popTransformsFromStackForThreads,
 } from '../actions/profile-view';
 import { getThreadSelectors } from 'firefox-profiler/selectors/per-thread';
@@ -55,32 +47,26 @@ import { ThreadMap } from './thread-map';
 import { getFriendlyProcessName } from './process-thread-list';
 import { parseFunctionHandle } from './function-map';
 import { getSourceHandle, parseSourceHandle } from './source-handle';
-import {
-  runSourceMapSymbolicationNode,
-  toSourceMapLocation,
-} from './source-map';
+import { toSourceMapLocation } from './source-map';
+import type { SourceMapRunner } from 'firefox-profiler/profile-logic/source-maps/worker-types';
 import {
   applySourceMapFile,
   type ApplySourceMapFileResult,
 } from 'firefox-profiler/actions/source-map-symbolication';
+import type { EligibleSource } from 'firefox-profiler/profile-logic/source-maps/matching';
 import {
-  basename,
-  type EligibleSource,
-} from 'firefox-profiler/profile-logic/source-maps/matching';
-import { assertExhaustiveCheck } from 'firefox-profiler/utils/types';
-import { encodeProfileForFilename } from 'firefox-profiler/profile-logic/profile-file-encoding';
+  assertExhaustiveCheck,
+  ensureExists,
+} from 'firefox-profiler/utils/types';
 import {
-  getFilenameStem,
-  getCheckedSharingOptions,
-  getSanitizedProfile,
-} from 'firefox-profiler/selectors/publish';
-import { updateSharingOption } from 'firefox-profiler/actions/publish';
-import * as path from 'path';
+  RegularExternalCommunicationDelegate,
+  type ExternalCommunicationDelegate,
+} from 'firefox-profiler/utils/query-api';
+import { getBrowserConnection } from 'firefox-profiler/selectors/app';
 import { getLibNameForFunc, getLibsForFunc } from './function-list';
 import {
-  MarkerMap,
   expandMarkerHandleSpecs,
-  expandMarkerHandleSpecsDetailed,
+  getMarkerHandle,
   type MarkerId,
 } from './marker-map';
 import {
@@ -89,11 +75,10 @@ import {
   getScreenshotFramesForHandles,
   getScreenshotTracks,
   NO_SCREENSHOTS_IN_PROFILE_MESSAGE,
-  saveScreenshotFrames,
   selectScreenshotFrames,
   type ScreenshotSelection,
+  type ScreenshotTrackFrames,
 } from './screenshots';
-import { loadProfileFromFileOrUrl, type LoadOptions } from './loader';
 import { collectProfileInfo } from './formatters/profile-info';
 import { collectProfileMeta } from './formatters/profile-meta';
 import {
@@ -112,6 +97,7 @@ import {
   collectMarkerInfo,
   collectProfileLogs,
   collectProfileMarkers,
+  resolveMarkerHandle,
 } from './formatters/marker-info';
 import { collectThreadPageLoad } from './formatters/page-load';
 import {
@@ -124,7 +110,10 @@ import { functionAnnotate as computeFunctionAnnotate } from './function-annotate
 import { withCallTreeSummaryStrategy } from './call-tree-strategy';
 import type {
   IndexIntoSourceTable,
+  ProfileSpecificUrlState,
+  ProfileViewState,
   StartEndRange,
+  State,
   ThreadIndex,
   ThreadsKey,
   UrlState,
@@ -148,6 +137,8 @@ import type {
   ThreadListOptions,
   ThreadListResult,
   MarkerStackResult,
+  MarkerSelectResult,
+  SelectedMarkerSummary,
   MarkerInfoResult,
   MarkerInfoMultiResult,
   ProfileInfoResult,
@@ -172,11 +163,10 @@ import type {
   SampleFilterSpec,
   FilterStackResult,
   FilterEntry,
-  ProfileSaveResult,
   ScreenshotListResult,
   ScreenshotQueryOptions,
   ScreenshotSaveOptions,
-  ScreenshotSaveResult,
+  QuerierStore,
 } from './types';
 import type { CallTreeCollectionOptions } from './formatters/call-tree';
 
@@ -185,7 +175,6 @@ import {
   computeFuncTableFromRawFuncTable,
 } from 'firefox-profiler/profile-logic/profile-data';
 import { FuncFlag } from 'firefox-profiler/types';
-import type { Store } from '../types/store';
 
 function toSourceEntry(source: EligibleSource): SourceEntry {
   return {
@@ -201,7 +190,8 @@ const PROFILER_FRONTEND_ORIGIN = 'https://profiler.firefox.com';
 /**
  * Per-query settings that only exist as Redux state, so they are applied by
  * changing that state around a computation and restoring it afterwards. Any
- * field left unset keeps the session's value.
+ * field left unset keeps the session's value, except idle samples, which are
+ * excluded unless includeIdle is set.
  */
 type EphemeralViewOptions = {
   includeIdle?: boolean;
@@ -210,12 +200,92 @@ type EphemeralViewOptions = {
   strategy?: CallTreeSummaryStrategy;
 };
 
+/**
+ * Set the view settings that only change how the profiler UI shows the data
+ * (call tree inversion, implementation filter, idle samples, preview selection)
+ * to the values pq queries assume. The web app's store has whatever the user
+ * last toggled there, and the output describes itself with these values.
+ */
+function _pinProfileSpecificState(
+  profileSpecific: ProfileSpecificUrlState,
+  includeIdleSamples: boolean
+): ProfileSpecificUrlState {
+  if (
+    !profileSpecific.invertCallTree &&
+    !profileSpecific.invertFlameGraph &&
+    profileSpecific.implementation === 'combined' &&
+    profileSpecific.includeIdleSamples === includeIdleSamples
+  ) {
+    return profileSpecific;
+  }
+  return {
+    ...profileSpecific,
+    invertCallTree: false,
+    invertFlameGraph: false,
+    implementation: 'combined',
+    includeIdleSamples,
+  };
+}
+
+function _pinViewOptions(
+  viewOptions: ProfileViewState['viewOptions']
+): ProfileViewState['viewOptions'] {
+  if (viewOptions.previewSelection === null) {
+    return viewOptions;
+  }
+  return { ...viewOptions, previewSelection: null };
+}
+
+/**
+ * Wrap the store so that reading its state gives the pinned view settings,
+ * while actions still go to the store itself. The pinned state is memoized on
+ * the parts it's made from, so the selectors' caches keep working.
+ */
+function _createPinnedViewStore(
+  store: QuerierStore,
+  getIncludeIdleSamples: () => boolean
+): QuerierStore {
+  const pinProfileSpecificState = memoizeOne(_pinProfileSpecificState);
+  const pinViewOptions = memoizeOne(_pinViewOptions);
+  const assembleState = memoizeOne(
+    (
+      state: State,
+      profileSpecific: ProfileSpecificUrlState,
+      viewOptions: ProfileViewState['viewOptions']
+    ): State => ({
+      ...state,
+      urlState: { ...state.urlState, profileSpecific },
+      profileView: { ...state.profileView, viewOptions },
+    })
+  );
+  return {
+    getState: () => {
+      const state = store.getState();
+      const profileSpecific = pinProfileSpecificState(
+        state.urlState.profileSpecific,
+        getIncludeIdleSamples()
+      );
+      const viewOptions = pinViewOptions(state.profileView.viewOptions);
+      if (
+        profileSpecific === state.urlState.profileSpecific &&
+        viewOptions === state.profileView.viewOptions
+      ) {
+        return state;
+      }
+      return assembleState(state, profileSpecific, viewOptions);
+    },
+    dispatch: store.dispatch,
+  };
+}
+
 export class ProfileQuerier {
-  _store: Store;
+  _store: QuerierStore;
+  // Whether queries include idle samples. The pinned view of the store reads
+  // it, see _createPinnedViewStore.
+  _includeIdleSamples: boolean = false;
   _processIndexMap: Map<string, number>;
   _timestampManager: TimestampManager;
   _threadMap: ThreadMap;
-  _markerMap: MarkerMap;
   _archiveCache: Map<string, Promise<Uint8Array>>;
   /**
    * Per-thread sizes of each filter "push group". One `filter push` adds one
@@ -230,8 +300,8 @@ export class ProfileQuerier {
    */
   _pushGroupSizes: Map<ThreadsKey, number[]>;
 
-  constructor(store: Store, rootRange: StartEndRange) {
-    this._store = store;
+  constructor(store: QuerierStore, rootRange: StartEndRange) {
+    this._store = _createPinnedViewStore(store, () => this._includeIdleSamples);
     this._processIndexMap = new Map();
     this._timestampManager = new TimestampManager(rootRange);
     this._threadMap = new ThreadMap();
@@ -241,7 +311,6 @@ export class ProfileQuerier {
     // Build process index map
     const state = this._store.getState();
     const profile = getProfile(state);
-    this._markerMap = new MarkerMap();
     const uniquePids = Array.from(new Set(profile.threads.map((t) => t.pid)));
     uniquePids.forEach((pid, index) => {
       this._processIndexMap.set(pid, index);
@@ -294,17 +363,6 @@ export class ProfileQuerier {
     return groups;
   }
 
-  static async load(
-    filePathOrUrl: string,
-    options: LoadOptions = {}
-  ): Promise<ProfileQuerier> {
-    const { store, rootRange } = await loadProfileFromFileOrUrl(
-      filePathOrUrl,
-      options
-    );
-    return new ProfileQuerier(store, rootRange);
-  }
-
   async profileInfo(
     showAll: boolean = false,
     search?: string
@@ -313,7 +371,6 @@ export class ProfileQuerier {
       this._store,
       this._timestampManager,
       this._threadMap,
-      this._markerMap,
       this._processIndexMap,
       showAll,
       search
@@ -366,7 +423,6 @@ export class ProfileQuerier {
       this._store,
       this._timestampManager,
       this._threadMap,
-      this._markerMap,
       threadHandle
     );
     return {
@@ -460,7 +516,7 @@ export class ProfileQuerier {
   /**
    * Resolve a range spec as "zoom push" accepts it into absolute timestamps.
    * Supports multiple formats:
-   * - Marker handle: "m-1" (uses marker's start/end times)
+   * - Marker handle: "m-3-42" (uses marker's start/end times)
    * - Timestamp names: "ts-6,ts-7"
    * - Seconds: "2.7,3.1" (default if no suffix)
    * - Milliseconds: "2700ms,3100ms"
@@ -471,19 +527,10 @@ export class ProfileQuerier {
     end: number;
     markerInfo: ViewRangeResult['markerInfo'];
   } {
-    // Check if it's a marker handle (e.g., "m-1")
+    // Check if it's a marker handle (e.g., "m-3-42")
     if (rangeName.startsWith('m-') && !rangeName.includes(',')) {
       const state = this._store.getState();
-      // Look up the marker
-      const { threadIndexes, markerIndex } =
-        this._markerMap.markerForHandle(rangeName);
-      const threadSelectors = getThreadSelectors(threadIndexes);
-      const fullMarkerList = threadSelectors.getFullMarkerList(state);
-      const marker = fullMarkerList[markerIndex];
-
-      if (!marker) {
-        throw new Error(`Marker ${rangeName} not found`);
-      }
+      const { threadIndexes, marker } = resolveMarkerHandle(state, rangeName);
 
       // Check if marker is an interval marker (has end time)
       if (marker.end === null) {
@@ -499,7 +546,8 @@ export class ProfileQuerier {
           markerHandle: rangeName,
           markerName: marker.name,
           threadHandle: this._threadMap.handleForThreadIndexes(threadIndexes),
-          threadName: threadSelectors.getFriendlyThreadName(state),
+          threadName:
+            getThreadSelectors(threadIndexes).getFriendlyThreadName(state),
         },
       };
     }
@@ -508,7 +556,7 @@ export class ProfileQuerier {
     const parts = rangeName.split(',').map((s) => s.trim());
     if (parts.length !== 2) {
       throw new Error(
-        `Invalid range format: "${rangeName}". Expected a marker handle (e.g., "m-1") or two comma-separated values (e.g., "2.7,3.1" or "ts-6,ts-7")`
+        `Invalid range format: "${rangeName}". Expected a marker handle (e.g., "m-3-42") or two comma-separated values (e.g., "2.7,3.1" or "ts-6,ts-7")`
       );
     }
     const start = this._resolveTimeValue(parts[0]);
@@ -743,109 +791,20 @@ export class ProfileQuerier {
   }
 
   /**
-   * Write the loaded profile to `absPath`, matching the web app's Download
-   * button with every sharing option checked (only embedded source contents
-   * are removed). A directory target gets a file named like the web download.
+   * Apply the contents of a `.map` file to the profile. Mirrors the web app's
+   * "Apply source map…" flow via the shared `applySourceMapFile` thunk, with an
+   * injected runner for environments without a Web Worker. When `sourceIndex`
+   * is set the auto-match step is skipped and the map is applied to that
+   * source directly.
    */
-  async saveProfile(
-    absPath: string,
-    force: boolean
-  ): Promise<WithContext<ProfileSaveResult>> {
-    // Same pipeline as the web app's Download button with every sharing
-    // option checked.
-    const options = getCheckedSharingOptions(
-      this._store.getState(),
-      'download'
-    );
-    for (const slug of Object.keys(options) as Array<keyof typeof options>) {
-      if (!options[slug]) {
-        this._store.dispatch(updateSharingOption('download', slug, true));
-      }
-    }
-    const state = this._store.getState();
-    const profile = getSanitizedProfile(state, 'download').profile;
-
-    const wantsDirectory = absPath.endsWith('/') || absPath.endsWith(path.sep);
-    const targetStat = fs.statSync(absPath, { throwIfNoEntry: false });
-
-    let outPath = absPath;
-    if (targetStat?.isDirectory()) {
-      outPath = path.join(absPath, `${getFilenameStem(state)}.json.gz`);
-    } else if (wantsDirectory) {
-      throw new Error(`Directory not found: ${absPath}`);
-    } else if (!fs.statSync(path.dirname(absPath), { throwIfNoEntry: false })) {
-      throw new Error(`Directory not found: ${path.dirname(absPath)}`);
-    }
-
-    const alreadyExistsError = () =>
-      new Error(`${outPath} already exists. Pass --force to overwrite it.`);
-
-    // Cheap early check so a large profile isn't encoded just to fail below.
-    // The 'wx' flag makes the real check atomic with the write.
-    if (!force && fs.statSync(outPath, { throwIfNoEntry: false })) {
-      throw alreadyExistsError();
-    }
-
-    const { bytes, format } = await encodeProfileForFilename(profile, outPath);
-
-    try {
-      fs.writeFileSync(outPath, bytes, { flag: force ? 'w' : 'wx' });
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code === 'EEXIST') {
-        throw alreadyExistsError();
-      }
-      throw new Error(
-        `Could not write profile to ${outPath}: ${
-          e instanceof Error ? e.message : String(e)
-        }`
-      );
-    }
-
-    return {
-      type: 'profile-save',
-      path: outPath,
-      format,
-      bytes: bytes.byteLength,
-      context: this._getContext(),
-    };
-  }
-
-  /**
-   * Apply a `.map` file (read from `absPath`) to the profile. Mirrors the web
-   * app's "Apply source map…" flow via the shared `applySourceMapFile` thunk,
-   * injecting the Node runner since the daemon has no Web Worker. When
-   * `sourceHandle` is set the auto-match step is skipped and the map is applied
-   * to that source directly.
-   */
-  async applySourceMap(
-    absPath: string,
-    sourceHandle?: string
+  protected async _applySourceMapContents(
+    filename: string,
+    contents: string,
+    sourceIndex: IndexIntoSourceTable | undefined,
+    runner: SourceMapRunner
   ): Promise<WithContext<ApplySourceMapResult>> {
-    // Resolved before reading the file so a bad `--to` fails without touching
-    // the filesystem.
-    const sourceIndex =
-      sourceHandle !== undefined
-        ? this._resolveTargetSource(sourceHandle)
-        : undefined;
-
-    let contents: string;
-    try {
-      contents = fs.readFileSync(absPath, 'utf8');
-    } catch (e) {
-      throw new Error(
-        `Could not read source map file ${absPath}: ${
-          e instanceof Error ? e.message : String(e)
-        }`
-      );
-    }
-
     const result = await this._store.dispatch(
-      applySourceMapFile(
-        basename(absPath),
-        contents,
-        sourceIndex,
-        runSourceMapSymbolicationNode
-      )
+      applySourceMapFile(filename, contents, sourceIndex, runner)
     );
 
     return {
@@ -861,7 +820,7 @@ export class ProfileQuerier {
    * auto-match step's `no-eligible-sources` guard and then de-minifies nothing,
    * which reads as a successful apply.
    */
-  private _resolveTargetSource(sourceHandle: string): IndexIntoSourceTable {
+  protected _resolveTargetSource(sourceHandle: string): IndexIntoSourceTable {
     const state = this._store.getState();
     const sourceIndex = parseSourceHandle(
       sourceHandle,
@@ -1195,23 +1154,21 @@ export class ProfileQuerier {
   }
 
   /**
-   * Turn on the "include idle samples" toggle around a computation, then
-   * restore the previous value. Used for the --include-idle slow path; the
-   * default CLI state already excludes idle, so no-wrap is the fast path.
+   * Include idle samples in a computation. Queries exclude them otherwise,
+   * whatever the store's "include idle samples" setting is.
    */
   private _withIncludedIdle<T>(
     includeIdle: boolean | undefined,
     fn: () => T
   ): T {
-    const previous = getIncludeIdleSamples(this._store.getState());
-    if (!includeIdle || previous) {
+    if (!includeIdle || this._includeIdleSamples) {
       return fn();
     }
-    this._store.dispatch(changeIncludeIdleSamples(true));
+    this._includeIdleSamples = true;
     try {
       return fn();
     } finally {
-      this._store.dispatch(changeIncludeIdleSamples(previous));
+      this._includeIdleSamples = false;
     }
   }
 
@@ -1267,7 +1224,7 @@ export class ProfileQuerier {
 
   /** Describe a set of threads for a context header: handle plus per-thread names. */
   private _describeThreads(
-    state: ReturnType<Store['getState']>,
+    state: ReturnType<QuerierStore['getState']>,
     threadIndexes: Set<ThreadIndex>
   ): { handle: string | null; threads: ContextThreadInfo[] } {
     const profile = getProfile(state);
@@ -1286,7 +1243,7 @@ export class ProfileQuerier {
     return { handle, threads };
   }
 
-  private _buildBaseStatus(state: ReturnType<Store['getState']>) {
+  private _buildBaseStatus(state: ReturnType<QuerierStore['getState']>) {
     const rootRange = getProfileRootRange(state);
     const committedRanges = getAllCommittedRanges(state);
     const { handle: selectedThreadHandle, threads: selectedThreads } =
@@ -1319,7 +1276,7 @@ export class ProfileQuerier {
    *
    * Commands collecting context after restoring a one-shot --strategy pass it as `effectiveStrategy`.
    */
-  private _getContext(
+  protected _getContext(
     effectiveStrategy?: CallTreeSummaryStrategy,
     resultThreadIndexes?: Set<ThreadIndex>
   ): SessionContext {
@@ -1355,7 +1312,7 @@ export class ProfileQuerier {
   }
 
   private _getEffectiveStrategy(
-    state: ReturnType<Store['getState']>
+    state: ReturnType<QuerierStore['getState']>
   ): CallTreeSummaryStrategy {
     const threadIndexes = getSelectedThreadIndexes(state);
     if (threadIndexes.size === 0) {
@@ -1414,8 +1371,8 @@ export class ProfileQuerier {
   }
 
   private _describeSelectedMarker(
-    state: ReturnType<Store['getState']>
-  ): StatusResult['selectedMarker'] {
+    state: ReturnType<QuerierStore['getState']>
+  ): SelectedMarkerSummary | undefined {
     const threadIndexes = getSelectedThreadIndexes(state);
     if (threadIndexes.size === 0) {
       return undefined;
@@ -1427,12 +1384,19 @@ export class ProfileQuerier {
     }
     const marker = threadSelectors.getFullMarkerList(state)[markerIndex];
     return {
-      markerHandle: this._markerMap.handleForMarker(threadIndexes, markerIndex),
+      markerHandle: getMarkerHandle(threadIndexes, markerIndex),
       markerIndex,
       name: marker.name,
       start: marker.start - getProfileRootRange(state).start,
       duration: marker.end !== null ? marker.end - marker.start : undefined,
     };
+  }
+
+  /**
+   * How to make the profile reachable by URL, for the permalink error.
+   */
+  protected _getUploadHint(): string {
+    return 'Upload it with the "Share" button of the profiler first.';
   }
 
   /**
@@ -1450,9 +1414,7 @@ export class ProfileQuerier {
     if (dataSource !== 'public' && dataSource !== 'from-url') {
       throw new Error(
         'This profile is not reachable by URL, so there is no link to share. ' +
-          'Publishing from profiler-cli is not supported yet: upload the profile ' +
-          'from profiler.firefox.com, then load the resulting URL with ' +
-          '"profiler-cli load <url>".'
+          this._getUploadHint()
       );
     }
 
@@ -1471,7 +1433,7 @@ export class ProfileQuerier {
   private _urlStateForView(view: PermalinkView): UrlState {
     const marker: MarkerId | null =
       view.markerHandle !== undefined
-        ? this._markerMap.markerForHandle(view.markerHandle)
+        ? resolveMarkerHandle(this._store.getState(), view.markerHandle)
         : null;
     const threadIndexes =
       view.threadHandle === undefined && marker !== null
@@ -1498,7 +1460,7 @@ export class ProfileQuerier {
     if (marker !== null) {
       profileSpecific.selectedMarkers = {
         ...profileSpecific.selectedMarkers,
-        [marker.threadsKey]: marker.markerIndex,
+        [getThreadsKey(marker.threadIndexes)]: marker.markerIndex,
       };
     }
     return {
@@ -1618,7 +1580,6 @@ export class ProfileQuerier {
     const result = await collectThreadMarkers(
       this._store,
       this._threadMap,
-      this._markerMap,
       threadHandle,
       filterOptions
     );
@@ -1644,7 +1605,6 @@ export class ProfileQuerier {
     const result = collectThreadNetwork(
       this._store,
       this._threadMap,
-      this._markerMap,
       threadHandle,
       filterOptions
     );
@@ -1665,7 +1625,6 @@ export class ProfileQuerier {
       this._store,
       this._threadMap,
       this._timestampManager,
-      this._markerMap,
       threadHandle,
       options
     );
@@ -1710,7 +1669,6 @@ export class ProfileQuerier {
     const result = collectProfileMarkers(
       this._store,
       this._threadMap,
-      this._markerMap,
       filterOptions
     );
     return { ...result, context: this._getContext() };
@@ -1796,7 +1754,6 @@ export class ProfileQuerier {
       at: selection.at === undefined ? undefined : selection.at - zeroAt,
       windows: collectScreenshotWindows(
         this._store,
-        this._markerMap,
         selectScreenshotFrames(this._store, tracks, selection),
         limit
       ),
@@ -1805,14 +1762,13 @@ export class ProfileQuerier {
   }
 
   /**
-   * Write screenshot frames as image files into a directory: the given marker
-   * handles, or the frames of the current view that the options select.
+   * The screenshot frames to save as image files: the given marker handles, or
+   * the frames of the current view that the options select.
    */
-  async screenshotSave(
+  protected _getScreenshotFramesToSave(
     markerHandleSpecs: string[],
-    options: ScreenshotSaveOptions,
-    absDirPath: string
-  ): Promise<WithContext<ScreenshotSaveResult>> {
+    options: ScreenshotSaveOptions
+  ): ScreenshotTrackFrames[] {
     let tracks;
     if (markerHandleSpecs.length > 0) {
       if (
@@ -1828,7 +1784,6 @@ export class ProfileQuerier {
       tracks = getScreenshotFramesForHandles(
         this._store,
         this._threadMap,
-        this._markerMap,
         expandMarkerHandleSpecs(markerHandleSpecs)
       );
     } else {
@@ -1854,13 +1809,7 @@ export class ProfileQuerier {
         this._resolveScreenshotSelection(options)
       );
     }
-    const result = saveScreenshotFrames(
-      this._store,
-      this._markerMap,
-      tracks,
-      absDirPath
-    );
-    return { ...result, context: this._getContext() };
+    return tracks;
   }
 
   /**
@@ -1871,7 +1820,6 @@ export class ProfileQuerier {
   ): Promise<WithContext<MarkerInfoResult>> {
     const result = await collectMarkerInfo(
       this._store,
-      this._markerMap,
       this._threadMap,
       markerHandle
     );
@@ -1888,20 +1836,14 @@ export class ProfileQuerier {
   async markerInfoMulti(
     markerHandleSpecs: string[]
   ): Promise<WithContext<MarkerInfoMultiResult>> {
-    const { handles, ranges } =
-      expandMarkerHandleSpecsDetailed(markerHandleSpecs);
+    const handles = expandMarkerHandleSpecs(markerHandleSpecs);
     const markers: MarkerInfoResult[] = [];
     const errors: MarkerInfoMultiResult['errors'] = [];
 
     for (const markerHandle of handles) {
       try {
         markers.push(
-          await collectMarkerInfo(
-            this._store,
-            this._markerMap,
-            this._threadMap,
-            markerHandle
-          )
+          await collectMarkerInfo(this._store, this._threadMap, markerHandle)
         );
       } catch (error) {
         errors.push({
@@ -1911,51 +1853,55 @@ export class ProfileQuerier {
       }
     }
 
-    // Only ranges are checked: a typed-out list of handles from several threads
-    // is a deliberate comparison, not an accident of numbering. Each range is
-    // judged on the markers it expanded to, so an unrelated handle elsewhere in
-    // the command cannot make a single-thread range look like it spans threads.
-    const threadHandleFor = new Map(
-      markers.map((marker) => [marker.markerHandle, marker.threadHandle])
-    );
-    let rangeSpansThreadsWarning:
-      | MarkerInfoMultiResult['rangeSpansThreadsWarning']
-      | undefined;
-    const spanningRanges: string[] = [];
-    const spanningThreadHandles: string[] = [];
-    for (const range of ranges) {
-      const threadHandles: string[] = [];
-      for (const handle of range.handles) {
-        const threadHandle = threadHandleFor.get(handle);
-        if (
-          threadHandle !== undefined &&
-          !threadHandles.includes(threadHandle)
-        ) {
-          threadHandles.push(threadHandle);
-        }
-      }
-      if (threadHandles.length > 1) {
-        spanningRanges.push(range.spec);
-        for (const threadHandle of threadHandles) {
-          if (!spanningThreadHandles.includes(threadHandle)) {
-            spanningThreadHandles.push(threadHandle);
-          }
-        }
-      }
-    }
-    if (spanningRanges.length > 0) {
-      rangeSpansThreadsWarning = {
-        ranges: spanningRanges,
-        threadHandles: spanningThreadHandles,
-      };
-    }
-
     return {
       type: 'marker-info-multi',
       requested: handles,
       markers,
       errors,
-      rangeSpansThreadsWarning,
+      context: this._getContext(),
+    };
+  }
+
+  /**
+   * Select a marker, as clicking it in the marker chart does. Its threads
+   * become the selected threads too, and the marker chart the selected tab
+   * unless a marker tab already is, so that the selection is visible in
+   * `status` and in permalinks.
+   */
+  async markerSelect(
+    markerHandle: string
+  ): Promise<WithContext<MarkerSelectResult>> {
+    const state = this._store.getState();
+    const { threadIndexes, markerIndex } = resolveMarkerHandle(
+      state,
+      markerHandle
+    );
+    if (
+      !getThreadSelectors(threadIndexes)
+        .getCommittedRangeFilteredMarkerIndexes(state)
+        .includes(markerIndex)
+    ) {
+      throw new Error(
+        `Marker ${markerHandle} is outside the current view. Run "zoom pop" or "zoom clear" to widen it.`
+      );
+    }
+
+    this._store.dispatch(changeSelectedThreads(threadIndexes));
+    this._store.dispatch(
+      changeSelectedMarker(getThreadsKey(threadIndexes), markerIndex)
+    );
+    const selectedTab = getSelectedTab(this._store.getState());
+    if (selectedTab !== 'marker-chart' && selectedTab !== 'marker-table') {
+      this._store.dispatch(changeSelectedTab('marker-chart'));
+    }
+
+    return {
+      type: 'marker-select',
+      threadHandle: this._threadMap.handleForThreadIndexes(threadIndexes),
+      marker: ensureExists(
+        this._describeSelectedMarker(this._store.getState()),
+        'The marker that was just selected should be described.'
+      ),
       context: this._getContext(),
     };
   }
@@ -1965,7 +1911,6 @@ export class ProfileQuerier {
   ): Promise<WithContext<MarkerStackResult>> {
     const result = await collectMarkerStack(
       this._store,
-      this._markerMap,
       this._threadMap,
       markerHandle
     );
@@ -1973,6 +1918,18 @@ export class ProfileQuerier {
       ...result,
       context: this._getContextForThreadHandle(result.threadHandle),
     };
+  }
+
+  /**
+   * How source and assembly code are fetched: like the web app does, also
+   * through the browser connection when there's one. The Node querier
+   * overrides it.
+   */
+  protected _createExternalCommunicationDelegate(): ExternalCommunicationDelegate {
+    return new RegularExternalCommunicationDelegate(
+      getBrowserConnection(this._store.getState()),
+      { onBeginUrlRequest: () => {}, onBeginBrowserConnectionQuery: () => {} }
+    );
   }
 
   /**
@@ -2001,6 +1958,7 @@ export class ProfileQuerier {
       this._store,
       this._threadMap,
       this._archiveCache,
+      this._createExternalCommunicationDelegate(),
       functionHandle,
       mode,
       resolvedSymbolServerUrl,

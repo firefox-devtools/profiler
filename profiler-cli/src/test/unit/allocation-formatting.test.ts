@@ -10,7 +10,6 @@ import {
   collectThreadInfo,
 } from 'firefox-profiler/profile-query/formatters/thread-info';
 import { ThreadMap } from 'firefox-profiler/profile-query/thread-map';
-import { MarkerMap } from 'firefox-profiler/profile-query/marker-map';
 import { TimestampManager } from 'firefox-profiler/profile-query/timestamps';
 import type {
   CallTreeSummaryStrategy,
@@ -35,7 +34,7 @@ import {
   formatThreadSamplesResult,
   formatThreadFunctionsResult,
   formatThreadInfoResult,
-} from '../../formatters';
+} from 'firefox-profiler/profile-query/cli/formatters';
 
 function createStore(
   profile: Profile,
@@ -167,7 +166,6 @@ describe('available strategies', function () {
         store,
         new TimestampManager({ start: 0, end: 1000 }),
         threadMap(),
-        new MarkerMap(),
         't-0'
       ),
       'timing'
