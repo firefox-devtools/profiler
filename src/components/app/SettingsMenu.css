@@ -20,6 +20,7 @@
 }
 
 .appHeaderSettingsButton {
+  position: relative;
   display: inline-flex;
   width: 24px;
   height: 24px;
@@ -45,8 +46,32 @@
   opacity: 0.5;
 }
 
+/* A dot on the cog icon, telling that the panel contains an update notice. */
+.settingsMenuUpdateBadge {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: var(--blue-60);
+  pointer-events: none;
+}
+
+.menuButtonsSettingsButton .settingsMenuUpdateBadge {
+  top: calc(50% - 8px);
+  left: 20px;
+}
+
+.appHeaderSettingsButton .settingsMenuUpdateBadge {
+  top: 0;
+  right: 0;
+}
+
+:root.dark-mode .settingsMenuUpdateBadge {
+  background-color: var(--blue-40);
+}
+
 .settingsMenuArrowPanel {
-  min-width: 200px;
+  min-width: 300px;
 }
 
 .settingsMenuArrowPanel--rightAligned {
