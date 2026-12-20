@@ -42,7 +42,7 @@ const NEW_CLIENT_GRACE_PERIOD_MS = 60 * 1000;
 // Requests running at once while caching files in the background.
 const BACKGROUND_CONCURRENCY = 4;
 
-// Caches from previous service worker implementations. Matching entries of the
+// Caches from previous service worker implementations. The entries of the
 // workbox cache are copied on install, and both are deleted on activate.
 const WORKBOX_CACHE_NAME = `workbox-precache-v2-${self.registration.scope}`;
 const OFFLINE_PLUGIN_CACHE_PREFIX = 'webpack-offline:';
@@ -135,15 +135,14 @@ function cacheAsset({ url, cacheKey }, priority = 'auto') {
   );
 }
 
+// Copies all entries, including the files that only the tabs of the workbox
+// version use. These tabs have no record, so their files are kept until they
+// are closed.
 async function copyWorkboxEntries() {
+  const workboxCache = await caches.open(WORKBOX_CACHE_NAME);
   const cache = await caches.open(CACHE_NAME);
-  for (const { cacheKey } of assetsByUrl.values()) {
-    const response = await caches.match(cacheKey, {
-      cacheName: WORKBOX_CACHE_NAME,
-    });
-    if (response) {
-      await cache.put(cacheKey, response);
-    }
+  for (const request of await workboxCache.keys()) {
+    await cache.put(request, await workboxCache.match(request));
   }
 }
 
@@ -175,6 +174,12 @@ async function saveClientRecord(clientId) {
 // this version, of the versions that open tabs run, and of the versions
 // installed after this one. Deletes the records of the other versions, and of
 // the tabs that are closed.
+//
+// Returns null if a tab that this service worker controls has no record, which
+// means that all cached files need to be kept. This happens for tabs of a
+// version from before the records existed, and in browsers without
+// FetchEvent.resultingClientId. Tabs loaded without a service worker aren't
+// controlled, and fetch their files from the network.
 async function getCacheKeysToKeep() {
   const metadataCache = await caches.open(METADATA_CACHE_NAME);
   const openClients = await self.clients.matchAll({
@@ -185,6 +190,7 @@ async function getCacheKeysToKeep() {
   const now = Date.now();
 
   const versionsInUse = new Set([VERSION]);
+  const recordedClientIds = new Set();
   const versionRecords = [];
   for (const request of await metadataCache.keys()) {
     const url = new URL(request.url);
@@ -193,6 +199,7 @@ async function getCacheKeysToKeep() {
       .split('/')
       .map(decodeURIComponent);
     if (kind === 'client') {
+      recordedClientIds.add(id);
       const time = Number(url.searchParams.get('time'));
       if (openClientIds.has(id) || now - time < NEW_CLIENT_GRACE_PERIOD_MS) {
         versionsInUse.add(url.searchParams.get('version'));
@@ -208,11 +215,19 @@ async function getCacheKeysToKeep() {
   const ownInstalledAt =
     versionRecords.find(({ version }) => version === VERSION)?.installedAt ??
     now;
+
+  // During activation, the tabs that the previous version controlled are
+  // already controlled by this version.
+  const controlledClients = await self.clients.matchAll({ type: 'window' });
+  if (controlledClients.some(({ id }) => !recordedClientIds.has(id))) {
+    return null;
+  }
+
   const cacheKeysToKeep = new Set(
     [...assetsByUrl.values()].map(({ cacheKey }) => cacheKey)
   );
   for (const { request, version, installedAt, cacheKeys } of versionRecords) {
-    // A version installed after this one might be waiting to be activated.
+    // A version installed after this one might still be installing.
     if (versionsInUse.has(version) || installedAt > ownInstalledAt) {
       for (const cacheKey of cacheKeys) {
         cacheKeysToKeep.add(cacheKey);
@@ -253,7 +268,7 @@ async function activate() {
   const cacheKeysToKeep = await getCacheKeysToKeep();
   const cache = await caches.open(CACHE_NAME);
   for (const request of await cache.keys()) {
-    if (!cacheKeysToKeep.has(request.url)) {
+    if (cacheKeysToKeep !== null && !cacheKeysToKeep.has(request.url)) {
       await cache.delete(request);
     }
   }
@@ -331,16 +346,23 @@ async function respondWithAsset(event, asset) {
   return response;
 }
 
-// Answers a request for a hashed file that isn't part of this version. It's
-// requested by a tab that runs another version.
+// Answers a request for a file that isn't part of this version. It's requested
+// by a tab that runs another version, for example for a hashed chunk, or for
+// /mappings.wasm from before that file had a hash in its name.
 async function respondWithFileOfOtherVersion(request) {
   const cache = await caches.open(CACHE_NAME);
-  // A hashed file never changes content, so the revision doesn't matter.
+  // A hashed file never changes content, so the revision doesn't matter. The
+  // cache can hold several revisions of a file without a hash, and any of them
+  // is better than the index.html that the server answers with.
   const cachedResponse = await cache.match(request.url, { ignoreSearch: true });
   return cachedResponse ?? fetch(request);
 }
 
 self.addEventListener('install', (event) => {
+  // Tabs keep running the version they loaded, and the files of that version
+  // stay available, so the new version doesn't need to wait until these tabs
+  // are closed. It's activated as soon as the installation has finished.
+  self.skipWaiting();
   event.waitUntil(install());
 });
 
@@ -358,6 +380,17 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  if (request.mode === 'navigate' && event.resultingClientId) {
+    // The new tab most likely runs this version. This includes navigations
+    // that go to the network: the server answers missing paths with
+    // index.html, and pages like the docs keep at most one version alive.
+    event.waitUntil(
+      saveClientRecord(event.resultingClientId).catch((error) => {
+        console.warn(`[ServiceWorker] Couldn't record a new tab`, error);
+      })
+    );
+  }
+
   let asset =
     url.search === '' ? assetsByUrl.get(url.origin + url.pathname) : undefined;
   if (
@@ -369,19 +402,11 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (asset !== undefined) {
-    if (request.mode === 'navigate' && event.resultingClientId) {
-      // The new tab runs this version.
-      event.waitUntil(
-        saveClientRecord(event.resultingClientId).catch((error) => {
-          console.warn(`[ServiceWorker] Couldn't record a new tab`, error);
-        })
-      );
-    }
     event.respondWith(respondWithAsset(event, asset));
     return;
   }
 
-  if (url.search === '' && HASHED_FILE_REGEXP.test(url.pathname)) {
+  if (url.search === '' && request.mode !== 'navigate') {
     event.respondWith(respondWithFileOfOtherVersion(request));
   }
 });
