@@ -38,10 +38,9 @@ export function parseFocusSelf(value: string): SampleFilterSpec {
   const m = /^f-(\d+)(?::(\w+))?$/.exec(value.trim());
   const implementation = m ? parseImplementationName(m[2] ?? 'combined') : null;
   if (!m || implementation === null) {
-    console.error(
-      `Error: invalid --focus-self value "${value.trim()}" (expected f-<N>, f-<N>:script or f-<N>:native)`
+    throw new Error(
+      `invalid --focus-self value "${value.trim()}" (expected f-<N>, f-<N>:script or f-<N>:native)`
     );
-    process.exit(1);
   }
   return {
     type: 'focus-self',

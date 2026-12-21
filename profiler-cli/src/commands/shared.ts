@@ -144,8 +144,8 @@ export function addStrategyOption(cmd: Command): Command {
 }
 
 /**
- * Parse the optional --implementation flag and exit with an error if the
- * value is not a valid implementation name.
+ * Parse the optional --implementation flag and throw an error if the value
+ * is not a valid implementation name.
  */
 export function parseOptionalImplementationArg(
   value: string | undefined
@@ -155,10 +155,9 @@ export function parseOptionalImplementationArg(
   }
   const implementation = parseImplementationName(value);
   if (implementation === null) {
-    console.error(
-      `Error: --implementation must be one of: ${IMPLEMENTATION_NAMES.join(', ')}`
+    throw new Error(
+      `--implementation must be one of: ${IMPLEMENTATION_NAMES.join(', ')}`
     );
-    process.exit(1);
   }
   return implementation;
 }

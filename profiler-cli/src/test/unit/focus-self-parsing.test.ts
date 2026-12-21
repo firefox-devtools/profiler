@@ -9,21 +9,6 @@ import {
 } from '../../utils/parse';
 
 describe('parseFocusSelf', function () {
-  let exitSpy: jest.SpyInstance;
-  let errorSpy: jest.SpyInstance;
-
-  beforeEach(function () {
-    exitSpy = jest.spyOn(process, 'exit').mockImplementation((code) => {
-      throw new Error(`process.exit(${code})`);
-    }) as unknown as jest.SpyInstance;
-    errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
-  });
-
-  afterEach(function () {
-    exitSpy.mockRestore();
-    errorSpy.mockRestore();
-  });
-
   it('defaults to the combined implementation', function () {
     expect(parseFocusSelf('f-12')).toEqual({
       type: 'focus-self',
@@ -45,7 +30,7 @@ describe('parseFocusSelf', function () {
 
   it('rejects malformed values', function () {
     for (const value of ['12', 'f-12:java', 'f-12:js', 'f-1,f-2', 'f-12:']) {
-      expect(() => parseFocusSelf(value)).toThrow(/process\.exit\(1\)/);
+      expect(() => parseFocusSelf(value)).toThrow(/invalid --focus-self value/);
     }
   });
 
