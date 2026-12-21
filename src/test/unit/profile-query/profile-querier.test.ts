@@ -41,7 +41,11 @@ import {
 import { storeWithProfile } from '../../fixtures/stores';
 import { profilePublished } from 'firefox-profiler/actions/publish';
 import { triggerLoadingFromUrl } from 'firefox-profiler/actions/receive-profile';
-import { changeIncludeIdleSamples } from 'firefox-profiler/actions/profile-view';
+import {
+  changeIncludeIdleSamples,
+  changeSelectedCallNode,
+} from 'firefox-profiler/actions/profile-view';
+import { getThreadSelectors } from 'firefox-profiler/selectors/per-thread';
 import { mergeProfilesForDiffing } from 'firefox-profiler/profile-logic/merge-compare';
 import { stateFromLocation } from 'firefox-profiler/app-logic/url-handling';
 import { getFunctionHandle } from 'firefox-profiler/profile-query/function-map';
@@ -1042,6 +1046,43 @@ describe('ProfileQuerier', function () {
       const combined = await querier.threadSamplesTopDown();
       expect(combined.implementation).toBe('combined');
       expect(collectTreeNames(combined.regularCallTree)).toContain('Y');
+    });
+
+    it('does not change the call node paths of the selected thread when querying another thread', async function () {
+      const {
+        profile,
+        funcNamesDictPerThread: [funcNames],
+      } = getProfileFromTextSamples(
+        `
+          A.js
+          X.js
+          Y
+        `,
+        `
+          A.js
+          B
+        `
+      );
+      const store = storeWithProfile(profile);
+      const querier = new ProfileQuerier(
+        store,
+        getProfileRootRange(store.getState())
+      );
+      const path = [funcNames['A.js'], funcNames['X.js'], funcNames.Y];
+      store.dispatch(changeSelectedCallNode(0, path));
+
+      await querier.threadSamples(
+        't-1',
+        false,
+        undefined,
+        undefined,
+        undefined,
+        'js'
+      );
+
+      expect(
+        getThreadSelectors(0).getSelectedCallNodePath(store.getState())
+      ).toEqual(path);
     });
 
     it('focus-self with the JS implementation shows the native code of the JS self time', async function () {

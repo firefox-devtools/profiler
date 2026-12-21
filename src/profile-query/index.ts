@@ -48,7 +48,6 @@ import {
   changeCallTreeSearchString,
   changeCallTreeSummaryStrategy,
   changeIncludeIdleSamples,
-  changeImplementationFilter,
   popTransformsFromStackForThreads,
 } from '../actions/profile-view';
 import { getThreadSelectors } from 'firefox-profiler/selectors/per-thread';
@@ -1153,7 +1152,7 @@ export class ProfileQuerier {
     } = options;
     return this._withValidatedStrategy(threadIndexes, strategy, () =>
       this._withEphemeralFilters(threadIndexes, sampleFilters, () =>
-        this._withImplementationFilter(implementation, () =>
+        this._withImplementationFilter(threadIndexes, implementation, () =>
           this._withCallTreeSearch(callTreeSearch, () =>
             this._withIncludedIdle(includeIdle, fn)
           )
@@ -1221,10 +1220,15 @@ export class ProfileQuerier {
   }
 
   /**
-   * Set the implementation filter (combined, js or cpp) around a computation,
-   * then restore the previous value. A missing value leaves it unchanged.
+   * Set the implementation filter around a computation, then restore the
+   * previous value. A missing value leaves it unchanged.
+   *
+   * This dispatches the action directly instead of using the
+   * changeImplementationFilter thunk, because the thunk updates the call node
+   * paths of the selected threads rather than those of the queried threads.
    */
   private _withImplementationFilter<T>(
+    threadIndexes: Set<ThreadIndex>,
     implementation: ImplementationFilter | undefined,
     fn: () => T
   ): T {
@@ -1232,11 +1236,27 @@ export class ProfileQuerier {
     if (implementation === undefined || implementation === previous) {
       return fn();
     }
-    this._store.dispatch(changeImplementationFilter(implementation));
+    const threadsKey = getThreadsKey(threadIndexes);
+    const threadSelectors = getThreadSelectors(threadIndexes);
+    const setImplementation = (
+      from: ImplementationFilter,
+      to: ImplementationFilter
+    ) => {
+      this._store.dispatch({
+        type: 'CHANGE_IMPLEMENTATION_FILTER',
+        threadsKey,
+        transformedThread: threadSelectors.getRangeAndTransformFilteredThread(
+          this._store.getState()
+        ),
+        previousImplementation: from,
+        implementation: to,
+      });
+    };
+    setImplementation(previous, implementation);
     try {
       return fn();
     } finally {
-      this._store.dispatch(changeImplementationFilter(previous));
+      setImplementation(implementation, previous);
     }
   }
 
