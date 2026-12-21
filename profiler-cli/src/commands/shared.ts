@@ -8,14 +8,19 @@
 
 import type { Command } from 'commander';
 import { Option } from 'commander';
-import { collectStrings } from '../utils/parse';
+import { collectFilterArgs } from '../utils/parse';
 import { sendCommand } from '../client';
 import { formatOutput } from '../output';
 import { CALL_TREE_SUMMARY_STRATEGIES } from 'firefox-profiler/profile-logic/profile-data';
+import {
+  IMPLEMENTATION_NAMES,
+  parseImplementationName,
+} from 'firefox-profiler/profile-query/filter-stack';
 import type {
   ClientCommand,
   CallTreeSummaryStrategy,
   CommandResult,
+  ImplementationFilter,
   PermalinkFormat,
 } from '../protocol';
 
@@ -139,6 +144,35 @@ export function addStrategyOption(cmd: Command): Command {
 }
 
 /**
+ * Parse the optional --implementation flag and throw an error if the value
+ * is not a valid implementation name.
+ */
+export function parseOptionalImplementationArg(
+  value: string | undefined
+): ImplementationFilter | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  const implementation = parseImplementationName(value);
+  if (implementation === null) {
+    throw new Error(
+      `--implementation must be one of: ${IMPLEMENTATION_NAMES.join(', ')}`
+    );
+  }
+  return implementation;
+}
+
+/**
+ * Add the --implementation option to a command.
+ */
+export function addImplementationOption(cmd: Command): Command {
+  return cmd.option(
+    '--implementation <name>',
+    "Which frames stacks keep: combined (all frames, the default), script (JS only) or native (native only). Dropped frames are merged into their callers, so their time becomes the caller's self time"
+  );
+}
+
+/**
  * Returns true if the user typed the name of `cmd`, false if it ran as the
  * default subcommand of its parent. Used to decide whether to print an "other
  * subcommands" hint after a default action.
@@ -189,17 +223,25 @@ export function addSampleFilterOptions(cmd: Command): Command {
         '--excludes-function <f-N>',
         'Drop samples containing this function'
       )
-        .argParser(collectStrings)
+        .argParser(collectFilterArgs)
         .default([])
     )
     .addOption(
       new Option('--merge <f-N,...>', 'Merge (remove) functions from stacks')
-        .argParser(collectStrings)
+        .argParser(collectFilterArgs)
         .default([])
     )
     .addOption(
       new Option('--root-at <f-N>', 'Re-root stacks at this function')
-        .argParser(collectStrings)
+        .argParser(collectFilterArgs)
+        .default([])
+    )
+    .addOption(
+      new Option(
+        '--focus-self <f-N[:script|:native]>',
+        'Keep only samples where this function is the leaf, rooted at it. With ":script", the leaf check ignores native frames, so the tree shows the native code that makes up the function\'s JS self time'
+      )
+        .argParser(collectFilterArgs)
         .default([])
     )
     .addOption(
@@ -207,7 +249,7 @@ export function addSampleFilterOptions(cmd: Command): Command {
         '--includes-function <f-N,...>',
         'Keep only samples whose stack contains any of these functions'
       )
-        .argParser(collectStrings)
+        .argParser(collectFilterArgs)
         .default([])
     )
     .addOption(
@@ -215,7 +257,7 @@ export function addSampleFilterOptions(cmd: Command): Command {
         '--includes-prefix <f-N,...>',
         'Keep only samples whose stack starts with this root-first sequence'
       )
-        .argParser(collectStrings)
+        .argParser(collectFilterArgs)
         .default([])
     )
     .addOption(
@@ -223,7 +265,7 @@ export function addSampleFilterOptions(cmd: Command): Command {
         '--includes-suffix <f-N>',
         'Keep only samples whose leaf frame is this function'
       )
-        .argParser(collectStrings)
+        .argParser(collectFilterArgs)
         .default([])
     )
     .option(

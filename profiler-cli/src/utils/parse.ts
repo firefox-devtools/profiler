@@ -7,13 +7,24 @@
  */
 
 import { assertExhaustiveCheck } from 'firefox-profiler/utils/types';
+import { parseImplementationName } from 'firefox-profiler/profile-query/filter-stack';
 import type { SampleFilterSpec } from '../protocol';
 
 /**
- * Accumulator for Commander repeated options (--flag a --flag b -> ['a', 'b']).
+ * One occurrence of a sample filter flag on the command line. `position`
+ * orders occurrences across different flags, because Commander collects the
+ * values of each flag separately.
  */
-export function collectStrings(val: string, prev: string[]): string[] {
-  return [...prev, val];
+export type FilterArg = { value: string; position: number };
+
+let nextFilterArgPosition = 0;
+
+/**
+ * Accumulator for repeated sample filter options
+ * (--merge a --merge b -> two FilterArgs, in command line order).
+ */
+export function collectFilterArgs(val: string, prev: FilterArg[]): FilterArg[] {
+  return [...prev, { value: val, position: nextFilterArgPosition++ }];
 }
 
 /**
@@ -27,6 +38,25 @@ export function parseFuncList(value: string): number[] {
     }
     return parseInt(m[1], 10);
   });
+}
+
+/**
+ * Parse a `--focus-self` value: a function handle with an optional
+ * implementation suffix, e.g. "f-12" or "f-12:script".
+ */
+export function parseFocusSelf(value: string): SampleFilterSpec {
+  const m = /^f-(\d+)(?::(\w+))?$/.exec(value.trim());
+  const implementation = m ? parseImplementationName(m[2] ?? 'combined') : null;
+  if (!m || implementation === null) {
+    throw new Error(
+      `invalid --focus-self value "${value.trim()}" (expected f-<N>, f-<N>:script or f-<N>:native)`
+    );
+  }
+  return {
+    type: 'focus-self',
+    funcIndex: parseInt(m[1], 10),
+    implementation,
+  };
 }
 
 /**
@@ -54,53 +84,82 @@ export function parseLimitArg(
  * Keys are camelCase because Commander normalises hyphenated option names.
  */
 export interface EphemeralFilterOpts {
-  excludesFunction?: string[];
-  merge?: string[];
-  rootAt?: string[];
-  includesFunction?: string[];
-  includesPrefix?: string[];
-  includesSuffix?: string[];
+  excludesFunction?: FilterArg[];
+  merge?: FilterArg[];
+  rootAt?: FilterArg[];
+  focusSelf?: FilterArg[];
+  includesFunction?: FilterArg[];
+  includesPrefix?: FilterArg[];
+  includesSuffix?: FilterArg[];
   duringMarker?: boolean;
   outsideMarker?: boolean;
   search?: string;
 }
 
+const VALUE_FILTER_FLAGS = [
+  'excludesFunction',
+  'merge',
+  'rootAt',
+  'focusSelf',
+  'includesFunction',
+  'includesPrefix',
+  'includesSuffix',
+] as const;
+type ValueFilterFlag = (typeof VALUE_FILTER_FLAGS)[number];
+
+function parseValueFilter(
+  flag: ValueFilterFlag,
+  value: string
+): SampleFilterSpec {
+  switch (flag) {
+    case 'excludesFunction':
+      return { type: 'excludes-function', funcIndexes: parseFuncList(value) };
+    case 'merge':
+      return { type: 'merge', funcIndexes: parseFuncList(value) };
+    case 'rootAt': {
+      const indexes = parseFuncList(value);
+      if (indexes.length !== 1) {
+        throw new Error('--root-at takes exactly one function handle');
+      }
+      return { type: 'root-at', funcIndex: indexes[0] };
+    }
+    case 'focusSelf':
+      return parseFocusSelf(value);
+    case 'includesFunction':
+      return { type: 'includes-function', funcIndexes: parseFuncList(value) };
+    case 'includesPrefix':
+      return { type: 'includes-prefix', funcIndexes: parseFuncList(value) };
+    case 'includesSuffix': {
+      const indexes = parseFuncList(value);
+      if (indexes.length !== 1) {
+        throw new Error('--includes-suffix takes exactly one function handle');
+      }
+      return { type: 'includes-suffix', funcIndex: indexes[0] };
+    }
+    default:
+      throw assertExhaustiveCheck(flag);
+  }
+}
+
 /**
  * Parse zero or more ephemeral SampleFilterSpecs from CLI options.
- * Multiple flags are collected in order; each produces one spec.
- * The same flag may be repeated (e.g. --merge f-1 --merge f-2) to apply it multiple times.
+ * Each flag produces one spec, in command line order. The same flag may be
+ * repeated (e.g. --merge f-1 --merge f-2) to apply it multiple times.
+ * The marker flags come last; they drop samples by time, so their position
+ * does not change the result.
  */
 export function parseEphemeralFilters(
   opts: EphemeralFilterOpts
 ): SampleFilterSpec[] {
-  const specs: SampleFilterSpec[] = [];
+  const args: Array<{ flag: ValueFilterFlag; arg: FilterArg }> = [];
+  for (const flag of VALUE_FILTER_FLAGS) {
+    for (const arg of opts[flag] ?? []) {
+      args.push({ flag, arg });
+    }
+  }
+  args.sort((a, b) => a.arg.position - b.arg.position);
+  const specs = args.map(({ flag, arg }) => parseValueFilter(flag, arg.value));
 
-  for (const v of opts.excludesFunction ?? []) {
-    specs.push({ type: 'excludes-function', funcIndexes: parseFuncList(v) });
-  }
-  for (const v of opts.merge ?? []) {
-    specs.push({ type: 'merge', funcIndexes: parseFuncList(v) });
-  }
-  for (const v of opts.rootAt ?? []) {
-    const indexes = parseFuncList(v);
-    if (indexes.length !== 1) {
-      throw new Error('--root-at takes exactly one function handle');
-    }
-    specs.push({ type: 'root-at', funcIndex: indexes[0] });
-  }
-  for (const v of opts.includesFunction ?? []) {
-    specs.push({ type: 'includes-function', funcIndexes: parseFuncList(v) });
-  }
-  for (const v of opts.includesPrefix ?? []) {
-    specs.push({ type: 'includes-prefix', funcIndexes: parseFuncList(v) });
-  }
-  for (const v of opts.includesSuffix ?? []) {
-    const indexes = parseFuncList(v);
-    if (indexes.length !== 1) {
-      throw new Error('--includes-suffix takes exactly one function handle');
-    }
-    specs.push({ type: 'includes-suffix', funcIndex: indexes[0] });
-  }
   if (opts.duringMarker === true) {
     if (!opts.search) {
       throw new Error('--during-marker requires --search <text>');
@@ -122,18 +181,10 @@ export function parseEphemeralFilters(
  * Exactly one filter flag must be provided.
  */
 export function parseFilterSpec(opts: EphemeralFilterOpts): SampleFilterSpec {
-  const valueFlags = [
-    'excludesFunction',
-    'merge',
-    'rootAt',
-    'includesFunction',
-    'includesPrefix',
-    'includesSuffix',
-  ] as const;
   const markerFlags = ['duringMarker', 'outsideMarker'] as const;
 
-  const activeValueFlags = valueFlags.filter(
-    (f) => opts[f] !== undefined && (opts[f] as string[]).length > 0
+  const activeValueFlags = VALUE_FILTER_FLAGS.filter(
+    (f) => (opts[f] ?? []).length > 0
   );
   const activeMarkerFlags = markerFlags.filter((f) => opts[f] === true);
   const totalActive = activeValueFlags.length + activeMarkerFlags.length;
@@ -143,6 +194,7 @@ export function parseFilterSpec(opts: EphemeralFilterOpts): SampleFilterSpec {
       '--excludes-function',
       '--merge',
       '--root-at',
+      '--focus-self',
       '--includes-function',
       '--includes-prefix',
       '--includes-suffix',
@@ -157,38 +209,9 @@ export function parseFilterSpec(opts: EphemeralFilterOpts): SampleFilterSpec {
 
   if (activeValueFlags.length > 0) {
     const flag = activeValueFlags[0];
-    const values = opts[flag] as string[];
     // Each repeated flag produces one entry; for filter push there should be exactly one value
-    const value = values[0];
-
-    switch (flag) {
-      case 'excludesFunction':
-        return { type: 'excludes-function', funcIndexes: parseFuncList(value) };
-      case 'merge':
-        return { type: 'merge', funcIndexes: parseFuncList(value) };
-      case 'rootAt': {
-        const indexes = parseFuncList(value);
-        if (indexes.length !== 1) {
-          throw new Error('--root-at takes exactly one function handle');
-        }
-        return { type: 'root-at', funcIndex: indexes[0] };
-      }
-      case 'includesFunction':
-        return { type: 'includes-function', funcIndexes: parseFuncList(value) };
-      case 'includesPrefix':
-        return { type: 'includes-prefix', funcIndexes: parseFuncList(value) };
-      case 'includesSuffix': {
-        const indexes = parseFuncList(value);
-        if (indexes.length !== 1) {
-          throw new Error(
-            '--includes-suffix takes exactly one function handle'
-          );
-        }
-        return { type: 'includes-suffix', funcIndex: indexes[0] };
-      }
-      default:
-        throw assertExhaustiveCheck(flag);
-    }
+    const values = opts[flag] ?? [];
+    return parseValueFilter(flag, values[0].value);
   }
 
   // Marker flags

@@ -34,6 +34,8 @@ describe('profiler-cli interactive mode', () => {
       input: [
         'thread select t-99',
         'thread functions --min-self abc',
+        'thread samples --implementation java',
+        'thread samples --focus-self f-1:java',
         'bogus',
         'thread info --no-such-flag',
         'zoom --help',
@@ -47,6 +49,8 @@ describe('profiler-cli interactive mode', () => {
     expect(result.stdout).toContain('Session started:');
     expect(result.stderr).toContain('Unknown thread t-99');
     expect(result.stderr).toContain('--min-self must be a number');
+    expect(result.stderr).toContain('--implementation must be one of');
+    expect(result.stderr).toContain('invalid --focus-self value "f-1:java"');
     expect(result.stderr).toContain("Unknown command 'bogus'");
     expect(result.stderr).toContain("unknown option '--no-such-flag'");
     expect(result.stdout).toContain('Manage zoom ranges');
