@@ -16,6 +16,32 @@ import {
 import { storeWithProfile } from '../fixtures/stores';
 import type { Profile, Selector } from 'firefox-profiler/types';
 
+describe('legacy Chrome marker labels', () => {
+  it('shows the nested event name only for EventDispatch', () => {
+    const payload = { type: 'CompleteTraceEvent', data: { type: 'scroll' } };
+    const profile = getProfileWithMarkers([
+      ['EventDispatch', 0, 1, payload],
+      ['Other', 1, 2, payload],
+      ['EventDispatch', 2, 3, { type: 'CompleteTraceEvent', data: {} }],
+    ]);
+    const { getState } = storeWithProfile(profile);
+    const state = getState();
+    const tooltip = selectedThreadSelectors.getMarkerTooltipLabelGetter(state);
+    expect(tooltip(0)).toBe('scroll - EventDispatch');
+    expect(selectedThreadSelectors.getMarkerChartLabelGetter(state)(0)).toBe(
+      'scroll'
+    );
+    expect(selectedThreadSelectors.getMarkerTableLabelGetter(state)(0)).toBe(
+      'scroll'
+    );
+    expect(selectedThreadSelectors.getMarkerLabelToCopyGetter(state)(0)).toBe(
+      'EventDispatch — scroll'
+    );
+    expect(tooltip(1)).toBe('Other');
+    expect(tooltip(2)).toBe('EventDispatch');
+  });
+});
+
 describe('selectors/getMarkerChartTimingAndBuckets', function () {
   function getMarkerChartTimingAndBuckets(testMarkers: TestDefinedMarker[]) {
     const profile = getProfileWithMarkers(testMarkers);

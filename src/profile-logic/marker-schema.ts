@@ -456,16 +456,32 @@ export function parseLabel(
 
 type LabelKey = 'tooltipLabel' | 'tableLabel' | 'chartLabel' | 'copyLabel';
 
-// If no label making rule, these functions provide the fallbacks for how to label things.
-const fallbacks: Record<LabelKey, (marker: any) => string> = {
-  tooltipLabel: (marker) => marker.name,
+// Chrome profiles imported before EventDispatch had a schema store the
+// event name in a nested payload instead of the current type2 field.
+function getFallbackLabel(marker: Marker, labelKey: LabelKey): string {
+  const { name } = marker;
+  if (name === 'EventDispatch') {
+    const payload: { type: string; data?: { type?: unknown } } | null =
+      marker.data;
+    const eventType = payload?.data?.type;
+    if (
+      payload?.type === 'CompleteTraceEvent' &&
+      typeof eventType === 'string' &&
+      eventType
+    ) {
+      switch (labelKey) {
+        case 'tooltipLabel':
+          return `${eventType} - ${name}`;
+        case 'copyLabel':
+          return `${name} — ${eventType}`;
+        default:
+          return eventType;
+      }
+    }
+  }
 
-  chartLabel: (_marker) => '',
-
-  tableLabel: (_marker) => '',
-
-  copyLabel: (marker) => marker.name,
-};
+  return labelKey === 'tooltipLabel' || labelKey === 'copyLabel' ? name : '';
+}
 
 /**
  * Marker labels are computed dynamically. In an effort to keep this process efficient
@@ -515,11 +531,6 @@ export function getLabelGetter(
     }
   }
 
-  const getFallbackLabel = ensureExists(
-    fallbacks[labelKey],
-    'Unable to find a fallback label function.'
-  );
-
   // Cache the labels as they are created.
   const markerIndexToLabel: Map<MarkerIndex, string> = new Map();
 
@@ -536,7 +547,7 @@ export function getLabelGetter(
         ? // A label function is available, apply it.
           applyLabel(marker)
         : // There is no label function, fall back to a different strategy.
-          getFallbackLabel(marker);
+          getFallbackLabel(marker, labelKey);
 
       // Make sure and cache this, so that the result can be re-used.
       markerIndexToLabel.set(markerIndex, label);
