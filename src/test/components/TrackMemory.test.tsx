@@ -4,10 +4,12 @@
 
 import type { IndexIntoSamplesTable, CssPixels } from 'firefox-profiler/types';
 import { Provider } from 'react-redux';
-import { fireEvent } from '@testing-library/react';
+import { act, fireEvent } from '@testing-library/react';
 
 import { render } from 'firefox-profiler/test/fixtures/testing-library';
+import { commitRange } from 'firefox-profiler/actions/profile-view';
 import { TrackCounter } from '../../components/timeline/TrackCounter';
+import { TRACK_COUNTER_GRAPH_HEIGHT } from '../../app-logic/constants';
 import { ensureExists } from '../../utils/types';
 
 import {
@@ -168,6 +170,32 @@ describe('TrackMemory', function () {
     expect(getMemoryDot()).toBeTruthy();
     moveMouseAtCounter(7, 0);
     expect(getMemoryDot()).toBeTruthy();
+  });
+
+  it('keeps the full dot visible at both ends of a committed range', () => {
+    const { dispatch, moveMouseAtCounter, getMemoryDot } = setup();
+    act(() => {
+      dispatch(commitRange(1, 5));
+    });
+
+    // Samples at 1 and 5 ms now fall exactly on the graph edges.
+    moveMouseAtCounter(0, 0);
+    expect(ensureExists(getMemoryDot())).toHaveStyle({ left: '3px' });
+    moveMouseAtCounter(SAMPLE_COUNT - 1, 0.9);
+    expect(ensureExists(getMemoryDot())).toHaveStyle({
+      left: `${GRAPH_WIDTH - 3}px`,
+    });
+  });
+
+  it('keeps the entire hover dot inside the vertical graph bounds', () => {
+    const { moveMouseAtCounter, getMemoryDot } = setup();
+    for (let index = 0; index < SAMPLE_COUNT; index++) {
+      moveMouseAtCounter(index, 0.25);
+      const dot = ensureExists(getMemoryDot()) as HTMLElement;
+      const center = parseFloat(dot.style.top);
+      expect(center - 3).toBeGreaterThanOrEqual(0);
+      expect(center + 3).toBeLessThanOrEqual(TRACK_COUNTER_GRAPH_HEIGHT);
+    }
   });
 
   it('draws a dot that matches the snapshot', function () {
