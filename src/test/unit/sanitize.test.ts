@@ -78,6 +78,7 @@ describe('sanitizePII', function () {
       shouldRemoveCounters: new Set(),
       shouldRemoveThreadsWithScreenshots: new Set(),
       shouldRemoveUrls: false,
+      shouldRedactLogSecrets: false,
       shouldFilterToCommittedRange: null,
       shouldRemoveExtensions: false,
       shouldRemovePreferenceValues: false,
@@ -737,6 +738,108 @@ describe('sanitizePII', function () {
       extensionId: 'extension',
     });
   });
+
+  it('masks known credential headers and bearer tokens in legacy log messages', function () {
+    const message = [
+      'Request started',
+      'Authorization: Basic TEST_auth',
+      'proxy-authorization: Bearer TEST_proxy',
+      'Cookie: theme=dark; session=TEST_cookie',
+      'Set-Cookie: session=TEST_response; HttpOnly',
+      'Found Bearer TEST_bare during processing',
+      'Request finished',
+    ].join('\r\n');
+    const payload = { type: 'Log', module: 'nsHttp', name: message } as const;
+    const profile = getProfileWithMarkers([['Log', 0, 1, payload]]);
+    const { sanitizedProfile } = setup(
+      { shouldRedactLogSecrets: true },
+      profile
+    );
+
+    expect(sanitizedProfile.threads[0].markers.data[0]).toEqual({
+      ...payload,
+      name: [
+        'Request started',
+        'Authorization: <redacted>',
+        'proxy-authorization: <redacted>',
+        'Cookie: <redacted>',
+        'Set-Cookie: <redacted>',
+        'Found Bearer <redacted> during processing',
+        'Request finished',
+      ].join('\r\n'),
+    });
+    expect(profile.threads[0].markers.data[0]).toEqual(payload);
+  });
+
+  it('preserves ordinary log messages and unrelated marker text', function () {
+    const profile = getProfileWithMarkers([
+      [
+        'Log',
+        0,
+        1,
+        { type: 'Log', module: 'nsHttp', name: 'Request finished' },
+      ],
+      [
+        'Text',
+        1,
+        2,
+        { type: 'Text', name: 'Cookie: a label outside a Log marker' },
+      ],
+    ]);
+    const { sanitizedProfile } = setup(
+      { shouldRedactLogSecrets: true },
+      profile
+    );
+
+    expect(sanitizedProfile.threads[0].markers.data).toEqual(
+      profile.threads[0].markers.data
+    );
+  });
+
+  it.each(['string', 'unique-string'] as const)(
+    'masks credentials in a modern Log message stored as %s',
+    function (format) {
+      const profile = getProfileWithMarkers([
+        ['nsHttp', 0, 1, { type: 'Log', module: 'nsHttp', name: '' }],
+      ]);
+      profile.meta.markerSchema = [
+        {
+          name: 'Log',
+          display: ['marker-table'],
+          fields: [
+            { key: 'level', format: 'unique-string' },
+            { key: 'message', format },
+          ],
+        },
+      ];
+      const message = 'Cookie: session=TEST_modern';
+      const stringTable = StringTable.withBackingArray(
+        profile.shared.stringArray
+      );
+      profile.threads[0].markers.data[0] = {
+        type: 'Log',
+        level: stringTable.indexForString('Debug'),
+        message:
+          format === 'string' ? message : stringTable.indexForString(message),
+      };
+
+      const { sanitizedProfile } = setup(
+        { shouldRedactLogSecrets: true },
+        profile
+      );
+      const marker = sanitizedProfile.threads[0].markers.data[0];
+      if (!marker || marker.type !== 'Log' || !('message' in marker)) {
+        throw new Error('Expected a modern Log marker');
+      }
+      expect(
+        typeof marker.message === 'number'
+          ? sanitizedProfile.shared.stringArray[marker.message]
+          : marker.message
+      ).toBe('Cookie: <redacted>');
+      expect(JSON.stringify(sanitizedProfile)).not.toContain('TEST_modern');
+      expect(JSON.stringify(profile)).toContain('TEST_modern');
+    }
+  );
 
   it('should sanitize all the URLs inside string table', function () {
     const { sanitizedProfile } = setup({
