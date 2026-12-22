@@ -69,18 +69,25 @@ const PAGE_EXTENSIONS = [
 // Requiring two characters keeps Windows drive letters out.
 const URL_SCHEME_REGEXP = /^[a-z][a-z0-9+.-]+:/;
 
+// SpiderMonkey names a script created by eval, new Function and the like after
+// the script that created it: `<caller path> line <N> > <introducer>`. This
+// suffix can be repeated when such a script creates another one.
+const INTRODUCER_SUFFIX_REGEXP = / line \d+ > .*$/;
+
 /**
  * Returns the dialect to use for formatting the source at this path, or null
  * if the source isn't JavaScript. Files with a JS or TS extension can be
  * formatted. URLs that look like pages, with a page extension or none at all,
- * can be formatted too, because they are the paths of inline scripts.
+ * can be formatted too, because they are the paths of inline scripts. Scripts
+ * created by eval or new Function are formatted like the script that created
+ * them.
  *
  * Svelte and Vue components aren't formatted even though they contain JS,
  * because the formatter replaces the text between JS tokens, and in a
  * component, that text includes the markup.
  */
 export function getFormatDialectForPath(path: string): JsDialect | null {
-  let lower = path.toLowerCase();
+  let lower = path.replace(INTRODUCER_SUFFIX_REGEXP, '').toLowerCase();
   const isUrl = URL_SCHEME_REGEXP.test(lower);
   if (isUrl) {
     lower = lower.replace(/[?#].*$/, '');
