@@ -9,14 +9,24 @@
   overflow-y: auto;
 }
 
+/* Keep checkmarks opposite the overlay scrollbar without narrowing the search field. */
+.timelineTrackContextMenu .react-contextmenu-item.checkable {
+  padding-inline: 21px 16px;
+}
+
+.timelineTrackContextMenu .react-contextmenu-item.checkable.indented {
+  padding-inline-start: 44px;
+}
+
+.timelineTrackContextMenu .react-contextmenu-item.checkable.checked::before {
+  inset-inline: 8px auto;
+}
+
 .timelineTrackContextMenuItem {
   display: flex;
 }
 
-/* This spacer allows the width of a menu item to both grow and
- * shrink. By letting it shrink, it won't cause the text to get
- * unaligned or flow into the checkmark on the far right when a
- * scrollbar appears. */
+/* Let the gap before the process id shrink when a scrollbar appears. */
 .timelineTrackContextMenuSpacer {
   width: 20px;
   flex: 1;
