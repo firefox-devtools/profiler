@@ -13,6 +13,7 @@ import {
   circularDependencyPlugin,
   generateHtmlPlugin,
 } from './esbuild-plugins.mjs';
+import { MAPPINGS_WASM_SOURCE_PATH } from './build-utils.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -64,8 +65,15 @@ const templateHTML = fs.readFileSync(
  * localeFilePaths is the value of LOCALE_FILE_PATHS. null means that the locale
  * files are copied with the names they have in the repository. Otherwise the
  * caller has already copied them to the given paths.
+ *
+ * mappingsWasmFileName is the value of MAPPINGS_WASM_FILE_NAME in the source
+ * map worker. null means that mappings.wasm is copied with the name it has in
+ * the source-map package. Otherwise the caller has already copied it.
  */
-export function getMainBundlePlugins({ localeFilePaths }) {
+export function getMainBundlePlugins({
+  localeFilePaths,
+  mappingsWasmFileName,
+}) {
   // The app always fetches en-US, the fallback locale.
   const preloadedLocalePath =
     localeFilePaths?.['en-US'] ?? '/locales/en-US/app.ftl';
@@ -85,10 +93,9 @@ export function getMainBundlePlugins({ localeFilePaths }) {
         ...(localeFilePaths === null
           ? [{ from: ['locales/**/*'], to: ['dist/locales'] }]
           : []),
-        {
-          from: ['node_modules/source-map/lib/mappings.wasm'],
-          to: ['dist'],
-        },
+        ...(mappingsWasmFileName === null
+          ? [{ from: [MAPPINGS_WASM_SOURCE_PATH], to: ['dist'] }]
+          : []),
       ],
     }),
     generateHtmlPlugin({
@@ -133,7 +140,10 @@ export const mainBundleConfig = {
     ),
   },
   external: ['zlib'],
-  plugins: getMainBundlePlugins({ localeFilePaths: null }),
+  plugins: getMainBundlePlugins({
+    localeFilePaths: null,
+    mappingsWasmFileName: null,
+  }),
 };
 
 // Source map worker bundle configuration.
@@ -142,7 +152,8 @@ export const mainBundleConfig = {
 // ES module support. Watched builds use a stable filename because the main
 // bundle's SOURCE_MAP_WORKER_PATH define can't be updated when only the worker
 // changes. The one-off production build overrides this with a content hash and
-// injects the resulting path into the main bundle.
+// injects the resulting path into the main bundle. It also copies mappings.wasm
+// with a content hash and injects its name into this worker.
 export const sourceMapWorkerConfig = {
   ...baseConfig,
   entryPoints: ['src/profile-logic/source-maps/source-map.worker.ts'],
@@ -154,6 +165,9 @@ export const sourceMapWorkerConfig = {
   splitting: false,
   entryNames: '[name]',
   metafile: true,
+  define: {
+    MAPPINGS_WASM_FILE_NAME: JSON.stringify('mappings.wasm'),
+  },
   plugins: [wasmLoader()],
 };
 

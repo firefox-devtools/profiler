@@ -66,3 +66,19 @@ export function copyLocaleFilesWithHashes(distDir = 'dist') {
   }
   return localeFilePaths;
 }
+
+export const MAPPINGS_WASM_SOURCE_PATH =
+  'node_modules/source-map/lib/mappings.wasm';
+
+/**
+ * Copies the source-map package's mappings.wasm to dist/mappings-<hash>.wasm,
+ * so that a file name always refers to the same content. Returns the file name,
+ * for MAPPINGS_WASM_FILE_NAME.
+ */
+export function copyMappingsWasmWithHash(distDir = 'dist') {
+  const content = fs.readFileSync(MAPPINGS_WASM_SOURCE_PATH);
+  const fileName = `mappings-${getContentHash(content)}.wasm`;
+  fs.mkdirSync(distDir, { recursive: true });
+  fs.writeFileSync(path.join(distDir, fileName), content);
+  return fileName;
+}
