@@ -21,7 +21,7 @@ export function registerMarkerCommand(
       .command('info [handles...]')
       .description(
         'Show detailed marker information for one or more markers ' +
-          '(e.g. m-1234, m-1234 m-1240, m-1234..m-1240)'
+          '(e.g. m-0-1234, m-0-1234 m-0-1240, m-0-1234..m-0-1240)'
       )
       .option(
         '--marker <handle,...>',
@@ -40,7 +40,7 @@ export function registerMarkerCommand(
     if (
       typeof result !== 'string' &&
       result.type === 'marker-info-multi' &&
-      (result.errors.length > 0 || result.rangeSpansThreadsWarning)
+      result.errors.length > 0
     ) {
       process.exitCode = 1;
     }
@@ -49,15 +49,12 @@ export function registerMarkerCommand(
   addGlobalOptions(
     marker
       .command('stack [handle]')
-      .description('Show full stack trace for a marker (e.g. m-1234)')
+      .description('Show full stack trace for a marker (e.g. m-0-1234)')
       .option('--marker <handle>', 'Marker handle')
   ).action(async (handleArg: string | undefined, opts) => {
     let markerHandle = handleArg ?? opts.marker;
-    // Expanding with the real grammar keeps this from being a second, drifting
-    // definition of it. A range reaching the daemon would come back as "Unknown
-    // marker m-1..m-3", which reads like a bad handle rather than bad syntax.
-    // The expansion is also what gets sent on, so spellings that normalise to
-    // one handle (`m-2..m-2`, `m-2,`) work rather than failing as unknown.
+    // Expand here, so that a range fails as bad syntax rather than as an unknown
+    // marker, and spellings like `m-0-2,` resolve to one handle.
     if (typeof markerHandle === 'string') {
       const expanded = expandMarkerHandleSpecs([markerHandle]);
       if (expanded.length !== 1) {

@@ -31,10 +31,9 @@ describe('marker info with several handles', () => {
   // instead of paying for a profile load each.
   beforeAll(async () => {
     ctx = await createTestContext();
+    // The fixture thread has three markers, so its handles are m-0-0, m-0-1
+    // and m-0-2. They resolve without listing the markers first.
     await cli(ctx, ['load', FIXTURE]);
-    // Listing the markers is what mints the m-N handles. The fixture thread has
-    // three markers, so this yields m-1, m-2 and m-3.
-    await cli(ctx, ['thread', 'markers', '--list']);
   });
 
   afterAll(async () => {
@@ -47,24 +46,26 @@ describe('marker info with several handles', () => {
   }
 
   it('returns the single-marker shape for one handle', async () => {
-    const parsed: WithContext<MarkerInfoResult> = await markerInfoJson(['m-1']);
+    const parsed: WithContext<MarkerInfoResult> = await markerInfoJson([
+      'm-0-0',
+    ]);
 
     expect(parsed.type).toBe('marker-info');
-    expect(parsed.markerHandle).toBe('m-1');
+    expect(parsed.markerHandle).toBe('m-0-0');
     expect(parsed).not.toHaveProperty('markers');
   });
 
   it('returns the single-marker shape for the legacy --marker flag', async () => {
     const parsed: WithContext<MarkerInfoResult> = await markerInfoJson([
       '--marker',
-      'm-1',
+      'm-0-0',
     ]);
 
     expect(parsed.type).toBe('marker-info');
-    expect(parsed.markerHandle).toBe('m-1');
+    expect(parsed.markerHandle).toBe('m-0-0');
   });
 
-  it.each([['m-1,'], [',m-1'], ['m-1..m-1'], ['m-1..1'], [' m-1']])(
+  it.each([['m-0-0,'], [',m-0-0'], ['m-0-0..m-0-0'], ['m-0-0..0'], [' m-0-0']])(
     'returns the single-marker shape for %p, which means one marker',
     async (spec) => {
       const parsed: WithContext<MarkerInfoResult> = await markerInfoJson([
@@ -72,36 +73,39 @@ describe('marker info with several handles', () => {
       ]);
 
       expect(parsed.type).toBe('marker-info');
-      expect(parsed.markerHandle).toBe('m-1');
+      expect(parsed.markerHandle).toBe('m-0-0');
     }
   );
 
   it('returns the multi shape for several handles', async () => {
     const parsed: WithContext<MarkerInfoMultiResult> = await markerInfoJson([
-      'm-1',
-      'm-2',
+      'm-0-0',
+      'm-0-1',
     ]);
 
     expect(parsed.type).toBe('marker-info-multi');
-    expect(parsed.requested).toEqual(['m-1', 'm-2']);
-    expect(parsed.markers.map((m) => m.markerHandle)).toEqual(['m-1', 'm-2']);
+    expect(parsed.requested).toEqual(['m-0-0', 'm-0-1']);
+    expect(parsed.markers.map((m) => m.markerHandle)).toEqual([
+      'm-0-0',
+      'm-0-1',
+    ]);
     expect(parsed.errors).toEqual([]);
   });
 
   it('returns the multi shape for a range', async () => {
     const parsed: WithContext<MarkerInfoMultiResult> = await markerInfoJson([
-      'm-1..m-3',
+      'm-0-0..m-0-2',
     ]);
 
     expect(parsed.type).toBe('marker-info-multi');
-    expect(parsed.requested).toEqual(['m-1', 'm-2', 'm-3']);
+    expect(parsed.requested).toEqual(['m-0-0', 'm-0-1', 'm-0-2']);
   });
 
   it('prints one record per handle in text mode', async () => {
-    const result = await cli(ctx, ['marker', 'info', 'm-1', 'm-2']);
+    const result = await cli(ctx, ['marker', 'info', 'm-0-0', 'm-0-1']);
 
-    expect(result.stdout).toContain('[1/2] Marker m-1:');
-    expect(result.stdout).toContain('[2/2] Marker m-2:');
+    expect(result.stdout).toContain('[1/2] Marker m-0-0:');
+    expect(result.stdout).toContain('[2/2] Marker m-0-1:');
     expect(result.stdout).toContain('----------');
     // The session banner is printed once, not per record.
     const banners = result.stdout
@@ -114,37 +118,37 @@ describe('marker info with several handles', () => {
     const result = await cliFail(ctx, [
       'marker',
       'info',
-      'm-1',
-      'm-9999',
-      'm-2',
+      'm-0-0',
+      'm-0-9999',
+      'm-0-1',
     ]);
 
     expect(result.exitCode).toBe(1);
-    expect(result.stdout).toContain('[1/3] Marker m-1:');
+    expect(result.stdout).toContain('[1/3] Marker m-0-0:');
     expect(result.stdout).toContain(
-      '[2/3] Marker m-9999: error: Unknown marker m-9999'
+      '[2/3] Marker m-0-9999: error: Marker m-0-9999 not found'
     );
-    expect(result.stdout).toContain('[3/3] Marker m-2:');
+    expect(result.stdout).toContain('[3/3] Marker m-0-1:');
     expect(result.stdout).toContain('1 of 3 requested markers was not found.');
   });
 
   it('fails the whole command on a malformed spec', async () => {
-    const result = await cliFail(ctx, ['marker', 'info', 'm-1', 'bogus']);
+    const result = await cliFail(ctx, ['marker', 'info', 'm-0-0', 'bogus']);
 
     expect(result.exitCode).toBe(1);
     expect(result.stdout + result.stderr).toContain(
       'Invalid marker handle bogus'
     );
     // Nothing was printed for the valid handle.
-    expect(result.stdout).not.toContain('Marker m-1:');
+    expect(result.stdout).not.toContain('Marker m-0-0:');
   });
 
   it('fails the whole command on a reversed range', async () => {
-    const result = await cliFail(ctx, ['marker', 'info', 'm-3..m-1']);
+    const result = await cliFail(ctx, ['marker', 'info', 'm-0-2..m-0-0']);
 
     expect(result.exitCode).toBe(1);
     expect(result.stdout + result.stderr).toContain(
-      'end m-1 is before start m-3'
+      'end m-0-0 is before start m-0-2'
     );
   });
 
@@ -177,43 +181,43 @@ describe('marker info with several handles', () => {
   });
 
   it('rejects an absurdly wide range instead of expanding it', async () => {
-    const result = await cliFail(ctx, ['marker', 'info', 'm-1..m-999999']);
+    const result = await cliFail(ctx, ['marker', 'info', 'm-0-0..m-0-999998']);
 
     expect(result.exitCode).toBe(1);
     expect(result.stdout + result.stderr).toContain('more than the maximum of');
   });
 
   it('tells the user that marker stack does not take ranges', async () => {
-    const result = await cliFail(ctx, ['marker', 'stack', 'm-1..m-2']);
+    const result = await cliFail(ctx, ['marker', 'stack', 'm-0-0..m-0-1']);
 
     expect(result.exitCode).toBe(1);
     expect(result.stdout + result.stderr).toContain(
       'marker stack takes a single handle'
     );
-    // "Unknown marker m-1..m-2" would read like a bad handle instead of
+    // "Unknown marker m-0-0..m-0-1" would read like a bad handle instead of
     // unsupported syntax, so the range must be rejected before lookup.
     expect(result.stdout + result.stderr).not.toContain('Unknown marker');
   });
 
   it('still accepts a single handle for marker stack', async () => {
-    // m-2 is the fixture's Reflow marker, the one with a stack.
-    const result = await cli(ctx, ['marker', 'stack', 'm-2']);
+    // m-0-1 is the fixture's Reflow marker, the one with a stack.
+    const result = await cli(ctx, ['marker', 'stack', 'm-0-1']);
 
     expect(result.exitCode).toBe(0);
-    expect(result.stdout).toContain('m-2');
+    expect(result.stdout).toContain('m-0-1');
   });
 
   it('accepts marker stack spellings that mean a single handle', async () => {
-    // These expand to exactly m-2, so the expansion is what gets looked up;
+    // These expand to exactly m-0-1, so the expansion is what gets looked up;
     // passing the raw spec through would fail as an unknown marker.
-    for (const spec of ['m-2..m-2', 'm-2,', ',m-2']) {
+    for (const spec of ['m-0-1..m-0-1', 'm-0-1,', ',m-0-1']) {
       const result = await cli(ctx, ['marker', 'stack', spec]);
 
       expect({ spec, exitCode: result.exitCode }).toEqual({
         spec,
         exitCode: 0,
       });
-      expect(result.stdout).toContain('m-2');
+      expect(result.stdout).toContain('m-0-1');
     }
   });
 

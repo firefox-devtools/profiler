@@ -176,7 +176,7 @@ Examples:
   profiler-cli counter list
   profiler-cli counter info c-0
   profiler-cli screenshot list
-  profiler-cli screenshot save --range m-158 -o ./frames
+  profiler-cli screenshot save --range m-0-158 -o ./frames
   profiler-cli zoom push 2.7,3.1
   profiler-cli filter push --excludes-function f-184
   profiler-cli sourcemap sources

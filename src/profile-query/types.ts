@@ -679,7 +679,7 @@ export type ThreadNetworkResult = {
 /**
  * A single network request surfaced in a network summary (profile- or
  * thread-level). Carries handles so the next drill-down command
- * (`zoom push m-N`, `marker info m-N`) is obvious.
+ * (`zoom push m-T-N`, `marker info m-T-N`) is obvious.
  */
 export type NetworkSummaryRequest = {
   markerHandle: string;
@@ -938,14 +938,6 @@ export type MarkerInfoMultiResult = {
     markerHandle: string;
     error: string;
   }>;
-  /**
-   * Set when a range resolved into several threads, which means it ran past the
-   * end of the listing the user was reading.
-   */
-  rangeSpansThreadsWarning?: {
-    ranges: string[];
-    threadHandles: string[];
-  };
 };
 
 export type MarkerStackResult = {
@@ -969,7 +961,7 @@ export type StackTraceData = {
 export type NavigationMilestone = {
   name: string; // 'FCP', 'LCP', 'DCL', 'Load', 'TTI'
   timeMs: number; // relative to navStart
-  markerHandle: string; // e.g. "m-3"
+  markerHandle: string; // e.g. "m-0-3"
 };
 
 export type PageLoadResourceEntry = {
@@ -977,7 +969,7 @@ export type PageLoadResourceEntry = {
   url: string;
   durationMs: number;
   resourceType: string; // 'JS', 'CSS', 'Image', 'HTML', 'JSON', 'Font', 'Wasm', 'Other'
-  markerHandle: string; // e.g. "m-5"
+  markerHandle: string; // e.g. "m-0-5"
 };
 
 export type PageLoadCategoryEntry = {
@@ -994,7 +986,7 @@ export type JankFunction = {
 export type JankPeriod = {
   startMs: number; // relative to navStart
   durationMs: number;
-  markerHandle: string; // e.g. "m-7"
+  markerHandle: string; // e.g. "m-0-7"
   startHandle: string; // timestamp handle for zoom, e.g. "ts-3"
   endHandle: string; // timestamp handle for zoom, e.g. "ts-4"
   topFunctions: JankFunction[];

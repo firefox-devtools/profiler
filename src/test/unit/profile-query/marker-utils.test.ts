@@ -12,9 +12,9 @@ import {
   collectThreadNetwork,
 } from 'firefox-profiler/profile-query/formatters/marker-info';
 import {
-  MarkerMap,
   expandMarkerHandleSpecs,
-  expandMarkerHandleSpecsDetailed,
+  getMarkerHandle,
+  parseMarkerHandle,
   MAX_MARKER_RANGE_SIZE,
 } from 'firefox-profiler/profile-query/marker-map';
 import { ThreadMap } from 'firefox-profiler/profile-query/thread-map';
@@ -46,14 +46,13 @@ function setupWithMarkers(
   const profile = getProfileWithMarkers(markers);
   const store = storeWithProfile(profile);
   const threadMap = new ThreadMap();
-  const markerMap = new MarkerMap();
   threadMap.handleForThreadIndex(0);
 
   function registerMarker(markerIndex: number): string {
-    return markerMap.handleForMarker(new Set([0]), markerIndex);
+    return getMarkerHandle(new Set([0]), markerIndex);
   }
 
-  return { store, threadMap, markerMap, registerMarker };
+  return { store, threadMap, registerMarker };
 }
 
 describe('marker-info utility functions', function () {
@@ -278,17 +277,10 @@ describe('marker-info utility functions', function () {
       ]);
       const store = storeWithProfile(profile);
       const threadMap = new ThreadMap();
-      const markerMap = new MarkerMap();
 
-      const result = collectThreadMarkers(
-        store,
-        threadMap,
-        markerMap,
-        undefined,
-        {
-          groupBy: 'type,field:eventType',
-        }
-      );
+      const result = collectThreadMarkers(store, threadMap, undefined, {
+        groupBy: 'type,field:eventType',
+      });
 
       expect(result.customGroups).toBeDefined();
       expect(result.customGroups).toHaveLength(1);
@@ -319,9 +311,8 @@ describe('marker-info utility functions', function () {
       const profile = getProfileWithMarkers(markers);
       const store = storeWithProfile(profile);
       const threadMap = new ThreadMap();
-      const markerMap = new MarkerMap();
 
-      const result = collectThreadMarkers(store, threadMap, markerMap);
+      const result = collectThreadMarkers(store, threadMap);
       expect(result.totalMarkerCount).toBe(count);
       expect(result.byType).toHaveLength(1);
       expect(result.byType[0].markerName).toBe('NotifyObservers');
@@ -334,11 +325,10 @@ describe('marker-info utility functions', function () {
       const profile = getProfileWithMarkers([['A', 0, 1]]);
       const store = storeWithProfile(profile);
       const threadMap = new ThreadMap();
-      const markerMap = new MarkerMap();
 
-      expect(() =>
-        collectThreadMarkers(store, threadMap, markerMap, 't-999')
-      ).toThrow(/^Unknown thread t-999$/);
+      expect(() => collectThreadMarkers(store, threadMap, 't-999')).toThrow(
+        /^Unknown thread t-999$/
+      );
     });
 
     it('reports the raw categoryIndex in byCategory (not recovered by name)', function () {
@@ -355,9 +345,8 @@ describe('marker-info utility functions', function () {
       ]);
       const store = storeWithProfile(profile);
       const threadMap = new ThreadMap();
-      const markerMap = new MarkerMap();
 
-      const result = collectThreadMarkers(store, threadMap, markerMap);
+      const result = collectThreadMarkers(store, threadMap);
       expect(result.byCategory).toHaveLength(1);
       const entry = result.byCategory[0];
       expect(typeof entry.categoryIndex).toBe('number');
@@ -403,15 +392,10 @@ describe('marker-info utility functions', function () {
       ]);
       const store = storeWithProfile(profile);
       const threadMap = new ThreadMap();
-      const markerMap = new MarkerMap();
 
-      const result = collectThreadMarkers(
-        store,
-        threadMap,
-        markerMap,
-        undefined,
-        { groupBy: 'field:level' }
-      );
+      const result = collectThreadMarkers(store, threadMap, undefined, {
+        groupBy: 'field:level',
+      });
 
       expect(result.customGroups).toEqual([
         expect.objectContaining({ groupName: 'Error', count: 2 }),
@@ -437,13 +421,9 @@ describe('marker-info utility functions', function () {
       ]);
       const store = storeWithProfile(profile);
 
-      const result = collectThreadMarkers(
-        store,
-        new ThreadMap(),
-        new MarkerMap(),
-        undefined,
-        { list: true }
-      );
+      const result = collectThreadMarkers(store, new ThreadMap(), undefined, {
+        list: true,
+      });
 
       const m = result.flatMarkers![0];
       const level = m.fields?.find((f) => f.key === 'level');
@@ -481,15 +461,10 @@ describe('marker-info utility functions', function () {
       );
       const store = storeWithProfile(profile);
       const threadMap = new ThreadMap();
-      const markerMap = new MarkerMap();
 
-      const result = collectThreadMarkers(
-        store,
-        threadMap,
-        markerMap,
-        undefined,
-        { autoGroup: true }
-      );
+      const result = collectThreadMarkers(store, threadMap, undefined, {
+        autoGroup: true,
+      });
 
       const domEventStats = result.byType.find(
         (s) => s.markerName === 'DOMEvent'
@@ -522,15 +497,10 @@ describe('marker-info utility functions', function () {
       );
       const store = storeWithProfile(profile);
       const threadMap = new ThreadMap();
-      const markerMap = new MarkerMap();
 
-      const result = collectThreadMarkers(
-        store,
-        threadMap,
-        markerMap,
-        undefined,
-        { autoGroup: true }
-      );
+      const result = collectThreadMarkers(store, threadMap, undefined, {
+        autoGroup: true,
+      });
 
       const logStats = result.byType.find((s) => s.markerName === 'Log');
       expect(logStats).toBeDefined();
@@ -546,7 +516,7 @@ describe('marker-info utility functions', function () {
 
 describe('collectMarkerInfo', function () {
   it('returns structured data with correct fields for an interval marker', function () {
-    const { store, threadMap, markerMap, registerMarker } = setupWithMarkers([
+    const { store, threadMap, registerMarker } = setupWithMarkers([
       [
         'DOMEvent',
         10,
@@ -556,7 +526,7 @@ describe('collectMarkerInfo', function () {
     ]);
     const handle = registerMarker(0);
 
-    const result = collectMarkerInfo(store, markerMap, threadMap, handle);
+    const result = collectMarkerInfo(store, threadMap, handle);
 
     expect(result.type).toBe('marker-info');
     expect(result.name).toBe('DOMEvent');
@@ -587,10 +557,9 @@ describe('collectMarkerInfo', function () {
     ];
     const store = storeWithProfile(profile);
     const threadMap = new ThreadMap();
-    const markerMap = new MarkerMap();
-    const handle = markerMap.handleForMarker(new Set([0]), 1);
+    const handle = getMarkerHandle(new Set([0]), 1);
     const getRunAt = () =>
-      collectMarkerInfo(store, markerMap, threadMap, handle).fields!.find(
+      collectMarkerInfo(store, threadMap, handle).fields!.find(
         (f) => f.key === 'runAt'
       )!.formattedValue;
 
@@ -601,19 +570,19 @@ describe('collectMarkerInfo', function () {
   });
 
   it('returns undefined duration for instant markers', function () {
-    const { store, threadMap, markerMap, registerMarker } = setupWithMarkers([
+    const { store, threadMap, registerMarker } = setupWithMarkers([
       ['DOMEvent', 5, null, { type: 'DOMEvent', eventType: 'scroll' }],
     ]);
     const handle = registerMarker(0);
 
-    const result = collectMarkerInfo(store, markerMap, threadMap, handle);
+    const result = collectMarkerInfo(store, threadMap, handle);
 
     expect(result.end).toBeNull();
     expect(result.duration).toBeUndefined();
   });
 
   it('excludes hidden fields from result', function () {
-    const { store, threadMap, markerMap, registerMarker } = setupWithMarkers([
+    const { store, threadMap, registerMarker } = setupWithMarkers([
       [
         'MarkerWithHiddenField',
         0,
@@ -623,65 +592,113 @@ describe('collectMarkerInfo', function () {
     ]);
     const handle = registerMarker(0);
 
-    const result = collectMarkerInfo(store, markerMap, threadMap, handle);
+    const result = collectMarkerInfo(store, threadMap, handle);
 
     const hiddenField = result.fields?.find((f) => f.key === 'hiddenString');
     expect(hiddenField).toBeUndefined();
   });
 });
 
+describe('marker handles', function () {
+  it('encodes the thread index and the marker index', function () {
+    expect(getMarkerHandle(new Set([3]), 42)).toBe('m-3-42');
+  });
+
+  it('encodes a merged thread selection in ascending order', function () {
+    expect(getMarkerHandle(new Set([2, 0]), 42)).toBe('m-0+2-42');
+  });
+
+  it('parses single and merged thread handles', function () {
+    expect(parseMarkerHandle('m-3-42', 4)).toEqual({
+      threadIndexes: new Set([3]),
+      markerIndex: 42,
+    });
+    expect(parseMarkerHandle('m-0+2-42', 4)).toEqual({
+      threadIndexes: new Set([0, 2]),
+      markerIndex: 42,
+    });
+  });
+
+  it('rejects malformed handles and unknown threads', function () {
+    expect(() => parseMarkerHandle('m-42', 4)).toThrow('Unknown marker m-42');
+    expect(() => parseMarkerHandle('m-4-0', 4)).toThrow('Unknown marker m-4-0');
+    expect(() => parseMarkerHandle('m-0+4-0', 4)).toThrow(
+      'Unknown marker m-0+4-0'
+    );
+  });
+
+  it('rejects other spellings of a handle', function () {
+    expect(() => parseMarkerHandle('m-00-5', 4)).toThrow(
+      'Unknown marker m-00-5'
+    );
+    expect(() => parseMarkerHandle('m-2+0-5', 4)).toThrow(
+      'Unknown marker m-2+0-5'
+    );
+  });
+});
+
 describe('expandMarkerHandleSpecs', function () {
   it('passes single handles through in order', function () {
-    expect(expandMarkerHandleSpecs(['m-5', 'm-1', 'm-3'])).toEqual([
-      'm-5',
-      'm-1',
-      'm-3',
+    expect(expandMarkerHandleSpecs(['m-0-5', 'm-1-1', 'm-0+1-3'])).toEqual([
+      'm-0-5',
+      'm-1-1',
+      'm-0+1-3',
     ]);
   });
 
   it('expands an inclusive range', function () {
-    expect(expandMarkerHandleSpecs(['m-3..m-6'])).toEqual([
-      'm-3',
-      'm-4',
-      'm-5',
-      'm-6',
+    expect(expandMarkerHandleSpecs(['m-2-3..m-2-6'])).toEqual([
+      'm-2-3',
+      'm-2-4',
+      'm-2-5',
+      'm-2-6',
     ]);
   });
 
-  it('accepts a range whose end omits the m- prefix', function () {
-    expect(expandMarkerHandleSpecs(['m-8..10'])).toEqual([
-      'm-8',
-      'm-9',
-      'm-10',
+  it('accepts a range whose end omits the thread prefix', function () {
+    expect(expandMarkerHandleSpecs(['m-2-8..10'])).toEqual([
+      'm-2-8',
+      'm-2-9',
+      'm-2-10',
+    ]);
+  });
+
+  it('expands a range on a merged thread selection', function () {
+    expect(expandMarkerHandleSpecs(['m-0+2-8..9'])).toEqual([
+      'm-0+2-8',
+      'm-0+2-9',
     ]);
   });
 
   it('accepts a single-marker range', function () {
-    expect(expandMarkerHandleSpecs(['m-7..m-7'])).toEqual(['m-7']);
+    expect(expandMarkerHandleSpecs(['m-0-7..m-0-7'])).toEqual(['m-0-7']);
   });
 
   it('mixes handles, ranges and comma-separated lists', function () {
-    expect(expandMarkerHandleSpecs(['m-1,m-4..m-6', 'm-9'])).toEqual([
-      'm-1',
-      'm-4',
-      'm-5',
-      'm-6',
-      'm-9',
+    expect(expandMarkerHandleSpecs(['m-0-1,m-1-4..m-1-6', 'm-0-9'])).toEqual([
+      'm-0-1',
+      'm-1-4',
+      'm-1-5',
+      'm-1-6',
+      'm-0-9',
     ]);
   });
 
   it('drops duplicates, keeping the first occurrence', function () {
-    expect(expandMarkerHandleSpecs(['m-2..m-4', 'm-3', 'm-4..m-5'])).toEqual([
-      'm-2',
-      'm-3',
-      'm-4',
-      'm-5',
-    ]);
+    expect(
+      expandMarkerHandleSpecs(['m-0-2..m-0-4', 'm-0-3', 'm-0-4..m-0-5'])
+    ).toEqual(['m-0-2', 'm-0-3', 'm-0-4', 'm-0-5']);
+  });
+
+  it('rejects a range that spans threads', function () {
+    expect(() => expandMarkerHandleSpecs(['m-0-4..m-1-9'])).toThrow(
+      'start and end must be on the same thread'
+    );
   });
 
   it('rejects a reversed range', function () {
-    expect(() => expandMarkerHandleSpecs(['m-9..m-4'])).toThrow(
-      'end m-4 is before start m-9'
+    expect(() => expandMarkerHandleSpecs(['m-0-9..m-0-4'])).toThrow(
+      'end m-0-4 is before start m-0-9'
     );
   });
 
@@ -689,7 +706,7 @@ describe('expandMarkerHandleSpecs', function () {
     // The size check passes here (end - start is 1), but incrementing past
     // 2^53-1 never reaches the end, so the expansion would hang.
     expect(() =>
-      expandMarkerHandleSpecs(['m-9007199254740991..m-9007199254740992'])
+      expandMarkerHandleSpecs(['m-0-9007199254740991..9007199254740992'])
     ).toThrow('handle numbers are too large');
   });
 
@@ -697,11 +714,14 @@ describe('expandMarkerHandleSpecs', function () {
     expect(() => expandMarkerHandleSpecs(['t-3'])).toThrow(
       'Invalid marker handle t-3'
     );
+    expect(() => expandMarkerHandleSpecs(['m-3'])).toThrow(
+      'Invalid marker handle m-3'
+    );
   });
 
   it('accepts a range exactly at the size limit', function () {
     const handles = expandMarkerHandleSpecs([
-      `m-1..m-${MAX_MARKER_RANGE_SIZE}`,
+      `m-0-1..m-0-${MAX_MARKER_RANGE_SIZE}`,
     ]);
 
     expect(handles).toHaveLength(MAX_MARKER_RANGE_SIZE);
@@ -710,32 +730,15 @@ describe('expandMarkerHandleSpecs', function () {
   it('rejects a range wider than the size limit', function () {
     const end = MAX_MARKER_RANGE_SIZE + 1;
 
-    expect(() => expandMarkerHandleSpecs([`m-1..m-${end}`])).toThrow(
+    expect(() => expandMarkerHandleSpecs([`m-0-1..m-0-${end}`])).toThrow(
       `covers ${end} handles, more than the maximum of ${MAX_MARKER_RANGE_SIZE}`
     );
-  });
-
-  it('reports which specs were multi-element ranges', function () {
-    const { handles, ranges } = expandMarkerHandleSpecsDetailed([
-      'm-1',
-      'm-4..m-6',
-      'm-9..m-9',
-    ]);
-
-    expect(handles).toEqual(['m-1', 'm-4', 'm-5', 'm-6', 'm-9']);
-    // A single-element range cannot straddle two listings, so it is not
-    // reported as a range needing a provenance check. Each reported range
-    // carries the handles it expanded to, so a caller can check that range's
-    // own markers rather than the whole result set.
-    expect(ranges).toEqual([
-      { spec: 'm-4..m-6', handles: ['m-4', 'm-5', 'm-6'] },
-    ]);
   });
 });
 
 describe('collectThreadMarkers topN option', function () {
   it('defaults to 5 top markers per group', function () {
-    const { store, threadMap, markerMap } = setupWithMarkers([
+    const { store, threadMap } = setupWithMarkers([
       ['Phase', 0, 1, { type: 'tracing', interval: 'start' }],
       ['Phase', 1, 2, { type: 'tracing', interval: 'start' }],
       ['Phase', 2, 3, { type: 'tracing', interval: 'start' }],
@@ -745,7 +748,7 @@ describe('collectThreadMarkers topN option', function () {
       ['Phase', 6, 7, { type: 'tracing', interval: 'start' }],
     ]);
 
-    const result = collectThreadMarkers(store, threadMap, markerMap);
+    const result = collectThreadMarkers(store, threadMap);
 
     const phaseStats = result.byType.find((s) => s.markerName === 'Phase');
     expect(phaseStats).toBeDefined();
@@ -754,7 +757,7 @@ describe('collectThreadMarkers topN option', function () {
   });
 
   it('respects topN option', function () {
-    const { store, threadMap, markerMap } = setupWithMarkers([
+    const { store, threadMap } = setupWithMarkers([
       ['Phase', 0, 1, { type: 'tracing', interval: 'start' }],
       ['Phase', 1, 2, { type: 'tracing', interval: 'start' }],
       ['Phase', 2, 3, { type: 'tracing', interval: 'start' }],
@@ -764,15 +767,9 @@ describe('collectThreadMarkers topN option', function () {
       ['Phase', 6, 7, { type: 'tracing', interval: 'start' }],
     ]);
 
-    const result = collectThreadMarkers(
-      store,
-      threadMap,
-      markerMap,
-      undefined,
-      {
-        topN: 10,
-      }
-    );
+    const result = collectThreadMarkers(store, threadMap, undefined, {
+      topN: 10,
+    });
 
     const phaseStats = result.byType.find((s) => s.markerName === 'Phase');
     expect(phaseStats).toBeDefined();
@@ -783,49 +780,37 @@ describe('collectThreadMarkers topN option', function () {
 
 describe('collectThreadMarkers list option', function () {
   it('returns flatMarkers when list: true', function () {
-    const { store, threadMap, markerMap } = setupWithMarkers([
+    const { store, threadMap } = setupWithMarkers([
       ['DOMEvent', 0, 10, { type: 'DOMEvent', eventType: 'click', latency: 5 }],
       ['DOMEvent', 20, null, { type: 'DOMEvent', eventType: 'keydown' }],
     ]);
 
-    const result = collectThreadMarkers(
-      store,
-      threadMap,
-      markerMap,
-      undefined,
-      {
-        list: true,
-      }
-    );
+    const result = collectThreadMarkers(store, threadMap, undefined, {
+      list: true,
+    });
 
     expect(result.flatMarkers).toBeDefined();
     expect(result.flatMarkers).toHaveLength(2);
   });
 
   it('flatMarkers is undefined without list option', function () {
-    const { store, threadMap, markerMap } = setupWithMarkers([
+    const { store, threadMap } = setupWithMarkers([
       ['DOMEvent', 0, 10, { type: 'DOMEvent', eventType: 'click', latency: 5 }],
     ]);
 
-    const result = collectThreadMarkers(store, threadMap, markerMap);
+    const result = collectThreadMarkers(store, threadMap);
 
     expect(result.flatMarkers).toBeUndefined();
   });
 
   it('each flat marker has correct fields', function () {
-    const { store, threadMap, markerMap } = setupWithMarkers([
+    const { store, threadMap } = setupWithMarkers([
       ['DOMEvent', 5, 15, { type: 'DOMEvent', eventType: 'click', latency: 1 }],
     ]);
 
-    const result = collectThreadMarkers(
-      store,
-      threadMap,
-      markerMap,
-      undefined,
-      {
-        list: true,
-      }
-    );
+    const result = collectThreadMarkers(store, threadMap, undefined, {
+      list: true,
+    });
 
     const m = result.flatMarkers![0];
     expect(m.handle).toMatch(/^m-/);
@@ -838,37 +823,25 @@ describe('collectThreadMarkers list option', function () {
   });
 
   it('instant markers have undefined duration', function () {
-    const { store, threadMap, markerMap } = setupWithMarkers([
+    const { store, threadMap } = setupWithMarkers([
       ['DOMEvent', 5, null, { type: 'DOMEvent', eventType: 'scroll' }],
     ]);
 
-    const result = collectThreadMarkers(
-      store,
-      threadMap,
-      markerMap,
-      undefined,
-      {
-        list: true,
-      }
-    );
+    const result = collectThreadMarkers(store, threadMap, undefined, {
+      list: true,
+    });
 
     expect(result.flatMarkers![0].duration).toBeUndefined();
   });
 
   it('uses schema-derived label separate from name', function () {
-    const { store, threadMap, markerMap } = setupWithMarkers([
+    const { store, threadMap } = setupWithMarkers([
       ['DOMEvent', 0, 10, { type: 'DOMEvent', eventType: 'click', latency: 5 }],
     ]);
 
-    const result = collectThreadMarkers(
-      store,
-      threadMap,
-      markerMap,
-      undefined,
-      {
-        list: true,
-      }
-    );
+    const result = collectThreadMarkers(store, threadMap, undefined, {
+      list: true,
+    });
 
     const m = result.flatMarkers![0];
     expect(m.name).toBe('DOMEvent');
@@ -877,7 +850,7 @@ describe('collectThreadMarkers list option', function () {
   });
 
   it('search filter applies to flat list', function () {
-    const { store, threadMap, markerMap } = setupWithMarkers([
+    const { store, threadMap } = setupWithMarkers([
       ['DOMEvent', 0, 5, { type: 'DOMEvent', eventType: 'click', latency: 1 }],
       [
         'UserTiming',
@@ -887,23 +860,17 @@ describe('collectThreadMarkers list option', function () {
       ],
     ]);
 
-    const result = collectThreadMarkers(
-      store,
-      threadMap,
-      markerMap,
-      undefined,
-      {
-        list: true,
-        searchString: 'DOMEvent',
-      }
-    );
+    const result = collectThreadMarkers(store, threadMap, undefined, {
+      list: true,
+      searchString: 'DOMEvent',
+    });
 
     expect(result.flatMarkers).toHaveLength(1);
     expect(result.flatMarkers![0].name).toBe('DOMEvent');
   });
 
   it('includes schema fields and raw payload data per marker', function () {
-    const { store, threadMap, markerMap } = setupWithMarkers([
+    const { store, threadMap } = setupWithMarkers([
       [
         'DOMEvent',
         0,
@@ -917,15 +884,9 @@ describe('collectThreadMarkers list option', function () {
       ],
     ]);
 
-    const result = collectThreadMarkers(
-      store,
-      threadMap,
-      markerMap,
-      undefined,
-      {
-        list: true,
-      }
-    );
+    const result = collectThreadMarkers(store, threadMap, undefined, {
+      list: true,
+    });
 
     const m = result.flatMarkers![0];
     expect(m.markerType).toBe('DOMEvent');
@@ -955,27 +916,21 @@ describe('collectThreadMarkers list option', function () {
   });
 
   it('reports the same field values as marker info for the same marker', function () {
-    const { store, threadMap, markerMap, registerMarker } = setupWithMarkers([
+    const { store, threadMap, registerMarker } = setupWithMarkers([
       ['DOMEvent', 0, 10, { type: 'DOMEvent', eventType: 'click', latency: 3 }],
     ]);
     const handle = registerMarker(0);
 
-    const listed = collectThreadMarkers(
-      store,
-      threadMap,
-      markerMap,
-      undefined,
-      {
-        list: true,
-      }
-    );
-    const info = collectMarkerInfo(store, markerMap, threadMap, handle);
+    const listed = collectThreadMarkers(store, threadMap, undefined, {
+      list: true,
+    });
+    const info = collectMarkerInfo(store, threadMap, handle);
 
     expect(listed.flatMarkers![0].fields).toEqual(info.fields);
   });
 
   it('omits `cause` from data but still reports hasStack', function () {
-    const { store, threadMap, markerMap } = setupWithMarkers([
+    const { store, threadMap } = setupWithMarkers([
       [
         'DOMEvent',
         0,
@@ -989,15 +944,9 @@ describe('collectThreadMarkers list option', function () {
       ],
     ]);
 
-    const result = collectThreadMarkers(
-      store,
-      threadMap,
-      markerMap,
-      undefined,
-      {
-        list: true,
-      }
-    );
+    const result = collectThreadMarkers(store, threadMap, undefined, {
+      list: true,
+    });
 
     const m = result.flatMarkers![0];
     expect(m.hasStack).toBe(true);
@@ -1005,19 +954,11 @@ describe('collectThreadMarkers list option', function () {
   });
 
   it('leaves fields/data/innerWindowID absent for markers with no payload beyond `type`', function () {
-    const { store, threadMap, markerMap } = setupWithMarkers([
-      ['NoPayload', 0, 10],
-    ]);
+    const { store, threadMap } = setupWithMarkers([['NoPayload', 0, 10]]);
 
-    const result = collectThreadMarkers(
-      store,
-      threadMap,
-      markerMap,
-      undefined,
-      {
-        list: true,
-      }
-    );
+    const result = collectThreadMarkers(store, threadMap, undefined, {
+      list: true,
+    });
 
     const m = result.flatMarkers![0];
     expect(m.fields).toBeUndefined();
@@ -1059,9 +1000,8 @@ describe('collectThreadMarkers list option', function () {
 
     const store = storeWithProfile(profile);
     const threadMap = new ThreadMap();
-    const markerMap = new MarkerMap();
     threadMap.handleForThreadIndex(0);
-    return { store, threadMap, markerMap, urlIdx };
+    return { store, threadMap, urlIdx };
   }
 
   it('resolves string-table indexes in data to their strings', function () {
@@ -1071,17 +1011,11 @@ describe('collectThreadMarkers list option', function () {
     // stub's `preview`/`length`, which are computed from the resolved string --
     // an unresolved index would be a number and never reach either.
     const url = 'data:image/jpeg;base64,AAAA';
-    const { store, threadMap, markerMap } = setupWithScreenshotMarker(url);
+    const { store, threadMap } = setupWithScreenshotMarker(url);
 
-    const result = collectThreadMarkers(
-      store,
-      threadMap,
-      markerMap,
-      undefined,
-      {
-        list: true,
-      }
-    );
+    const result = collectThreadMarkers(store, threadMap, undefined, {
+      list: true,
+    });
 
     const m = result.flatMarkers![0];
     expect(m.data!.url).toEqual({
@@ -1098,17 +1032,11 @@ describe('collectThreadMarkers list option', function () {
     // Note the length here is well under any plausible length cap: the field is
     // elided by identity, not by size.
     const url = `data:image/jpeg;base64,${'A'.repeat(600)}`;
-    const { store, threadMap, markerMap } = setupWithScreenshotMarker(url);
+    const { store, threadMap } = setupWithScreenshotMarker(url);
 
-    const result = collectThreadMarkers(
-      store,
-      threadMap,
-      markerMap,
-      undefined,
-      {
-        list: true,
-      }
-    );
+    const result = collectThreadMarkers(store, threadMap, undefined, {
+      list: true,
+    });
 
     const m = result.flatMarkers![0];
     expect(m.data!.url).toEqual({
@@ -1133,7 +1061,7 @@ describe('collectThreadMarkers list option', function () {
     // 2855-char screenshot data URL, so a length-based cap would either keep
     // the blobs or drop this. Eliding by field identity keeps it.
     const prefValue = 'x'.repeat(5000);
-    const { store, threadMap, markerMap } = setupWithMarkers([
+    const { store, threadMap } = setupWithMarkers([
       [
         'Preference Read',
         0,
@@ -1148,15 +1076,9 @@ describe('collectThreadMarkers list option', function () {
       ],
     ]);
 
-    const result = collectThreadMarkers(
-      store,
-      threadMap,
-      markerMap,
-      undefined,
-      {
-        list: true,
-      }
-    );
+    const result = collectThreadMarkers(store, threadMap, undefined, {
+      list: true,
+    });
 
     expect(result.flatMarkers![0].data!.prefValue).toBe(prefValue);
   });
@@ -1164,12 +1086,12 @@ describe('collectThreadMarkers list option', function () {
 
 describe('collectMarkerStack', function () {
   it('returns null stack for a marker without a cause', function () {
-    const { store, threadMap, markerMap, registerMarker } = setupWithMarkers([
+    const { store, threadMap, registerMarker } = setupWithMarkers([
       ['DOMEvent', 0, 5, { type: 'DOMEvent', eventType: 'click', latency: 1 }],
     ]);
     const handle = registerMarker(0);
 
-    const result = collectMarkerStack(store, markerMap, threadMap, handle);
+    const result = collectMarkerStack(store, threadMap, handle);
 
     expect(result.type).toBe('marker-stack');
     expect(result.markerName).toBe('DOMEvent');
@@ -1208,11 +1130,10 @@ describe('collectMarkerStack', function () {
 
     const store = storeWithProfile(profile);
     const threadMap = new ThreadMap();
-    const markerMap = new MarkerMap();
     threadMap.handleForThreadIndex(0);
-    const handle = markerMap.handleForMarker(new Set([0]), 0);
+    const handle = getMarkerHandle(new Set([0]), 0);
 
-    const result = collectMarkerStack(store, markerMap, threadMap, handle);
+    const result = collectMarkerStack(store, threadMap, handle);
 
     expect(result.stack).not.toBeNull();
     expect(result.stack!.frames.length).toBeGreaterThan(0);
@@ -1240,39 +1161,31 @@ describe('marker time base', function () {
   }
 
   it('reports flatMarkers start relative to the profile start', function () {
-    const { store, threadMap, markerMap } = setup();
+    const { store, threadMap } = setup();
 
-    const result = collectThreadMarkers(
-      store,
-      threadMap,
-      markerMap,
-      undefined,
-      { list: true }
-    );
+    const result = collectThreadMarkers(store, threadMap, undefined, {
+      list: true,
+    });
 
     const starts = result.flatMarkers!.map((m) => m.start);
     expect(starts).toEqual([0, 500]);
   });
 
   it('reports topMarkers start relative to the profile start', function () {
-    const { store, threadMap, markerMap } = setup();
+    const { store, threadMap } = setup();
 
-    const result = collectThreadMarkers(store, threadMap, markerMap);
+    const result = collectThreadMarkers(store, threadMap);
 
     const domEvent = result.byType.find((s) => s.markerName === 'DOMEvent');
     expect(domEvent!.topMarkers[0].start).toBe(500);
   });
 
   it('reports grouped topMarkers start relative to the profile start', function () {
-    const { store, threadMap, markerMap } = setup();
+    const { store, threadMap } = setup();
 
-    const result = collectThreadMarkers(
-      store,
-      threadMap,
-      markerMap,
-      undefined,
-      { groupBy: 'name' }
-    );
+    const result = collectThreadMarkers(store, threadMap, undefined, {
+      groupBy: 'name',
+    });
 
     const domEvent = result.customGroups!.find(
       (g) => g.groupName === 'DOMEvent'
@@ -1281,10 +1194,10 @@ describe('marker time base', function () {
   });
 
   it('reports markerInfo start and end relative to the profile start', function () {
-    const { store, threadMap, markerMap, registerMarker } = setup();
+    const { store, threadMap, registerMarker } = setup();
     const handle = registerMarker(1);
 
-    const result = collectMarkerInfo(store, markerMap, threadMap, handle);
+    const result = collectMarkerInfo(store, threadMap, handle);
 
     expect(result.start).toBe(500);
     expect(result.end).toBe(520);
@@ -1293,17 +1206,13 @@ describe('marker time base', function () {
   });
 
   it('reports the flat list and markerInfo on the same time base', function () {
-    const { store, threadMap, markerMap, registerMarker } = setup();
+    const { store, threadMap, registerMarker } = setup();
     const handle = registerMarker(1);
 
-    const listResult = collectThreadMarkers(
-      store,
-      threadMap,
-      markerMap,
-      undefined,
-      { list: true }
-    );
-    const infoResult = collectMarkerInfo(store, markerMap, threadMap, handle);
+    const listResult = collectThreadMarkers(store, threadMap, undefined, {
+      list: true,
+    });
+    const infoResult = collectMarkerInfo(store, threadMap, handle);
 
     const listed = listResult.flatMarkers!.find((m) => m.handle === handle);
     expect(listed!.start).toBe(infoResult.start);
@@ -1351,12 +1260,11 @@ describe('marker time base', function () {
 
     const store = storeWithProfile(profile);
     const threadMap = new ThreadMap();
-    const markerMap = new MarkerMap();
     threadMap.handleForThreadIndex(0);
-    const handle = markerMap.handleForMarker(new Set([0]), 0);
+    const handle = getMarkerHandle(new Set([0]), 0);
 
-    const stackResult = collectMarkerStack(store, markerMap, threadMap, handle);
-    const infoResult = collectMarkerInfo(store, markerMap, threadMap, handle);
+    const stackResult = collectMarkerStack(store, threadMap, handle);
+    const infoResult = collectMarkerInfo(store, threadMap, handle);
 
     expect(stackResult.stack!.capturedAt).toBe(30);
     expect(infoResult.start).toBe(30);
@@ -1375,9 +1283,9 @@ describe('marker time base', function () {
   }
 
   it('reports payload timestamps in data relative to the profile start', function () {
-    const { store, threadMap, markerMap } = setupWithNetworkRequest();
+    const { store, threadMap } = setupWithNetworkRequest();
     const listData = () =>
-      collectThreadMarkers(store, threadMap, markerMap, undefined, {
+      collectThreadMarkers(store, threadMap, undefined, {
         list: true,
       }).flatMarkers![0].data;
 
@@ -1417,7 +1325,6 @@ describe('marker time base', function () {
     const [listed] = collectThreadMarkers(
       storeWithProfile(profile),
       threadMap,
-      new MarkerMap(),
       undefined,
       { list: true }
     ).flatMarkers!;
@@ -1430,9 +1337,9 @@ describe('marker time base', function () {
   });
 
   it('reports network request startTime relative to the profile start', function () {
-    const { store, threadMap, markerMap } = setupWithNetworkRequest();
+    const { store, threadMap } = setupWithNetworkRequest();
 
-    const result = collectThreadNetwork(store, threadMap, markerMap);
+    const result = collectThreadNetwork(store, threadMap);
 
     expect(result.requests[0].startTime).toBe(0);
   });
@@ -1447,12 +1354,11 @@ describe('collectThreadNetwork', function () {
     const store = storeWithProfile(profile);
     const threadMap = new ThreadMap();
     threadMap.handleForThreadIndex(0);
-    const markerMap = new MarkerMap();
-    return { store, threadMap, markerMap };
+    return { store, threadMap };
   }
 
   it('counts only STATUS_STOP markers, ignoring STATUS_START', function () {
-    const { store, threadMap, markerMap } = setupWithNetworkMarkers([
+    const { store, threadMap } = setupWithNetworkMarkers([
       {
         id: 1,
         uri: 'https://example.com/a',
@@ -1469,7 +1375,7 @@ describe('collectThreadNetwork', function () {
       },
     ]);
 
-    const result = collectThreadNetwork(store, threadMap, markerMap);
+    const result = collectThreadNetwork(store, threadMap);
 
     expect(result.totalRequestCount).toBe(2);
     expect(result.requests).toHaveLength(2);
@@ -1499,7 +1405,7 @@ describe('collectThreadNetwork', function () {
     const threadMap = new ThreadMap();
     threadMap.handleForThreadIndex(0);
 
-    const result = collectThreadNetwork(store, threadMap, new MarkerMap());
+    const result = collectThreadNetwork(store, threadMap);
 
     expect(result.totalRequestCount).toBe(1);
     expect(result.incompleteCount).toBe(0);
@@ -1559,7 +1465,7 @@ describe('collectThreadNetwork', function () {
     const threadMap = new ThreadMap();
     threadMap.handleForThreadIndex(0);
 
-    const result = collectThreadNetwork(store, threadMap, new MarkerMap());
+    const result = collectThreadNetwork(store, threadMap);
 
     // Only the final STOP leg counts as a completed request.
     expect(result.totalRequestCount).toBe(1);
@@ -1582,7 +1488,7 @@ describe('collectThreadNetwork', function () {
   });
 
   it('filters by searchString case-insensitively', function () {
-    const { store, threadMap, markerMap } = setupWithNetworkMarkers([
+    const { store, threadMap } = setupWithNetworkMarkers([
       {
         id: 1,
         uri: 'https://api.example.com/data',
@@ -1606,15 +1512,9 @@ describe('collectThreadNetwork', function () {
       },
     ]);
 
-    const result = collectThreadNetwork(
-      store,
-      threadMap,
-      markerMap,
-      undefined,
-      {
-        searchString: 'API',
-      }
-    );
+    const result = collectThreadNetwork(store, threadMap, undefined, {
+      searchString: 'API',
+    });
 
     expect(result.totalRequestCount).toBe(3);
     expect(result.filteredRequestCount).toBe(2);
@@ -1622,7 +1522,7 @@ describe('collectThreadNetwork', function () {
   });
 
   it('filters by minDuration', function () {
-    const { store, threadMap, markerMap } = setupWithNetworkMarkers([
+    const { store, threadMap } = setupWithNetworkMarkers([
       {
         id: 1,
         uri: 'https://example.com/fast',
@@ -1639,22 +1539,16 @@ describe('collectThreadNetwork', function () {
       },
     ]);
 
-    const result = collectThreadNetwork(
-      store,
-      threadMap,
-      markerMap,
-      undefined,
-      {
-        minDuration: 5,
-      }
-    );
+    const result = collectThreadNetwork(store, threadMap, undefined, {
+      minDuration: 5,
+    });
 
     expect(result.filteredRequestCount).toBe(1);
     expect(result.requests[0].url).toContain('slow');
   });
 
   it('filters by maxDuration', function () {
-    const { store, threadMap, markerMap } = setupWithNetworkMarkers([
+    const { store, threadMap } = setupWithNetworkMarkers([
       {
         id: 1,
         uri: 'https://example.com/fast',
@@ -1671,22 +1565,16 @@ describe('collectThreadNetwork', function () {
       },
     ]);
 
-    const result = collectThreadNetwork(
-      store,
-      threadMap,
-      markerMap,
-      undefined,
-      {
-        maxDuration: 5,
-      }
-    );
+    const result = collectThreadNetwork(store, threadMap, undefined, {
+      maxDuration: 5,
+    });
 
     expect(result.filteredRequestCount).toBe(1);
     expect(result.requests[0].url).toContain('fast');
   });
 
   it('limit restricts the requests list but summary stats cover all filtered results', function () {
-    const { store, threadMap, markerMap } = setupWithNetworkMarkers([
+    const { store, threadMap } = setupWithNetworkMarkers([
       {
         id: 1,
         uri: 'https://example.com/a',
@@ -1710,15 +1598,9 @@ describe('collectThreadNetwork', function () {
       },
     ]);
 
-    const result = collectThreadNetwork(
-      store,
-      threadMap,
-      markerMap,
-      undefined,
-      {
-        limit: 2,
-      }
-    );
+    const result = collectThreadNetwork(store, threadMap, undefined, {
+      limit: 2,
+    });
 
     expect(result.filteredRequestCount).toBe(3);
     expect(result.requests).toHaveLength(2);
@@ -1727,27 +1609,21 @@ describe('collectThreadNetwork', function () {
   });
 
   it('limit 0 means no limit — all requests are returned', function () {
-    const { store, threadMap, markerMap } = setupWithNetworkMarkers([
+    const { store, threadMap } = setupWithNetworkMarkers([
       { id: 1, startTime: 0, fetchStart: 0, endTime: 5 },
       { id: 2, startTime: 6, fetchStart: 6, endTime: 11 },
       { id: 3, startTime: 12, fetchStart: 12, endTime: 17 },
     ]);
 
-    const result = collectThreadNetwork(
-      store,
-      threadMap,
-      markerMap,
-      undefined,
-      {
-        limit: 0,
-      }
-    );
+    const result = collectThreadNetwork(store, threadMap, undefined, {
+      limit: 0,
+    });
 
     expect(result.requests).toHaveLength(3);
   });
 
   it('accumulates cache stats correctly', function () {
-    const { store, threadMap, markerMap } = setupWithNetworkMarkers([
+    const { store, threadMap } = setupWithNetworkMarkers([
       {
         id: 1,
         startTime: 0,
@@ -1786,7 +1662,7 @@ describe('collectThreadNetwork', function () {
       { id: 6, startTime: 10, fetchStart: 10, endTime: 11 },
     ]);
 
-    const result = collectThreadNetwork(store, threadMap, markerMap);
+    const result = collectThreadNetwork(store, threadMap);
 
     expect(result.summary.cacheHit).toBe(2);
     expect(result.summary.cacheMiss).toBe(2);
@@ -1794,7 +1670,7 @@ describe('collectThreadNetwork', function () {
   });
 
   it('extracts phase timings per request', function () {
-    const { store, threadMap, markerMap } = setupWithNetworkMarkers([
+    const { store, threadMap } = setupWithNetworkMarkers([
       {
         id: 1,
         startTime: 0,
@@ -1812,7 +1688,7 @@ describe('collectThreadNetwork', function () {
       },
     ]);
 
-    const result = collectThreadNetwork(store, threadMap, markerMap);
+    const result = collectThreadNetwork(store, threadMap);
     const phases = result.requests[0].phases;
 
     expect(phases.dns).toBe(5);
@@ -1824,7 +1700,7 @@ describe('collectThreadNetwork', function () {
   });
 
   it('extracts TLS phase only when secureConnectionStart > 0', function () {
-    const { store, threadMap, markerMap } = setupWithNetworkMarkers([
+    const { store, threadMap } = setupWithNetworkMarkers([
       {
         id: 1,
         startTime: 0,
@@ -1839,13 +1715,13 @@ describe('collectThreadNetwork', function () {
       },
     ]);
 
-    const result = collectThreadNetwork(store, threadMap, markerMap);
+    const result = collectThreadNetwork(store, threadMap);
 
     expect(result.requests[0].phases.tls).toBe(8);
   });
 
   it('skips TLS phase when secureConnectionStart is 0', function () {
-    const { store, threadMap, markerMap } = setupWithNetworkMarkers([
+    const { store, threadMap } = setupWithNetworkMarkers([
       {
         id: 1,
         startTime: 0,
@@ -1858,13 +1734,13 @@ describe('collectThreadNetwork', function () {
       },
     ]);
 
-    const result = collectThreadNetwork(store, threadMap, markerMap);
+    const result = collectThreadNetwork(store, threadMap);
 
     expect(result.requests[0].phases.tls).toBeUndefined();
   });
 
   it('accumulates phase totals in summary across all filtered requests', function () {
-    const { store, threadMap, markerMap } = setupWithNetworkMarkers([
+    const { store, threadMap } = setupWithNetworkMarkers([
       {
         id: 1,
         startTime: 0,
@@ -1881,26 +1757,20 @@ describe('collectThreadNetwork', function () {
       },
     ]);
 
-    const result = collectThreadNetwork(store, threadMap, markerMap);
+    const result = collectThreadNetwork(store, threadMap);
 
     expect(result.summary.phaseTotals.ttfb).toBe(20);
   });
 
   it('sets filters field only when at least one filter is applied', function () {
-    const { store, threadMap, markerMap } = setupWithNetworkMarkers([
+    const { store, threadMap } = setupWithNetworkMarkers([
       { id: 1, startTime: 0, fetchStart: 0, endTime: 5 },
     ]);
 
-    const noFilters = collectThreadNetwork(store, threadMap, markerMap);
-    const withFilter = collectThreadNetwork(
-      store,
-      threadMap,
-      markerMap,
-      undefined,
-      {
-        searchString: 'example',
-      }
-    );
+    const noFilters = collectThreadNetwork(store, threadMap);
+    const withFilter = collectThreadNetwork(store, threadMap, undefined, {
+      searchString: 'example',
+    });
 
     expect(noFilters.filters).toBeUndefined();
     expect(withFilter.filters).toBeDefined();
@@ -1908,7 +1778,7 @@ describe('collectThreadNetwork', function () {
   });
 
   it('returns zero requests when no markers match filters', function () {
-    const { store, threadMap, markerMap } = setupWithNetworkMarkers([
+    const { store, threadMap } = setupWithNetworkMarkers([
       {
         id: 1,
         uri: 'https://example.com/',
@@ -1918,15 +1788,9 @@ describe('collectThreadNetwork', function () {
       },
     ]);
 
-    const result = collectThreadNetwork(
-      store,
-      threadMap,
-      markerMap,
-      undefined,
-      {
-        searchString: 'no-match-here',
-      }
-    );
+    const result = collectThreadNetwork(store, threadMap, undefined, {
+      searchString: 'no-match-here',
+    });
 
     expect(result.totalRequestCount).toBe(1);
     expect(result.filteredRequestCount).toBe(0);
@@ -1936,23 +1800,23 @@ describe('collectThreadNetwork', function () {
   it('returns correct duration on each request entry', function () {
     // The merged marker sets data.startTime to the START marker's table time
     // (0), so total duration = endTime - startTime = 25 - 0 = 25.
-    const { store, threadMap, markerMap } = setupWithNetworkMarkers([
+    const { store, threadMap } = setupWithNetworkMarkers([
       { id: 1, startTime: 0, fetchStart: 5, endTime: 25 },
     ]);
 
-    const result = collectThreadNetwork(store, threadMap, markerMap);
+    const result = collectThreadNetwork(store, threadMap);
 
     expect(result.requests[0].duration).toBe(25);
   });
 
   it('assigns a marker handle to each request entry', function () {
-    const { store, threadMap, markerMap } = setupWithNetworkMarkers([
+    const { store, threadMap } = setupWithNetworkMarkers([
       { id: 1, startTime: 0, fetchStart: 0, endTime: 5 },
     ]);
 
-    const result = collectThreadNetwork(store, threadMap, markerMap);
+    const result = collectThreadNetwork(store, threadMap);
 
-    expect(result.requests[0].markerHandle).toBe('m-1');
+    expect(result.requests[0].markerHandle).toBe('m-0-0');
   });
 });
 

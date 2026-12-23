@@ -151,7 +151,7 @@ describe('formatStatusResult', function () {
       viewRanges: [],
       rootRange: { start: 0, end: 3000 },
       selectedMarker: {
-        markerHandle: 'm-1',
+        markerHandle: 'm-0-1',
         markerIndex: 42,
         name: 'CPU Use',
         start: 1500,
@@ -161,14 +161,14 @@ describe('formatStatusResult', function () {
       callTreeSummaryStrategy: 'timing',
     };
     expect(formatStatusResult(result)).toContain(
-      'Selected marker: m-1 CPU Use t=1.500s (5ms)'
+      'Selected marker: m-0-1 CPU Use t=1.500s (5ms)'
     );
     expect(
       formatStatusResult({
         ...result,
         selectedMarker: { ...result.selectedMarker!, duration: undefined },
       })
-    ).toContain('Selected marker: m-1 CPU Use t=1.500s (instant)');
+    ).toContain('Selected marker: m-0-1 CPU Use t=1.500s (instant)');
   });
 });
 

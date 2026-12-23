@@ -228,7 +228,7 @@ export type ClientCommand =
       subcommand: 'info' | 'select' | 'stack';
       /** Single handle, for `stack`. */
       marker?: string;
-      /** Handle specs for `info`, e.g. ["m-42", "m-50..m-53"]. */
+      /** Handle specs for `info`, e.g. ["m-0-42", "m-0-50..m-0-53"]. */
       markers?: string[];
     }
   | {
@@ -245,7 +245,7 @@ export type ClientCommand =
   | {
       command: 'screenshot';
       subcommand: 'save';
-      /** Handle specs, e.g. ["m-42", "m-50..m-53"]. Empty selects by `options`. */
+      /** Handle specs, e.g. ["m-0-42", "m-0-50..m-0-53"]. Empty selects by `options`. */
       markers: string[];
       options: ScreenshotSaveOptions;
       /** Absolute destination directory (resolved client-side). */
