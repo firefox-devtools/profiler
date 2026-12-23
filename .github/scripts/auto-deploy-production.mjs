@@ -9,6 +9,19 @@ import { pathToFileURL } from 'url';
 import { parseArgs } from 'util';
 
 const STRINGS_PATH = 'locales/en-US/app.ftl';
+// A new string is deployed once all of these locales have a translation for it.
+export const REQUIRED_LOCALES = [
+  'de',
+  'en-GB',
+  'ia',
+  'it',
+  'nl',
+  'ru',
+  'sv-SE',
+  'zh-TW',
+];
+// A new string is deployed without its translations after this many days on main.
+const MAX_DAYS_WITHOUT_TRANSLATIONS = 5;
 const CONSTANTS_PATH = 'src/app-logic/constants.ts';
 const CLI_PACKAGE_PATH = 'profiler-cli/package.json';
 const VERSION_CONSTANTS = [
@@ -17,43 +30,48 @@ const VERSION_CONSTANTS = [
 ];
 
 /**
- * Map every Fluent message and term ID to its source text. Comments are left
- * out, so that changing them doesn't count as a string change.
+ * List the IDs of the Fluent messages and terms in a source text.
  */
-export function parseFluentEntries(source) {
-  const entries = new Map();
-  let currentId = null;
+export function parseFluentIds(source) {
+  const ids = new Set();
   for (const line of source.split(/\r?\n/)) {
-    if (line.startsWith('#')) {
-      continue;
-    }
     const match = /^(-?[a-zA-Z][\w-]*)\s*=/.exec(line);
     if (match) {
-      currentId = match[1];
-      entries.set(currentId, line);
-    } else if (currentId !== null) {
-      entries.set(currentId, `${entries.get(currentId)}\n${line}`);
-    }
-  }
-  for (const [id, text] of entries) {
-    entries.set(id, text.trimEnd());
-  }
-  return entries;
-}
-
-/**
- * List the IDs of the strings that are new or different in the new source.
- * Removed strings are not listed, they don't need any localization work.
- */
-export function getAddedOrChangedStringIds(oldSource, newSource) {
-  const oldEntries = parseFluentEntries(oldSource);
-  const ids = [];
-  for (const [id, text] of parseFluentEntries(newSource)) {
-    if (oldEntries.get(id) !== text) {
-      ids.push(id);
+      ids.add(match[1]);
     }
   }
   return ids;
+}
+
+/**
+ * Map the ID of every string that is on main but not on production to the
+ * required locales that have no translation for it. Fully translated strings
+ * are left out. `mainLocaleStrings` maps each required locale to its source
+ * text on main.
+ */
+export function getUntranslatedStrings(
+  productionStrings,
+  mainStrings,
+  mainLocaleStrings
+) {
+  const productionIds = parseFluentIds(productionStrings);
+  const localeIds = REQUIRED_LOCALES.map((locale) => ({
+    locale,
+    ids: parseFluentIds(mainLocaleStrings[locale]),
+  }));
+  const untranslated = new Map();
+  for (const id of parseFluentIds(mainStrings)) {
+    if (productionIds.has(id)) {
+      continue;
+    }
+    const missingLocales = localeIds
+      .filter(({ ids }) => !ids.has(id))
+      .map(({ locale }) => locale);
+    if (missingLocales.length > 0) {
+      untranslated.set(id, missingLocales);
+    }
+  }
+  return untranslated;
 }
 
 /**
@@ -75,23 +93,32 @@ export function parseProfileVersions(source) {
 }
 
 /**
- * List the reasons why the changes between production and main need a manual
- * release. The list is empty when they can be deployed automatically.
+ * List the reasons why the changes between production and main can't be
+ * deployed automatically yet. `getDaysOnMain` returns for how many days a
+ * string ID has been on main.
  */
 export function getDeployBlockers({
   productionStrings,
   mainStrings,
+  mainLocaleStrings,
+  getDaysOnMain,
   productionConstants,
   mainConstants,
   productionCliPackage,
   mainCliPackage,
 }) {
   const blockers = [];
-  const stringIds = getAddedOrChangedStringIds(productionStrings, mainStrings);
-  if (stringIds.length > 0) {
-    blockers.push(
-      `${STRINGS_PATH} has new or changed strings: ${stringIds.join(', ')}`
-    );
+  const untranslatedStrings = getUntranslatedStrings(
+    productionStrings,
+    mainStrings,
+    mainLocaleStrings
+  );
+  for (const [id, missingLocales] of untranslatedStrings) {
+    if (getDaysOnMain(id) < MAX_DAYS_WITHOUT_TRANSLATIONS) {
+      blockers.push(
+        `The new string ${id} has no translation yet in ${missingLocales.join(', ')}`
+      );
+    }
   }
   const productionVersions = parseProfileVersions(productionConstants);
   const mainVersions = parseProfileVersions(mainConstants);
@@ -121,10 +148,11 @@ function report(message) {
 
 /**
  * Merge main into production on the remote, unless the changes that are not
- * deployed yet need a manual release. `git` runs a git command and returns its
- * output. Returns the pushed merge commit, or null when nothing was pushed.
+ * deployed yet have to wait. `git` runs a git command and returns its output.
+ * `now` is the current time in milliseconds. Returns the pushed merge commit,
+ * or null when nothing was pushed.
  */
-export function deployToProduction({ remote, dryRun, git }) {
+export function deployToProduction({ remote, dryRun, git, now = Date.now() }) {
   console.log(`Fetching main and production from ${remote}.`);
   git('fetch', remote, 'main', 'production');
   const main = git('rev-parse', `${remote}/main`);
@@ -145,6 +173,29 @@ export function deployToProduction({ remote, dryRun, git }) {
   const blockers = getDeployBlockers({
     productionStrings: git('show', `${production}:${STRINGS_PATH}`),
     mainStrings: git('show', `${main}:${STRINGS_PATH}`),
+    mainLocaleStrings: Object.fromEntries(
+      REQUIRED_LOCALES.map((locale) => [
+        locale,
+        git('show', `${main}:locales/${locale}/app.ftl`),
+      ])
+    ),
+    getDaysOnMain: (id) => {
+      // The oldest commit comes last.
+      const commitTimes = git(
+        'log',
+        '--first-parent',
+        '--format=%ct',
+        `-G^${id}[[:space:]]*=`,
+        `${production}..${main}`,
+        '--',
+        STRINGS_PATH
+      );
+      if (commitTimes === '') {
+        throw new Error(`Could not find the commit that added ${id}.`);
+      }
+      const landingTime = Number(commitTimes.split('\n').at(-1));
+      return (now / 1000 - landingTime) / (24 * 60 * 60);
+    },
     productionConstants: git('show', `${production}:${CONSTANTS_PATH}`),
     mainConstants: git('show', `${main}:${CONSTANTS_PATH}`),
     productionCliPackage: git('show', `${production}:${CLI_PACKAGE_PATH}`),
@@ -153,7 +204,7 @@ export function deployToProduction({ remote, dryRun, git }) {
   if (blockers.length > 0) {
     report(
       [
-        `Not deploying ${main} automatically. These changes wait for a manual release:`,
+        `Not deploying ${main} automatically yet:`,
         ...blockers.map((blocker) => `- ${blocker}`),
       ].join('\n')
     );
