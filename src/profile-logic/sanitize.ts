@@ -56,7 +56,11 @@ const PRIVATE_BROWSING_STACK = 1;
 function redactLogSecrets(text: string): string {
   return text
     .replace(
-      /(?<![\w-])((?:Proxy-Authorization|Authorization|Set-Cookie|Cookie):[ \t]*)[^\s][^\r\n]*/gi,
+      /([{,]\s*"(?:Proxy-Authorization|Authorization|Set-Cookie|Cookie)"\s*:\s*)"(?:[^"\\\r\n]|\\.)*"/gi,
+      '$1"<redacted>"'
+    )
+    .replace(
+      /(?<![\w-])((?:Proxy-Authorization|Authorization|Set-Cookie|Cookie):[ \t]*)(?:[^\s][^\r\n]*|(?=\r?\n[ \t]))(?:\r?\n[ \t]+[^\r\n]*)*/gi,
       '$1<redacted>'
     )
     .replace(/\b(Bearer[ \t]+)[A-Za-z0-9._~+/-]+=*/gi, '$1<redacted>');
@@ -561,7 +565,11 @@ function sanitizeThreadPII(
           if (name !== currentMarker.name) {
             currentMarker = markerTable.data[i] = { ...currentMarker, name };
           }
-        } else if (typeof currentMarker.message === 'string') {
+        }
+        if (
+          'message' in currentMarker &&
+          typeof currentMarker.message === 'string'
+        ) {
           const message = redactLogSecrets(currentMarker.message);
           if (message !== currentMarker.message) {
             currentMarker = markerTable.data[i] = { ...currentMarker, message };
