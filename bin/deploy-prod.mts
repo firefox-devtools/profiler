@@ -136,9 +136,9 @@ type TemporaryCheckout = {
 };
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
-const repository = 'firefox-devtools/profiler';
+export const repository = 'firefox-devtools/profiler';
 const toolchainsPath = 'taskcluster/kinds/fetch/toolchains.yml';
-const reviewers = ['canova', 'mstange', 'fatadel'];
+export const reviewers = ['canova', 'mstange', 'fatadel'];
 const pollIntervalMs = 10_000;
 const versionPattern =
   /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
@@ -520,6 +520,20 @@ export function collectUpdatedLocales(changedFiles: string): string[] {
         .filter(Boolean)
     ),
   ].sort((a, b) => a.localeCompare(b));
+}
+
+/**
+ * Build the title of the pull request that merges l10n into main.
+ */
+export function buildL10nPullRequestTitle(): string {
+  return `🔃 Sync: l10n -> main (${formatDate()})`;
+}
+
+/**
+ * Build the body of the pull request that merges l10n into main.
+ */
+export function buildL10nPullRequestBody(locales: string[]): string {
+  return `Updated locales: ${locales.join(', ')}.`;
 }
 
 /**
@@ -1161,7 +1175,7 @@ async function handleL10nPullRequest(
     return { plannedChange: null, plannedLocalizers: [] };
   }
 
-  const title = `🔃 Sync: l10n -> main (${formatDate()})`;
+  const title = buildL10nPullRequestTitle();
   const plannedLocalizers = dryRun
     ? collectLocalizerCredits(
         gitOutput(
@@ -1188,7 +1202,7 @@ async function handleL10nPullRequest(
         base: 'main',
         head: 'l10n',
         title,
-        body: `Updated locales: ${locales.join(', ')}.`,
+        body: buildL10nPullRequestBody(locales),
       },
       dryRun
     );

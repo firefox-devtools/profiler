@@ -83,8 +83,20 @@ Our localization process happens inside [Pontoon](https://pontoon.mozilla.org/pr
 Changes in Pontoon are being pushed into the `l10n` branch. They should be merged
 into `main` before the deployment.
 
-The easiest way is to
-[create a pull request on GitHub](<https://github.com/firefox-devtools/profiler/compare/main...l10n?expand=1&title=🔃%20Sync:%20l10n%20-%3E%20main%20(DATE)>).
+The `Open the l10n pull request` workflow opens this pull request as soon as
+`l10n` has localization changes that are not on `main`. It requests a review
+from the maintainers and keeps the list of the changed locales in the
+description up to date. The checks of this pull request only start once a
+maintainer clicks **Approve workflows to run** on it.
+
+To see what the workflow would do right now, without changing anything:
+
+```
+node .github/scripts/open-l10n-pull-request.mjs --dry-run --remote upstream
+```
+
+The pull request can also be
+[created manually on GitHub](<https://github.com/firefox-devtools/profiler/compare/main...l10n?expand=1&title=🔃%20Sync:%20l10n%20-%3E%20main%20(DATE)>).
 It would be nice to list down the locales that are changed in the PR description.
 To be able to get the changed locales quickly, this command can be used
 (assuming that `upstream` is the remote you use for this repository):
