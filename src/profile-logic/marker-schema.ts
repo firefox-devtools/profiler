@@ -289,7 +289,9 @@ export function parseLabel(
   markerSchema: MarkerSchema,
   categories: CategoryList,
   stringTable: StringTable,
-  label: string
+  label: string,
+  // Formats the values of 'time' fields.
+  formatTime?: (time: Milliseconds) => string
 ): (marker: Marker) => string {
   // Split the label on the "{key}" capture groups.
   // Each (zero-indexed) even entry will be a raw string label.
@@ -386,12 +388,13 @@ export function parseLabel(
         // Access parts of the payload
         // Given: "Marker information: {marker.name} – {marker.data.info}"
         // Handle:                      ^^^^^^^^^^^
+        const formatStartEnd = formatTime ?? formatTimestamp;
         switch (markerKey) {
           case 'start':
-            return (marker) => formatTimestamp(marker.start);
+            return (marker) => formatStartEnd(marker.start);
           case 'end':
             return (marker) =>
-              marker.end === null ? 'unknown' : formatTimestamp(marker.end);
+              marker.end === null ? 'unknown' : formatStartEnd(marker.end);
           case 'duration':
             return (marker) =>
               marker.end === null
@@ -435,7 +438,10 @@ export function parseLabel(
                 markerSchema.name,
                 format,
                 value,
-                stringTable
+                stringTable,
+                undefined,
+                undefined,
+                formatTime
               )
             : value;
         };
@@ -482,7 +488,9 @@ export function getLabelGetter(
   _markerSchemaByName: MarkerSchemaByName,
   categoryList: CategoryList,
   stringTable: StringTable,
-  labelKey: LabelKey
+  labelKey: LabelKey,
+  // Formats the values of 'time' fields.
+  formatTime?: (time: Milliseconds) => string
 ): (markerIndex: MarkerIndex) => string {
   // Build up a list of label functions, that are tied to the schema name.
   const labelFns: Map<string, (marker: Marker) => string> = new Map();
@@ -510,7 +518,7 @@ export function getLabelGetter(
     if (labelString) {
       labelFns.set(
         schema.name,
-        parseLabel(schema, categoryList, stringTable, labelString)
+        parseLabel(schema, categoryList, stringTable, labelString, formatTime)
       );
     }
   }
@@ -598,7 +606,8 @@ export function getSearchTermGetter(
 
 /**
  * Parse the first field from a label string and extract its value from the marker.
- * Returns null if no field is found or if the field is not a data field (marker.data.*).
+ * Returns null if no field is found, if the field is not a data field (marker.data.*),
+ * or if it is a time field.
  *
  * e.g., "{marker.data.eventType} - DOMEvent" extracts the value of marker.data.eventType
  */
@@ -634,7 +643,8 @@ function parseFirstField(
   const field = markerSchema.fields?.find(
     (f: MarkerSchemaField) => f.key === payloadKey
   );
-  if (!field) {
+  if (!field || field.format === 'time') {
+    // The marker search ignores time fields, so they can't be search terms.
     return null;
   }
 

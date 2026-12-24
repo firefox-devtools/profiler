@@ -40,6 +40,7 @@ describe('marker schema labels', function () {
     schemaFields: MarkerSchema['fields'];
     label: string;
     payload: any;
+    formatTime?: (time: number) => string;
   };
 
   beforeEach(() => {
@@ -47,7 +48,7 @@ describe('marker schema labels', function () {
   });
 
   function applyLabel(options: LabelOptions): string {
-    const { schemaFields, label, payload } = options;
+    const { schemaFields, label, payload, formatTime } = options;
     const categories = getDefaultCategories();
     const stringTable = StringTable.withBackingArray([
       'IPC Message',
@@ -68,7 +69,13 @@ describe('marker schema labels', function () {
       threadId: 1,
       data: payload,
     };
-    const getter = parseLabel(schema, categories, stringTable, label);
+    const getter = parseLabel(
+      schema,
+      categories,
+      stringTable,
+      label,
+      formatTime
+    );
 
     // There is only one marker, marker 0
     return getter(marker);
@@ -121,6 +128,32 @@ describe('marker schema labels', function () {
       })
     ).toEqual('12.345s');
     expect(console.error).toHaveBeenCalledTimes(0);
+  });
+
+  it('formats time fields in labels with the provided formatter', function () {
+    expect(
+      applyLabel({
+        label: 'Happened at {marker.data.happenedAt}',
+        schemaFields: [
+          { key: 'happenedAt', label: 'Happened at', format: 'time' },
+        ],
+        payload: { happenedAt: 1005 },
+        formatTime: (time) => `${time - 1000}ms`,
+      })
+    ).toEqual('Happened at 5ms');
+  });
+
+  it('formats marker start and end with the provided formatter', function () {
+    expect(
+      applyLabel({
+        label: '{marker.start} {marker.end} {marker.data.happenedAt}',
+        schemaFields: [
+          { key: 'happenedAt', label: 'Happened at', format: 'time' },
+        ],
+        payload: { happenedAt: 4 },
+        formatTime: (time) => `t=${time}`,
+      })
+    ).toEqual('t=2 t=5 t=4');
   });
 
   it('can parse a label with surrounding text', function () {
@@ -633,6 +666,21 @@ describe('marker schema time formatting', function () {
         stringTable,
         undefined,
         undefined,
+        formatTime
+      )
+    ).toBe('t=12.5');
+  });
+
+  it('formats time values in rendered marker fields with the given formatter', function () {
+    expect(
+      renderMarkerFieldValue(
+        'none',
+        'time',
+        12.5,
+        stringTable,
+        undefined,
+        undefined,
+        null,
         formatTime
       )
     ).toBe('t=12.5');

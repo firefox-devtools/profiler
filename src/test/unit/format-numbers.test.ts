@@ -8,6 +8,7 @@ import {
   formatMegaBytes,
   formatKiloBytes,
   formatBytes,
+  formatTimestamp,
   findRoundBytesValueGreaterOrEqualTo,
   findRoundMillisecondsValueGreaterOrEqualTo,
 } from 'firefox-profiler/utils/format-numbers';
@@ -127,6 +128,33 @@ describe('formatBytes', () => {
 
   it('can return values with kilobyte precision', () => {
     expect(formatBytes(12345, 3, 2, 1000)).toBe('12KB');
+  });
+});
+
+describe('formatTimestamp', () => {
+  it('formats negative values with the same unit as positive values', () => {
+    const second = 1000;
+    const minute = 60 * second;
+    const hour = 60 * minute;
+    const day = 24 * hour;
+
+    expect(formatTimestamp(-0.000005)).toBe('-5ns');
+    expect(formatTimestamp(-0.005)).toBe('-5μs');
+    expect(formatTimestamp(-5)).toBe('-5ms');
+    expect(formatTimestamp(-1500)).toBe('-1.500s');
+    expect(formatTimestamp(-(minute + 5 * second))).toBe('-1m5s');
+    expect(formatTimestamp(-(hour + 5 * minute))).toBe('-1h5m');
+    expect(formatTimestamp(-(day + 5 * hour))).toBe('-1d5h');
+  });
+
+  it('applies the precision to negative values', () => {
+    expect(formatTimestamp(1234, 5, 3, 100)).toBe('1.2s');
+    expect(formatTimestamp(-1234, 5, 3, 100)).toBe('-1.2s');
+  });
+
+  it('formats zero without a sign', () => {
+    expect(formatTimestamp(0)).toBe('0s');
+    expect(formatTimestamp(-0)).toBe('0s');
   });
 });
 

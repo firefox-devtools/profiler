@@ -19,6 +19,7 @@ import {
 } from 'firefox-profiler/profile-query/marker-map';
 import { ThreadMap } from 'firefox-profiler/profile-query/thread-map';
 import { getCategories } from 'firefox-profiler/selectors/profile';
+import { getThreadSelectors } from 'firefox-profiler/selectors/per-thread';
 import {
   getProfileWithMarkers,
   getProfileFromTextSamples,
@@ -1427,6 +1428,187 @@ describe('marker time base', function () {
       expect.objectContaining({ key: 'happenedAt', value: 40 }),
       expect.objectContaining({ key: 'took', value: 5 }),
     ]);
+  });
+
+  it('formats schema-derived labels with time fields relative to the profile start', function () {
+    const profile = getProfileWithMarkers([
+      ['Anchor', ZERO_AT, ZERO_AT + 2000, { type: 'Text', name: 'Anchor' }],
+      [
+        'Custom',
+        ZERO_AT + 40,
+        null,
+        { type: 'Custom', happenedAt: ZERO_AT + 40 } as any,
+      ],
+    ]);
+    profile.meta.markerSchema = [
+      ...profile.meta.markerSchema,
+      {
+        name: 'Custom',
+        display: ['marker-table'],
+        tableLabel: 'At {marker.data.happenedAt}',
+        fields: [{ key: 'happenedAt', format: 'time' }],
+      },
+    ];
+    const threadMap = new ThreadMap();
+    threadMap.handleForThreadIndex(0);
+
+    const listed = collectThreadMarkers(
+      storeWithProfile(profile),
+      threadMap,
+      new MarkerMap(),
+      undefined,
+      { list: true }
+    ).flatMarkers!.find((marker) => marker.markerType === 'Custom')!;
+
+    expect(listed.label).toBe('At 0.040s');
+  });
+
+  it('formats the marker info label with the precision of the view', function () {
+    const happenedAt = ZERO_AT + 1234.567891;
+    const profile = getProfileWithMarkers([
+      ['Anchor', ZERO_AT, ZERO_AT + 2000, { type: 'Text', name: 'Anchor' }],
+      ['Custom', happenedAt, null, { type: 'Custom', happenedAt } as any],
+    ]);
+    profile.meta.markerSchema = [
+      ...profile.meta.markerSchema,
+      {
+        name: 'Custom',
+        display: ['marker-table'],
+        tooltipLabel: 'At {marker.data.happenedAt}',
+        tableLabel: 'At {marker.data.happenedAt}',
+        fields: [{ key: 'happenedAt', format: 'time' }],
+      },
+    ];
+    const store = storeWithProfile(profile);
+    // Zoom to 1ms, so that times are shown with more digits.
+    store.dispatch(commitRange(1234, 1235));
+    const threadMap = new ThreadMap();
+    threadMap.handleForThreadIndex(0);
+    const markerMap = new MarkerMap();
+
+    const listed = collectThreadMarkers(
+      store,
+      threadMap,
+      markerMap,
+      undefined,
+      { list: true }
+    ).flatMarkers!.find((marker) => marker.markerType === 'Custom')!;
+    const info = collectMarkerInfo(store, markerMap, threadMap, listed.handle);
+
+    expect(info.fields![0].formattedValue).toBe('1.234568s');
+    expect(listed.label).toBe('At 1.234568s');
+    expect(info.tooltipLabel).toBe('At 1.234568s');
+  });
+
+  it('rebases time cells of table fields relative to the profile start', function () {
+    const profile = getProfileWithMarkers([
+      ['Anchor', ZERO_AT, ZERO_AT + 2000, { type: 'Text', name: 'Anchor' }],
+      [
+        'Custom',
+        ZERO_AT + 40,
+        null,
+        { type: 'Custom', rows: [[ZERO_AT + 40, 'x']] } as any,
+      ],
+    ]);
+    profile.meta.markerSchema = [
+      ...profile.meta.markerSchema,
+      {
+        name: 'Custom',
+        display: ['marker-table'],
+        tableLabel: 'Rows {marker.data.rows}',
+        fields: [
+          {
+            key: 'rows',
+            format: {
+              type: 'table',
+              columns: [{ type: 'time' }, { type: 'string' }],
+            },
+          },
+        ],
+      },
+    ];
+    const threadMap = new ThreadMap();
+    threadMap.handleForThreadIndex(0);
+
+    const listed = collectThreadMarkers(
+      storeWithProfile(profile),
+      threadMap,
+      new MarkerMap(),
+      undefined,
+      { list: true }
+    ).flatMarkers!.find((marker) => marker.markerType === 'Custom')!;
+
+    expect(listed.label).toBe('Rows (0.040s, x)');
+    expect(listed.fields![0].value).toEqual([[40, 'x']]);
+    expect(listed.fields![0].formattedValue).toBe('(0.040s, x)');
+    expect(listed.data!.rows).toEqual([[40, 'x']]);
+  });
+
+  it('only copies table fields that have a time column', function () {
+    const plainRows = [['x', [['y', 1]]]];
+    const nestedTimeRows = [['x', [[ZERO_AT + 40]]]];
+    const profile = getProfileWithMarkers([
+      ['Anchor', ZERO_AT, ZERO_AT + 2000, { type: 'Text', name: 'Anchor' }],
+      [
+        'Custom',
+        ZERO_AT + 40,
+        null,
+        { type: 'Custom', plainRows, nestedTimeRows } as any,
+      ],
+    ]);
+    profile.meta.markerSchema = [
+      ...profile.meta.markerSchema,
+      {
+        name: 'Custom',
+        display: ['marker-table'],
+        fields: [
+          {
+            key: 'plainRows',
+            format: {
+              type: 'table',
+              columns: [
+                {},
+                {
+                  type: {
+                    type: 'table',
+                    columns: [{ type: 'string' }, { type: 'integer' }],
+                  },
+                },
+              ],
+            },
+          },
+          {
+            key: 'nestedTimeRows',
+            format: {
+              type: 'table',
+              columns: [
+                { type: 'string' },
+                { type: { type: 'table', columns: [{ type: 'time' }] } },
+              ],
+            },
+          },
+        ],
+      },
+    ];
+    const store = storeWithProfile(profile);
+    const threadMap = new ThreadMap();
+    threadMap.handleForThreadIndex(0);
+    const payload = getThreadSelectors(0)
+      .getFullMarkerList(store.getState())
+      .find((marker) => marker.name === 'Custom')!.data as any;
+
+    const listed = collectThreadMarkers(
+      store,
+      threadMap,
+      new MarkerMap(),
+      undefined,
+      { list: true }
+    ).flatMarkers!.find((marker) => marker.markerType === 'Custom')!;
+
+    expect(listed.fields![0].value).toBe(payload.plainRows);
+    expect(listed.data!.plainRows).toBe(payload.plainRows);
+    expect(listed.fields![1].value).toEqual([['x', [[40]]]]);
+    expect(listed.data!.nestedTimeRows).toEqual([['x', [[40]]]]);
   });
 
   it('reports network request startTime relative to the profile start', function () {

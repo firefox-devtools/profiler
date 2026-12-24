@@ -854,3 +854,64 @@ describe('profile upgrading and markers', () => {
     expect(derivedMarkers[3].data.cause.time).toEqual(1010); // This changed, as expected.
   });
 });
+
+describe('marker labels with time fields', function () {
+  it('formats time fields relative to the profile start', function () {
+    const profile = getProfileWithMarkers([
+      [
+        'Custom',
+        1000,
+        null,
+        { type: 'Custom', happenedAt: 1005, took: 5 } as any,
+      ],
+    ]);
+    profile.meta.markerSchema = [
+      ...profile.meta.markerSchema,
+      {
+        name: 'Custom',
+        display: ['marker-chart', 'marker-table'],
+        tooltipLabel: 'Happened at {marker.data.happenedAt}',
+        tableLabel: 'Happened at {marker.data.happenedAt}',
+        chartLabel: 'Happened at {marker.data.happenedAt}',
+        fields: [
+          { key: 'happenedAt', label: 'Happened at', format: 'time' },
+          { key: 'took', label: 'Took', format: 'duration' },
+        ],
+      },
+    ];
+    const { getState } = storeWithProfile(profile);
+
+    expect(
+      selectedThreadSelectors.getMarkerTooltipLabelGetter(getState())(0)
+    ).toBe('Happened at 5ms');
+    expect(
+      selectedThreadSelectors.getMarkerTableLabelGetter(getState())(0)
+    ).toBe('Happened at 5ms');
+    expect(
+      selectedThreadSelectors.getMarkerChartLabelGetter(getState())(0)
+    ).toBe('Happened at 5ms');
+    expect(
+      selectedThreadSelectors.getMarkerLabelToCopyGetter(getState())(0)
+    ).toBe('Custom — Happened at 5ms');
+  });
+
+  it('formats time fields earlier than the profile start as negative', function () {
+    const profile = getProfileWithMarkers([
+      ['Custom', 1000, null, { type: 'Custom', happenedAt: 995 } as any],
+    ]);
+    profile.meta.markerSchema = [
+      ...profile.meta.markerSchema,
+      {
+        name: 'Custom',
+        display: ['marker-table'],
+        tableLabel: 'Happened at {marker.data.happenedAt}',
+        fields: [{ key: 'happenedAt', label: 'Happened at', format: 'time' }],
+      },
+    ];
+    const { getState } = storeWithProfile(profile);
+
+    expect(
+      selectedThreadSelectors.getMarkerTableLabelGetter(getState())(0)
+    ).toBe('Happened at -5ms');
+  });
+});
