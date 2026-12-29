@@ -715,6 +715,7 @@ MenuButtons--publish--renderCheckbox-label-private-browsing-warning-image =
 MenuButtons--publish--renderCheckbox-label-argument-values = Include valorile argumentelor funcțiilor de urmărire a execuției JavaScript
 MenuButtons--publish--renderCheckbox-label-argument-values-warning-image =
     .title = Profilul conține valori ale argumentelor funcțiilor înregistrate din pagină, care pot include date cu caracter personal
+MenuButtons--publish--renderCheckbox-label-source-code = Include codul-sursă
 MenuButtons--publish--share-performance-profile = Partajează profilul de performanță
 MenuButtons--publish--reshare-performance-profile = Repartajează profilul de performanță
 MenuButtons--publish--save-performance-profile = Salvează profilul de performanță
@@ -732,6 +733,64 @@ MenuButtons--publish--message-try-again = Încearcă din nou
 MenuButtons--publish--save = Salvează
 MenuButtons--publish--compressing = Compresie în curs…
 MenuButtons--publish--error-while-compressing = Eroare la comprimare. Încearcă să debifezi unele casete de verificare pentru reducerea dimensiunii profilului.
+
+## Shown above the file tree of the "Include source code" option.
+
+# Labels a drop-down menu that selects a ready-made set of source files to
+# include, like the current file or all files.
+MenuButtons--publish--source-code-preset-label = Include:
+# The file shown in the source view.
+MenuButtons--publish--source-code-preset-current-file = Fișier actual
+MenuButtons--publish--source-code-preset-all-files = Toate fișierele
+# Not something the user can pick. It's shown as the selected option once the
+# user has edited the file tree so that it no longer matches any of the others.
+MenuButtons--publish--source-code-preset-custom = Personalizat
+
+## Shown in the file tree of the "Include source code" option.
+
+# A badge next to the name of a file, for files that a source map recovered
+# from a bundled script. Their contents usually come with the source map, so
+# they are often loaded already even though the user never opened them.
+MenuButtons--publish--source-code-from-source-map = din harta-sursă
+
+## Shown in the size column of the file tree, in place of a size.
+
+# For files that couldn't be loaded during this session.
+MenuButtons--publish--source-code-file-load-failed = Nu s-a putut încărca
+
+## The first status line under the file tree of the "Include source code"
+## option: how many source files are picked, and how much source code they add
+## to the shared profile. Picked files that haven't been loaded yet count as
+## files, but their size isn't known until they are loaded.
+## Variables:
+##   $fileCount (Number) - Number of picked source files
+##   $size (String) - Pretty-printed total size of the picked files that have been loaded, e.g. "12 kB"
+
+# When none of the picked files has been loaded yet, so there is no size.
+MenuButtons--publish--source-code-status-without-size =
+    { $fileCount ->
+        [one] { $fileCount } fișier.
+        [few] { $fileCount } fișiere.
+       *[other] { $fileCount } de fișiere.
+    }
+
+## The second status line under the file tree of the "Include source code"
+## option, about the picked source files that haven't been loaded yet. They are
+## loaded from the browser that recorded the profile, or from a symbol server
+## running on the user’s computer.
+## Variables:
+##   $fileCount (Number) - Number of picked source files that haven't been loaded yet
+
+# A button that loads the picked files right away instead of when sharing.
+MenuButtons--publish--source-code-load-now = Încarcă acum
+# Shown while the picked files are being loaded, followed by a "Cancel" button.
+# Also shown in the upload progress while an upload waits for them.
+# Variables:
+#   $completedCount (Number) - Number of source files loaded so far
+#   $totalCount (Number) - Number of source files being loaded
+MenuButtons--publish--source-code-loading = Se încarcă fișierele-sursă… ({ $completedCount } din { $totalCount })
+# A button that stops loading the picked source files.
+MenuButtons--publish--source-code-cancel-load = Anulează
 
 ## NetworkSettings
 ## This is used in the network chart.
