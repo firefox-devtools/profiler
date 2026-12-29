@@ -554,6 +554,20 @@ describe('getFormatDialectForPath', function () {
     expect(getFormatDialectForPath('about:newtab')).toBe('jsx');
   });
 
+  it('ignores the suffix SpiderMonkey adds to eval and Function scripts', function () {
+    expect(
+      getFormatDialectForPath('http://localhost:8000/index.html line 19 > eval')
+    ).toBe('jsx');
+    expect(
+      getFormatDialectForPath('https://example.com/app.js line 2 > Function')
+    ).toBe('jsx');
+    expect(
+      getFormatDialectForPath(
+        'https://example.com/app.js line 2 > eval line 1 > Function'
+      )
+    ).toBe('jsx');
+  });
+
   it('returns null for files in other languages', function () {
     expect(getFormatDialectForPath('src/main.cpp')).toBeNull();
     expect(getFormatDialectForPath('src/lib.rs')).toBeNull();
