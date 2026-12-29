@@ -607,7 +607,7 @@ export function getSearchTermGetter(
 /**
  * Parse the first field from a label string and extract its value from the marker.
  * Returns null if no field is found, if the field is not a data field (marker.data.*),
- * or if it is a time field.
+ * or if it is a time or table field.
  *
  * e.g., "{marker.data.eventType} - DOMEvent" extracts the value of marker.data.eventType
  */
@@ -643,8 +643,12 @@ function parseFirstField(
   const field = markerSchema.fields?.find(
     (f: MarkerSchemaField) => f.key === payloadKey
   );
-  if (!field || field.format === 'time') {
-    // The marker search ignores time fields, so they can't be search terms.
+  if (
+    !field ||
+    field.format === 'time' ||
+    (typeof field.format === 'object' && field.format.type === 'table')
+  ) {
+    // Marker search does not match formatted time or table values.
     return null;
   }
 
