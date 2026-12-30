@@ -14,7 +14,7 @@ separate domain, whose link will be added automatically to the PR:
 
 ## Automatic deploys of main to production
 
-Every push to `main` runs the
+Every push to `main`, and a daily schedule, runs the
 [Auto-deploy to production](../.github/workflows/auto-deploy-production.yml)
 workflow, which merges `main` into `production` with
 [`.github/scripts/auto-deploy-production.mjs`](../.github/scripts/auto-deploy-production.mjs).
@@ -22,15 +22,23 @@ workflow, which merges `main` into `production` with
 The merge is skipped when the changes on `main` that aren't on `production` yet
 contain any of the following:
 
-- a new or changed string in `locales/en-US/app.ftl`. Comments and removed
-  strings don't count.
+- a new string in `locales/en-US/app.ftl` that isn't translated yet. Changed,
+  moved and removed strings don't count.
 - a different `GECKO_PROFILE_VERSION` or `PROCESSED_PROFILE_VERSION`.
 - a different version in `profiler-cli/package.json`.
 
-All the undeployed changes are checked, not only the latest push. So once one
-of these changes lands, nothing is deployed automatically anymore until the
-next [manual release](#the-release-step-by-step). The summary of each workflow
-run says what was deployed or why it wasn't.
+A new string stops holding the merge back once `main` has a translation for it
+in `de`, `en-GB`, `ia`, `it`, `nl`, `ru`, `sv-SE` and `zh-TW`, or once it has
+been on `main` for 5 days. The translations reach `main` with the
+[pull request from l10n](#1-merge-l10n-into-main).
+
+All the undeployed changes are checked, not only the latest push, and every
+new string is checked on its own. So a string that is translated, or older
+than 5 days, is still not deployed while another change holds the merge back,
+for example a string that landed after it. And once a version changes, nothing
+is deployed automatically anymore until the next
+[manual release](#the-release-step-by-step). The summary of each workflow run
+says what was deployed or why it wasn't.
 
 The automatic merge commits are titled `Deploy <COMMIT> automatically` and list
 the merged changes. The workflow pushes them with the deploy key stored in the
