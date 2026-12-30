@@ -1463,8 +1463,8 @@ export function collectMarkerInfo(
   const formatTime = createViewTimestampFormatter(getCommittedRange(state));
   const schema = marker.data ? markerSchemaByName[marker.data.type] : undefined;
 
-  // Not the memoized selector: it formats times for the web UI. Building a
-  // getter parses every schema it is given, so only pass this marker's one.
+  // getMarkerTooltipLabelGetter formats times for the web UI, so build a getter
+  // that uses formatTime instead. Only this marker's schema is needed for that.
   const tooltipLabel = getLabelGetter(
     () => marker,
     schema ? [schema] : [],
