@@ -6,6 +6,9 @@
 declare const AVAILABLE_STAGING_LOCALES: string[] | null;
 declare const SOURCE_MAP_WORKER_PATH: string;
 declare const FORMAT_WORKER_PATH: string;
+// The file name of mappings.wasm, next to the source map worker. Only defined in
+// the source map worker bundle.
+declare const MAPPINGS_WASM_FILE_NAME: string;
 // Maps each locale to the URL path of its FTL file. null if the files keep the
 // names they have in the repository.
 declare const LOCALE_FILE_PATHS: Record<string, string> | null;
