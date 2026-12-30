@@ -1446,6 +1446,109 @@ describe('TooltipMarker', function () {
       expect(getMarkersSearchString(store.getState())).toBe('click');
     });
 
+    it('uses the marker name when the first field of the label is a time', () => {
+      // Time fields are ignored by the marker search, so searching for the
+      // formatted time would never match the marker.
+      const profile = getProfileWithMarkers([
+        ['Custom', 1000, null, { type: 'Custom', happenedAt: 1005 } as any],
+      ]);
+      profile.meta.markerSchema = [
+        ...profile.meta.markerSchema,
+        {
+          name: 'Custom',
+          display: ['marker-table'],
+          tooltipLabel: 'At {marker.data.happenedAt}',
+          fields: [{ key: 'happenedAt', format: 'time' }],
+        },
+      ];
+      const store = storeWithProfile(profile);
+      const getMarker = selectedThreadSelectors.getMarkerGetter(
+        store.getState()
+      );
+
+      render(
+        <Provider store={store}>
+          <TooltipMarker
+            markerIndex={0}
+            marker={getMarker(0)}
+            threadsKey={0}
+            restrictHeightWidth={true}
+          />
+        </Provider>
+      );
+
+      expect(screen.getByText('At 5ms')).toBeInTheDocument();
+      fireEvent.click(
+        screen.getByRole('button', { name: /only show markers matching/i })
+      );
+      expect(getMarkersSearchString(store.getState())).toBe('Custom');
+      expect(
+        selectedThreadSelectors.getSearchFilteredMarkerIndexes(store.getState())
+      ).toEqual([0]);
+      expect(
+        screen.getByRole('button', {
+          name: /only show markers matching: “\u2068Custom\u2069”/i,
+        })
+      ).toBeInTheDocument();
+    });
+
+    it('uses the marker name when the first field of the label is a table', () => {
+      // Formatted table values cannot be matched by marker search.
+      const profile = getProfileWithMarkers([
+        [
+          'Custom',
+          1000,
+          null,
+          { type: 'Custom', values: [['foo', 'bar']] } as any,
+        ],
+      ]);
+      profile.meta.markerSchema = [
+        ...profile.meta.markerSchema,
+        {
+          name: 'Custom',
+          display: ['marker-table'],
+          tooltipLabel: '{marker.data.values}',
+          fields: [
+            {
+              key: 'values',
+              format: {
+                type: 'table',
+                columns: [{ type: 'string' }, { type: 'string' }],
+              },
+            },
+          ],
+        },
+      ];
+      const store = storeWithProfile(profile);
+      const getMarker = selectedThreadSelectors.getMarkerGetter(
+        store.getState()
+      );
+
+      render(
+        <Provider store={store}>
+          <TooltipMarker
+            markerIndex={0}
+            marker={getMarker(0)}
+            threadsKey={0}
+            restrictHeightWidth={true}
+          />
+        </Provider>
+      );
+
+      fireEvent.click(
+        screen.getByRole('button', { name: /only show markers matching/i })
+      );
+      expect(getMarkersSearchString(store.getState())).toBe('Custom');
+      expect(
+        selectedThreadSelectors.getSearchFilteredMarkerIndexes(store.getState())
+      ).toEqual([0]);
+      expect(
+        screen.getByRole('button', {
+          name: /only show markers matching: “\u2068Custom\u2069”/i,
+        })
+      ).toBeInTheDocument();
+    });
+
     it('sets the marker search string when the filter button is clicked', () => {
       const profile = getProfileWithMarkers([
         ['Reflow', 1, 2, { type: 'tracing', category: 'Paint' }],
@@ -1480,5 +1583,43 @@ describe('TooltipMarker', function () {
       // The search string should now be set to the marker label
       expect(getMarkersSearchString(store.getState())).toBe('Reflow');
     });
+  });
+
+  it('shows marker schema time fields relative to the profile start', () => {
+    const profile = getProfileWithMarkers([
+      [
+        'Custom',
+        1000,
+        null,
+        { type: 'Custom', happenedAt: 1005, took: 5 } as any,
+      ],
+    ]);
+    profile.meta.markerSchema = [
+      ...profile.meta.markerSchema,
+      {
+        name: 'Custom',
+        display: ['marker-table'],
+        fields: [
+          { key: 'happenedAt', label: 'Happened at', format: 'time' },
+          { key: 'took', label: 'Took', format: 'duration' },
+        ],
+      },
+    ];
+    const store = storeWithProfile(profile);
+    const getMarker = selectedThreadSelectors.getMarkerGetter(store.getState());
+
+    render(
+      <Provider store={store}>
+        <TooltipMarker
+          markerIndex={0}
+          marker={getMarker(0)}
+          threadsKey={0}
+          restrictHeightWidth={true}
+        />
+      </Provider>
+    );
+
+    expect(getValueForProperty('Happened at')).toBe('5ms');
+    expect(getValueForProperty('Took')).toBe('5ms');
   });
 });
