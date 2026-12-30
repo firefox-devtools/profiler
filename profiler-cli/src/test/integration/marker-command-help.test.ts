@@ -81,7 +81,7 @@ describe('marker command discoverability', function () {
     },
     {
       args: ['thread', 'markers', '--help'],
-      hints: ['thread markers --list --json', 'flatMarkers'],
+      hints: ['thread markers --list --json', 'flatMarkers', 'up to 3'],
     },
     {
       args: ['profile', 'markers', '--help'],

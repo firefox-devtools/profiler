@@ -123,6 +123,8 @@ interface MarkerGroup {
   subGroups?: MarkerGroup[]; // Recursive sub-grouping
 }
 
+const MAX_GROUPING_DEPTH = 3;
+
 /**
  * A grouping key specifies how to group markers.
  */
@@ -323,12 +325,25 @@ function createTopMarkersArray(
  *   "type,field:eventType" => ['type', {field: 'eventType'}]
  */
 function parseGroupingKeys(groupBy: string): GroupingKey[] {
-  return groupBy.split(',').map((key) => {
+  const keys = groupBy.split(',');
+  if (keys.length > MAX_GROUPING_DEPTH) {
+    throw new Error(`--group-by supports at most ${MAX_GROUPING_DEPTH} keys.`);
+  }
+  return keys.map((key) => {
     const trimmed = key.trim();
-    if (trimmed.startsWith('field:')) {
+    if (trimmed === 'type' || trimmed === 'name' || trimmed === 'category') {
+      return trimmed;
+    }
+    if (trimmed.startsWith('field:') && trimmed.substring(6).trim()) {
       return { field: trimmed.substring(6) };
     }
-    return trimmed as 'type' | 'name' | 'category';
+    const example =
+      trimmed.startsWith('data.') && trimmed.length > 5
+        ? `field:${trimmed.substring(5)}`
+        : 'field:messageType';
+    throw new Error(
+      `Invalid --group-by key "${trimmed}". Use type, name, category, or field:<payload-key> (e.g. ${example}).`
+    );
   });
 }
 
@@ -539,7 +554,7 @@ function groupMarkers(
 
     // Recursively group by remaining keys (limit depth to 3)
     const subGroups =
-      remainingKeys.length > 0 && depth < 2
+      remainingKeys.length > 0 && depth < MAX_GROUPING_DEPTH - 1
         ? groupMarkers(
             items,
             remainingKeys,
@@ -713,6 +728,11 @@ export function collectThreadMarkers(
   threadHandle?: string,
   filterOptions: MarkerFilterOptions = {}
 ): ThreadMarkersResult {
+  const groupingKeys =
+    filterOptions.groupBy !== undefined
+      ? parseGroupingKeys(filterOptions.groupBy)
+      : undefined;
+
   // Apply marker search filter if provided
   const searchString = filterOptions.searchString || '';
   if (searchString) {
@@ -775,13 +795,12 @@ export function collectThreadMarkers(
     const displayThreadHandle =
       threadHandle ?? threadMap.handleForThreadIndexes(threadIndexes);
 
-    const { groupBy, autoGroup, topN } = filterOptions;
+    const { autoGroup, topN } = filterOptions;
     const maxTopMarkers = topN ?? 5;
 
     // Handle custom grouping if groupBy is specified
     let customGroups: MarkerGroupData[] | undefined;
-    if (groupBy) {
-      const groupingKeys = parseGroupingKeys(groupBy);
+    if (groupingKeys) {
       const markerGroups: Array<{ marker: Marker; index: MarkerIndex }> = [];
       for (const markerIndex of filteredIndexes) {
         markerGroups.push({

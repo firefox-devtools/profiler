@@ -306,7 +306,7 @@ export function registerThreadCommand(
       .option('--limit <N>', 'Limit the number of results shown (0 = no limit)')
       .option(
         '--group-by <keys>',
-        'Group by custom keys (e.g. "type,name" or "type,field:eventType")'
+        'Group by up to 3 comma-separated keys: type, name, category, or field:<payload-key> (e.g. "type,field:eventType")'
       )
       .option(
         '--auto-group',
