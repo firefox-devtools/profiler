@@ -62,6 +62,12 @@ function makeFlat(overrides: Partial<FlatMarkerItem> = {}): FlatMarkerItem {
   };
 }
 
+it('points from the summary to the flat marker list', function () {
+  const output = formatThreadMarkersResult(makeResult());
+  expect(output).toContain('--list for a flat chronological list');
+  expect(output).toContain('--list --json for flatMarkers');
+});
+
 describe('formatThreadMarkersResult flat list mode', function () {
   it('renders one line per flat marker', function () {
     const result = makeResult({

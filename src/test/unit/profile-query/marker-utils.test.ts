@@ -306,6 +306,74 @@ describe('marker-info utility functions', function () {
       ]);
     });
 
+    it.each([
+      ['data.messageType', 'field:messageType'],
+      ['type,data.name', 'field:name'],
+      ['', 'field:messageType'],
+      ['name,', 'field:messageType'],
+      ['field:', 'field:messageType'],
+      ['field: ', 'field:messageType'],
+    ])(
+      'rejects invalid grouping keys in %j and suggests %s',
+      (groupBy, suggestion) => {
+        const { store, threadMap, markerMap } = setupWithMarkers([
+          ['DOMEvent', 0, 2, { eventType: 'click' }],
+        ]);
+        expect(() =>
+          collectThreadMarkers(store, threadMap, markerMap, undefined, {
+            groupBy,
+          })
+        ).toThrow(new RegExp(`Invalid --group-by key.*${suggestion}`));
+      }
+    );
+
+    it('rejects grouping deeper than the supported three levels', function () {
+      const { store, threadMap, markerMap } = setupWithMarkers([
+        ['DOMEvent', 0, 2, { eventType: 'click' }],
+      ]);
+      expect(() =>
+        collectThreadMarkers(store, threadMap, markerMap, undefined, {
+          groupBy: 'type,name,category,field:eventType',
+        })
+      ).toThrow('--group-by supports at most 3 keys.');
+      const result = collectThreadMarkers(
+        store,
+        threadMap,
+        markerMap,
+        undefined,
+        {
+          groupBy: 'type,name,field:eventType',
+        }
+      );
+      expect(
+        result.customGroups?.[0].subGroups?.[0].subGroups?.[0].groupName
+      ).toBe('click');
+    });
+
+    it('groups by payload keys that are not declared in the marker schema', function () {
+      const { store, threadMap, markerMap } = setupWithMarkers([
+        ['DOMEvent', 0, 2, { eventType: 'click', customKey: 'first' }],
+        ['DOMEvent', 3, 5, { eventType: 'click', customKey: 'second' }],
+        ['DOMEvent', 6, 8, { eventType: 'click' }],
+      ]);
+      const result = collectThreadMarkers(
+        store,
+        threadMap,
+        markerMap,
+        undefined,
+        {
+          groupBy: 'field:customKey',
+        }
+      );
+      expect(result.customGroups).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ groupName: 'first', count: 1 }),
+          expect.objectContaining({ groupName: 'second', count: 1 }),
+          expect.objectContaining({ groupName: '(no value)', count: 1 }),
+        ])
+      );
+    });
+
     it('aggregates a thread with more markers than fit in a spread call', function () {
       // Regression test: `thread markers` on the parent process main thread of
       // a long profile used to fail with "Maximum call stack size exceeded"

@@ -12,9 +12,43 @@ import { addGlobalOptions, runCommand } from './shared';
 
 export function registerMarkerCommand(
   program: Command,
-  sessionDir: string
+  sessionDir: string,
+  interactive: boolean
 ): void {
-  const marker = program.command('marker').description('Marker-level commands');
+  const prefix = interactive ? '' : 'profiler-cli ';
+  const marker = program
+    .command('marker')
+    .description('Inspect individual markers')
+    .addHelpText(
+      'after',
+      `
+To list or search markers:
+  ${prefix}thread markers --list
+  ${prefix}thread markers --search <term> --list
+  ${prefix}profile markers --limit 20
+  ${prefix}profile markers --search <term>`
+    );
+
+  const hints = [
+    {
+      name: 'list',
+      hint: `Use "${prefix}thread markers --list" to list markers in a thread, or "${prefix}profile markers --limit 20" across threads. Add --search <term> to either command to filter markers.`,
+    },
+    {
+      name: 'search',
+      hint: `Use "${prefix}thread markers --search <term> --list" to search markers in a thread, or "${prefix}profile markers --search <term>" across threads.`,
+    },
+  ];
+  for (const { name, hint } of hints) {
+    marker
+      .command(name, { hidden: true })
+      .description(hint)
+      .allowUnknownOption()
+      .allowExcessArguments()
+      .action(() => {
+        throw new Error(hint);
+      });
+  }
 
   addGlobalOptions(
     marker
