@@ -1,0 +1,38 @@
+name: Open the l10n pull request
+
+on:
+  push:
+    branches:
+      - l10n
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+# Two overlapping runs would both try to open the pull request.
+concurrency:
+  group: open-l10n-pull-request
+  cancel-in-progress: false
+
+jobs:
+  open-l10n-pull-request:
+    runs-on: ubuntu-latest
+    if: github.repository == 'firefox-devtools/profiler'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The l10n branch can be behind main, so the script comes from main.
+          ref: main
+          # Fetch the full git history since we are going to compare the main
+          # and l10n branches.
+          fetch-depth: 0
+
+      - name: Setup Node.js and install dependencies
+        uses: ./.github/actions/setup-node-and-install
+
+      - name: Open the pull request from l10n into main
+        run: node .github/scripts/open-l10n-pull-request.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}

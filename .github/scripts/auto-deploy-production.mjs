@@ -112,7 +112,7 @@ export function getDeployBlockers({
   return blockers;
 }
 
-function report(message) {
+export function report(message) {
   console.log(message);
   if (process.env.GITHUB_STEP_SUMMARY) {
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${message}\n`);
