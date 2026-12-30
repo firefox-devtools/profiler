@@ -26,7 +26,6 @@ import type { Store } from '../../types/store';
 import type { ThreadInfo, ProcessListItem } from '../process-thread-list';
 import type { TimestampManager } from '../timestamps';
 import type { ThreadMap } from '../thread-map';
-import type { MarkerMap } from '../marker-map';
 import type { ProfileInfoResult, CounterSummary } from '../types';
 
 /**
@@ -72,7 +71,6 @@ export function collectProfileInfo(
   store: Store,
   timestampManager: TimestampManager,
   threadMap: ThreadMap,
-  markerMap: MarkerMap,
   processIndexMap: Map<string, number>,
   showAll: boolean = false,
   search?: string
@@ -192,11 +190,7 @@ export function collectProfileInfo(
         )
       : null;
 
-  const networkActivity = computeProfileNetworkSummary(
-    store,
-    threadMap,
-    markerMap
-  );
+  const networkActivity = computeProfileNetworkSummary(store, threadMap);
 
   return {
     type: 'profile-info',

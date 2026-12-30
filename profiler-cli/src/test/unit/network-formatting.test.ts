@@ -38,7 +38,7 @@ function makeRequest(
   overrides: Partial<NetworkRequestEntry> = {}
 ): NetworkRequestEntry {
   return {
-    markerHandle: 'm-1',
+    markerHandle: 'm-0-1',
     url: 'https://example.com/resource',
     startTime: 0,
     duration: 100,
@@ -375,11 +375,11 @@ describe('formatThreadNetworkResult', function () {
 
   it('shows a marker handle for each request', function () {
     const result = makeResult();
-    result.requests = [makeRequest({ markerHandle: 'm-42' })];
+    result.requests = [makeRequest({ markerHandle: 'm-0-42' })];
 
     const output = formatThreadNetworkResult(result);
 
-    expect(output).toContain('m-42');
+    expect(output).toContain('m-0-42');
   });
 
   it('reports incomplete requests', function () {
@@ -441,7 +441,7 @@ function makeSummaryRequest(
   overrides: Partial<NetworkSummaryRequest> = {}
 ): NetworkSummaryRequest {
   return {
-    markerHandle: 'm-1',
+    markerHandle: 'm-0-1',
     threadHandle: 't-0',
     url: 'https://example.com/resource',
     durationMs: 100,

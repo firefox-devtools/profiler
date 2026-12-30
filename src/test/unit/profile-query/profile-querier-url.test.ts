@@ -65,7 +65,7 @@ describe('ProfileQuerier URL view state', function () {
     );
     const { selectedMarker } = await querier.getStatus();
     expect(selectedMarker).toEqual({
-      markerHandle: 'm-1',
+      markerHandle: 'm-0-0',
       markerIndex: 0,
       name: 'Test marker',
       start: 10,

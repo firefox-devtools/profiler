@@ -918,7 +918,9 @@ describe('ProfileQuerier', function () {
       expect(info.networkActivity).not.toBeNull();
       expect(info.networkActivity!.requestCount).toBe(2);
       expect(info.networkActivity!.slowest.length).toBeGreaterThan(0);
-      expect(info.networkActivity!.slowest[0].markerHandle).toMatch(/^m-\d+$/);
+      expect(info.networkActivity!.slowest[0].markerHandle).toMatch(
+        /^m-0-\d+$/
+      );
     });
 
     it('threadInfo includes networkActivity for a thread with network markers', async function () {
@@ -1860,7 +1862,6 @@ describe('ProfileQuerier', function () {
       const store = storeWithProfile(profile);
       const rootRange = getProfileRootRange(store.getState());
       const querier = new ProfileQuerier(store, rootRange);
-      // Listing the markers is what hands out the m-N handles.
       const list = await querier.threadMarkers('t-0', { list: true });
       return {
         querier,
@@ -1899,13 +1900,15 @@ describe('ProfileQuerier', function () {
 
       const result = await querier.markerInfoMulti([
         handles[0],
-        'm-9999',
+        'm-0-9999',
+        'm-99-0',
         handles[1],
       ]);
 
       expect(result.markers.map((m) => m.name)).toEqual(['Alpha', 'Beta']);
       expect(result.errors).toEqual([
-        { markerHandle: 'm-9999', error: 'Unknown marker m-9999' },
+        { markerHandle: 'm-0-9999', error: 'Marker m-0-9999 not found' },
+        { markerHandle: 'm-99-0', error: 'Unknown marker m-99-0' },
       ]);
     });
 
@@ -1917,10 +1920,8 @@ describe('ProfileQuerier', function () {
       );
     });
 
-    describe('range provenance', function () {
-      // Handle numbering continues across listings, so a range running off the
-      // end of the first thread's listing resolves into the second thread's.
-      async function querierWithTwoListings() {
+    describe('handles across threads', function () {
+      async function querierWithTwoThreads() {
         const profile = getProfileWithMarkers(
           [
             ['Alpha', 10, null, { type: 'tracing', category: 'Test' }],
@@ -1933,70 +1934,58 @@ describe('ProfileQuerier', function () {
         );
         const store = storeWithProfile(profile);
         const rootRange = getProfileRootRange(store.getState());
-        const querier = new ProfileQuerier(store, rootRange);
-        const first = await querier.threadMarkers('t-0', { list: true });
-        const second = await querier.threadMarkers('t-1', { list: true });
-        return {
-          querier,
-          firstHandles: first.flatMarkers!.map((m) => m.handle),
-          secondHandles: second.flatMarkers!.map((m) => m.handle),
-        };
+        return new ProfileQuerier(store, rootRange);
       }
 
-      it('warns when a range straddles two threads', async function () {
-        const { querier, firstHandles, secondHandles } =
-          await querierWithTwoListings();
-        const spec = `${firstHandles[1]}..${secondHandles[0]}`;
+      it('encodes the thread index in each handle', async function () {
+        const querier = await querierWithTwoThreads();
+        const first = await querier.threadMarkers('t-0', { list: true });
+        const second = await querier.threadMarkers('t-1', { list: true });
 
-        const result = await querier.markerInfoMulti([spec]);
-
-        // Every handle resolves, so this would otherwise look like a success.
-        expect(result.errors).toEqual([]);
-        expect(result.rangeSpansThreadsWarning).toEqual({
-          ranges: [spec],
-          threadHandles: ['t-0', 't-1'],
-        });
-      });
-
-      it('does not warn for a range inside one thread', async function () {
-        const { querier, firstHandles } = await querierWithTwoListings();
-
-        const result = await querier.markerInfoMulti([
-          `${firstHandles[0]}..${firstHandles[1]}`,
+        expect(first.flatMarkers!.map((m) => m.handle)).toEqual([
+          'm-0-0',
+          'm-0-1',
         ]);
-
-        expect(result.rangeSpansThreadsWarning).toBeUndefined();
-      });
-
-      it('does not warn when a single-thread range sits next to a handle on another thread', async function () {
-        const { querier, firstHandles, secondHandles } =
-          await querierWithTwoListings();
-
-        // The range is entirely within t-0; only the extra bare handle is on
-        // t-1. Judging the warning on every resolved marker rather than on the
-        // range's own markers made this warn about a range that never spanned
-        // anything.
-        const spec = `${firstHandles[0]}..${firstHandles[1]}`;
-        const result = await querier.markerInfoMulti([spec, secondHandles[0]]);
-
-        expect(result.errors).toEqual([]);
-        expect(result.markers).toHaveLength(3);
-        expect(result.rangeSpansThreadsWarning).toBeUndefined();
-      });
-
-      it('does not warn for an explicit list of handles from two threads', async function () {
-        const { querier, firstHandles, secondHandles } =
-          await querierWithTwoListings();
-
-        // Typing both handles out is a deliberate comparison, not an accident
-        // of numbering, so it must not be second-guessed.
-        const result = await querier.markerInfoMulti([
-          firstHandles[0],
-          secondHandles[0],
+        expect(second.flatMarkers!.map((m) => m.handle)).toEqual([
+          'm-1-0',
+          'm-1-1',
         ]);
+      });
 
-        expect(result.markers).toHaveLength(2);
-        expect(result.rangeSpansThreadsWarning).toBeUndefined();
+      it('resolves a handle without listing the markers first', async function () {
+        const querier = await querierWithTwoThreads();
+
+        const result = await querier.markerInfo('m-1-1');
+
+        expect(result.name).toBe('Delta');
+        expect(result.threadHandle).toBe('t-1');
+      });
+
+      it('resolves handles from a merged thread selection', async function () {
+        const querier = await querierWithTwoThreads();
+        const merged = await querier.threadMarkers('t-0,t-1', { list: true });
+        const handles = merged.flatMarkers!.map((m) => m.handle);
+
+        expect(handles).toHaveLength(4);
+        for (const handle of handles) {
+          expect(handle).toMatch(/^m-0\+1-\d+$/);
+        }
+        const result = await querier.markerInfoMulti(handles);
+        expect(result.errors).toEqual([]);
+        expect(result.markers.map((m) => m.name).sort()).toEqual([
+          'Alpha',
+          'Beta',
+          'Delta',
+          'Gamma',
+        ]);
+      });
+
+      it('rejects a range that spans two threads', async function () {
+        const querier = await querierWithTwoThreads();
+
+        await expect(querier.markerInfoMulti(['m-0-1..m-1-0'])).rejects.toThrow(
+          'start and end must be on the same thread'
+        );
       });
     });
   });

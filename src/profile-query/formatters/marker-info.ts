@@ -35,7 +35,11 @@ import {
 import { changeMarkersSearchString } from '../../actions/profile-view';
 import type { Store } from '../../types/store';
 import type { ThreadMap } from '../thread-map';
-import type { MarkerMap } from '../marker-map';
+import {
+  getMarkerHandle,
+  parseMarkerHandle,
+  type MarkerId,
+} from '../marker-map';
 import { createViewTimestampFormatter } from '../timestamps';
 import type {
   Marker,
@@ -47,6 +51,7 @@ import type {
   MarkerSchemaByName,
   MarkerFormatType,
   Milliseconds,
+  State,
 } from 'firefox-profiler/types';
 import type { StringTable } from 'firefox-profiler/utils/string-table';
 import type {
@@ -276,7 +281,6 @@ function applyMarkerFilters(
 function createTopMarkersArray(
   items: Array<{ marker: Marker; index: MarkerIndex }>,
   threadIndexes: Set<number>,
-  markerMap: MarkerMap,
   getMarkerLabel: (markerIndex: MarkerIndex) => string,
   maxCount: number = 5
 ): Array<{
@@ -296,7 +300,7 @@ function createTopMarkersArray(
   const sortedItems = [...intervalItems, ...instantItems];
 
   return sortedItems.slice(0, maxCount).map((item) => {
-    const handle = markerMap.handleForMarker(threadIndexes, item.index);
+    const handle = getMarkerHandle(threadIndexes, item.index);
     const label = getMarkerLabel(item.index);
     const duration =
       item.marker.end !== null
@@ -491,7 +495,6 @@ function groupMarkers(
   markerSchemaByName: MarkerSchemaByName,
   stringTable: StringTable,
   threadIndexes: Set<number>,
-  markerMap: MarkerMap,
   getMarkerLabel: (markerIndex: MarkerIndex) => string,
   depth: number = 0,
   maxTopMarkers: number = 5
@@ -532,7 +535,6 @@ function groupMarkers(
     const topMarkers = createTopMarkersArray(
       items,
       threadIndexes,
-      markerMap,
       getMarkerLabel,
       maxTopMarkers
     );
@@ -547,7 +549,6 @@ function groupMarkers(
             markerSchemaByName,
             stringTable,
             threadIndexes,
-            markerMap,
             getMarkerLabel,
             depth + 1,
             maxTopMarkers
@@ -584,7 +585,6 @@ function aggregateMarkersByName(
   markers: Marker[],
   markerIndexes: MarkerIndex[],
   threadIndexes: Set<number>,
-  markerMap: MarkerMap,
   getMarkerLabel: (markerIndex: MarkerIndex) => string,
   categories: CategoryList,
   markerSchemaByName: MarkerSchemaByName,
@@ -620,7 +620,6 @@ function aggregateMarkersByName(
     const topMarkers = createTopMarkersArray(
       markerGroup,
       threadIndexes,
-      markerMap,
       getMarkerLabel,
       maxTopMarkers
     );
@@ -643,7 +642,6 @@ function aggregateMarkersByName(
           markerSchemaByName,
           stringTable,
           threadIndexes,
-          markerMap,
           getMarkerLabel,
           1,
           maxTopMarkers
@@ -709,7 +707,6 @@ function aggregateMarkersByCategory(
 export function collectThreadMarkers(
   store: Store,
   threadMap: ThreadMap,
-  markerMap: MarkerMap,
   threadHandle?: string,
   filterOptions: MarkerFilterOptions = {}
 ): ThreadMarkersResult {
@@ -797,7 +794,6 @@ export function collectThreadMarkers(
         markerSchemaByName,
         stringTable,
         threadIndexes,
-        markerMap,
         getMarkerLabel,
         0,
         maxTopMarkers
@@ -812,7 +808,6 @@ export function collectThreadMarkers(
       fullMarkerList,
       filteredIndexes,
       threadIndexes,
-      markerMap,
       getMarkerLabel,
       categories,
       markerSchemaByName,
@@ -885,7 +880,7 @@ export function collectThreadMarkers(
         limit !== undefined ? filteredIndexes.slice(0, limit) : filteredIndexes;
       for (const markerIndex of listIndexes) {
         const marker = fullMarkerList[markerIndex];
-        const handle = markerMap.handleForMarker(threadIndexes, markerIndex);
+        const handle = getMarkerHandle(threadIndexes, markerIndex);
         const duration =
           marker.end !== null ? marker.end - marker.start : undefined;
         const hasStack = Boolean(
@@ -964,7 +959,6 @@ export const MAX_PROFILE_MARKERS_ROWS = 100000;
 export function collectProfileMarkers(
   store: Store,
   threadMap: ThreadMap,
-  markerMap: MarkerMap,
   filterOptions: MarkerFilterOptions & { thread?: string } = {}
 ): ProfileMarkersResult {
   const searchString = filterOptions.searchString || '';
@@ -1059,7 +1053,7 @@ export function collectProfileMarkers(
         const marker = fullMarkerList[markerIndex];
         const label = getMarkerLabel(markerIndex);
         allMatches.push({
-          handle: markerMap.handleForMarker(threadIndexes, markerIndex),
+          handle: getMarkerHandle(threadIndexes, markerIndex),
           name: marker.name,
           label: label || marker.name,
           start: marker.start - zeroAt,
@@ -1218,26 +1212,41 @@ function collectStackTrace(
 }
 
 /**
+ * Parse a marker handle and look up its marker in the full marker list of its
+ * threads. Throws if the handle is malformed or the marker doesn't exist.
+ */
+export function resolveMarkerHandle(
+  state: State,
+  markerHandle: string
+): MarkerId & { marker: Marker } {
+  const { threadIndexes, markerIndex } = parseMarkerHandle(
+    markerHandle,
+    getProfile(state).threads.length
+  );
+  const marker =
+    getThreadSelectors(threadIndexes).getFullMarkerList(state)[markerIndex];
+  if (marker === undefined) {
+    throw new Error(`Marker ${markerHandle} not found`);
+  }
+  return { threadIndexes, markerIndex, marker };
+}
+
+/**
  * Collect marker stack trace data in structured format.
  */
 export function collectMarkerStack(
   store: Store,
-  markerMap: MarkerMap,
   threadMap: ThreadMap,
   markerHandle: string
 ): MarkerStackResult {
   const state = store.getState();
-  const { threadIndexes, markerIndex } =
-    markerMap.markerForHandle(markerHandle);
+  const { threadIndexes, markerIndex, marker } = resolveMarkerHandle(
+    state,
+    markerHandle
+  );
 
   const threadSelectors = getThreadSelectors(threadIndexes);
   const friendlyThreadName = threadSelectors.getFriendlyThreadName(state);
-  const fullMarkerList = threadSelectors.getFullMarkerList(state);
-  const marker = fullMarkerList[markerIndex];
-
-  if (!marker) {
-    throw new Error(`Marker ${markerHandle} not found`);
-  }
 
   const threadHandleDisplay = threadMap.handleForThreadIndexes(threadIndexes);
   const profile = getProfile(state);
@@ -1411,22 +1420,17 @@ function collectMarkerData(
  */
 export function collectMarkerInfo(
   store: Store,
-  markerMap: MarkerMap,
   threadMap: ThreadMap,
   markerHandle: string
 ): MarkerInfoResult {
   const state = store.getState();
-  const { threadIndexes, markerIndex } =
-    markerMap.markerForHandle(markerHandle);
+  const { threadIndexes, markerIndex, marker } = resolveMarkerHandle(
+    state,
+    markerHandle
+  );
 
   const threadSelectors = getThreadSelectors(threadIndexes);
   const friendlyThreadName = threadSelectors.getFriendlyThreadName(state);
-  const fullMarkerList = threadSelectors.getFullMarkerList(state);
-  const marker = fullMarkerList[markerIndex];
-
-  if (!marker) {
-    throw new Error(`Marker ${markerHandle} not found`);
-  }
 
   const categories = getCategories(state);
   const markerSchemaByName = getMarkerSchemaByName(state);
@@ -1540,7 +1544,6 @@ function buildNetworkPhases(data: NetworkPayload): NetworkPhaseTimings {
 export function collectThreadNetwork(
   store: Store,
   threadMap: ThreadMap,
-  markerMap: MarkerMap,
   threadHandle?: string,
   filterOptions: {
     searchString?: string;
@@ -1687,10 +1690,7 @@ export function collectThreadNetwork(
     const duration = clampedDurationMs(record, range);
 
     return {
-      markerHandle: markerMap.handleForMarker(
-        record.threadIndexes,
-        record.markerIndex
-      ),
+      markerHandle: getMarkerHandle(record.threadIndexes, record.markerIndex),
       url: data.URI,
       httpStatus: data.responseStatus,
       httpVersion: data.httpVersion,

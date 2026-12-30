@@ -545,7 +545,7 @@ export class Daemon {
           case 'info': {
             // Expand once here, so the single/multi result shape follows what
             // the specs actually resolve to: every spelling of one marker
-            // ("m-1", "m-1,", "m-1..m-1") returns the single-marker shape.
+            // ("m-0-1", "m-0-1,", "m-0-1..m-0-1") returns the single-marker shape.
             const specs = command.markers ?? [];
             const handles = expandMarkerHandleSpecs(specs);
             if (handles.length === 0) {

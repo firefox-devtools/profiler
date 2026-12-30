@@ -9,7 +9,6 @@ import {
   computeThreadNetworkSummary,
   computeProfileNetworkSummary,
 } from 'firefox-profiler/profile-query/network-summary';
-import { MarkerMap } from 'firefox-profiler/profile-query/marker-map';
 import { ThreadMap } from 'firefox-profiler/profile-query/thread-map';
 import {
   getProfileWithMarkers,
@@ -176,8 +175,7 @@ describe('computeThreadNetworkSummary', function () {
     const store = storeWithProfile(profile);
     const threadMap = new ThreadMap();
     threadMap.handleForThreadIndex(0);
-    const markerMap = new MarkerMap();
-    return { store, threadMap, markerMap };
+    return { store, threadMap };
   }
 
   it('returns null when the thread has no network markers', function () {
@@ -185,17 +183,12 @@ describe('computeThreadNetworkSummary', function () {
     const store = storeWithProfile(profile);
     const threadMap = new ThreadMap();
     threadMap.handleForThreadIndex(0);
-    const summary = computeThreadNetworkSummary(
-      store,
-      new Set([0]),
-      new MarkerMap(),
-      threadMap
-    );
+    const summary = computeThreadNetworkSummary(store, new Set([0]), threadMap);
     expect(summary).toBeNull();
   });
 
   it('counts completed requests and computes in-flight union', function () {
-    const { store, threadMap, markerMap } = setup([
+    const { store, threadMap } = setup([
       {
         id: 1,
         uri: 'https://a.com/x',
@@ -212,12 +205,7 @@ describe('computeThreadNetworkSummary', function () {
       },
     ]);
 
-    const summary = computeThreadNetworkSummary(
-      store,
-      new Set([0]),
-      markerMap,
-      threadMap
-    );
+    const summary = computeThreadNetworkSummary(store, new Set([0]), threadMap);
 
     expect(summary).not.toBeNull();
     expect(summary!.requestCount).toBe(2);
@@ -228,7 +216,7 @@ describe('computeThreadNetworkSummary', function () {
   });
 
   it('counts incomplete (in flight) requests separately', function () {
-    const { store, threadMap, markerMap } = setupRaw([
+    const { store, threadMap } = setupRaw([
       ...getNetworkMarkers({
         id: 1,
         uri: 'https://a.com/x',
@@ -239,28 +227,18 @@ describe('computeThreadNetworkSummary', function () {
       incompleteNetworkMarker(2, 'https://b.com/stream', 2, 3),
     ]);
 
-    const summary = computeThreadNetworkSummary(
-      store,
-      new Set([0]),
-      markerMap,
-      threadMap
-    );
+    const summary = computeThreadNetworkSummary(store, new Set([0]), threadMap);
 
     expect(summary!.requestCount).toBe(1);
     expect(summary!.incompleteCount).toBe(1);
   });
 
   it('counts a request that started before the recording as completed', function () {
-    const { store, threadMap, markerMap } = setupRaw([
+    const { store, threadMap } = setupRaw([
       completedBeforeRecordingMarker(1, 'https://a.com/early', 10),
     ]);
 
-    const summary = computeThreadNetworkSummary(
-      store,
-      new Set([0]),
-      markerMap,
-      threadMap
-    );
+    const summary = computeThreadNetworkSummary(store, new Set([0]), threadMap);
 
     expect(summary!.requestCount).toBe(1);
     expect(summary!.incompleteCount).toBe(0);
@@ -270,7 +248,7 @@ describe('computeThreadNetworkSummary', function () {
   });
 
   it('counts HTTP errors and classifies cache', function () {
-    const { store, threadMap, markerMap } = setup([
+    const { store, threadMap } = setup([
       {
         id: 1,
         startTime: 0,
@@ -287,12 +265,7 @@ describe('computeThreadNetworkSummary', function () {
       },
     ]);
 
-    const summary = computeThreadNetworkSummary(
-      store,
-      new Set([0]),
-      markerMap,
-      threadMap
-    );
+    const summary = computeThreadNetworkSummary(store, new Set([0]), threadMap);
 
     expect(summary!.errorCount).toBe(1);
     expect(summary!.cacheHit).toBe(1);
@@ -300,7 +273,7 @@ describe('computeThreadNetworkSummary', function () {
   });
 
   it('clamps in-flight time to the committed zoom range', function () {
-    const { store, threadMap, markerMap } = setup([
+    const { store, threadMap } = setup([
       {
         id: 1,
         uri: 'https://a.com/x',
@@ -314,12 +287,7 @@ describe('computeThreadNetworkSummary', function () {
     // Zoom to absolute [20, 50] -> clamped in-flight = 30.
     store.dispatch(commitRange(20 - zeroAt, 50 - zeroAt));
 
-    const summary = computeThreadNetworkSummary(
-      store,
-      new Set([0]),
-      markerMap,
-      threadMap
-    );
+    const summary = computeThreadNetworkSummary(store, new Set([0]), threadMap);
 
     expect(summary!.inFlightMs).toBe(30);
   });
@@ -349,8 +317,7 @@ describe('computeProfileNetworkSummary', function () {
     const threadMap = new ThreadMap();
     threadMap.handleForThreadIndex(0);
     threadMap.handleForThreadIndex(1);
-    const markerMap = new MarkerMap();
-    return { store, threadMap, markerMap };
+    return { store, threadMap };
   }
 
   it('returns null when no thread has network markers', function () {
@@ -362,18 +329,14 @@ describe('computeProfileNetworkSummary', function () {
     const threadMap = new ThreadMap();
     threadMap.handleForThreadIndex(0);
     threadMap.handleForThreadIndex(1);
-    const summary = computeProfileNetworkSummary(
-      store,
-      threadMap,
-      new MarkerMap()
-    );
+    const summary = computeProfileNetworkSummary(store, threadMap);
     expect(summary).toBeNull();
   });
 
   it('dedupes the same channel id across processes for the headline count', function () {
-    const { store, threadMap, markerMap } = setupTwoThreads();
+    const { store, threadMap } = setupTwoThreads();
 
-    const summary = computeProfileNetworkSummary(store, threadMap, markerMap);
+    const summary = computeProfileNetworkSummary(store, threadMap);
 
     expect(summary).not.toBeNull();
     // Two raw copies, one deduped request.
@@ -384,9 +347,9 @@ describe('computeProfileNetworkSummary', function () {
   });
 
   it('prefers the content-process copy (page attribution) in slowest', function () {
-    const { store, threadMap, markerMap } = setupTwoThreads();
+    const { store, threadMap } = setupTwoThreads();
 
-    const summary = computeProfileNetworkSummary(store, threadMap, markerMap);
+    const summary = computeProfileNetworkSummary(store, threadMap);
 
     // The content copy is on thread index 1 -> handle t-1.
     expect(summary!.slowest).toHaveLength(1);

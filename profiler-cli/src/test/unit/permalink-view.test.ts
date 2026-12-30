@@ -83,16 +83,16 @@ describe('permalinkViewForCommand', function () {
       permalinkViewForCommand({
         command: 'marker',
         subcommand: 'info',
-        markers: ['m-4'],
+        markers: ['m-0-4'],
       })
-    ).toEqual({ tab: 'marker-chart', markerHandle: 'm-4' });
+    ).toEqual({ tab: 'marker-chart', markerHandle: 'm-0-4' });
     expect(
       permalinkViewForCommand({
         command: 'marker',
         subcommand: 'stack',
-        marker: 'm-5',
+        marker: 'm-0-5',
       })
-    ).toEqual({ tab: 'marker-chart', markerHandle: 'm-5' });
+    ).toEqual({ tab: 'marker-chart', markerHandle: 'm-0-5' });
   });
 
   it('selects no marker when marker info shows several', function () {
@@ -100,7 +100,7 @@ describe('permalinkViewForCommand', function () {
       permalinkViewForCommand({
         command: 'marker',
         subcommand: 'info',
-        markers: ['m-4..m-6'],
+        markers: ['m-0-4..m-0-6'],
       })
     ).toEqual({ tab: 'marker-chart', markerHandle: undefined });
   });

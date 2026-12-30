@@ -17,7 +17,7 @@ function addSelectionOptions(command: Command): Command {
   return command
     .option(
       '--range <range>',
-      'Only frames on screen during a range, with the "zoom push" syntax (e.g. 2.7,3.1 or m-158)'
+      'Only frames on screen during a range, with the "zoom push" syntax (e.g. 2.7,3.1 or m-0-158)'
     )
     .option(
       '--at <time>',
@@ -42,7 +42,7 @@ export function registerScreenshotCommand(
       screenshot
         .command('list')
         .description(
-          'List the screenshot frames of the current view (m-N handles), grouped by window'
+          'List the screenshot frames of the current view (m-T-N handles), grouped by window'
         )
         .option(
           '--limit <N>',
@@ -72,8 +72,8 @@ export function registerScreenshotCommand(
         .command('save [handles...]')
         .description(
           'Save screenshots as image files into the --output directory, ' +
-            'named "<time>-<m-N>.<ext>". Pass marker handles (e.g. m-88, ' +
-            'm-88..m-92), or select frames with --range or --at, or pass ' +
+            'named "<time>-<m-T-N>.<ext>". Pass marker handles (e.g. m-0-88, ' +
+            'm-0-88..m-0-92), or select frames with --range or --at, or pass ' +
             '--all to save every frame of the current view.'
         )
         .requiredOption(

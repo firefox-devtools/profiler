@@ -42,7 +42,7 @@ The library is built on top of the Firefox Profiler's Redux store and selectors:
 - **ProfileQuerier**: Main class that wraps a Redux store and provides query methods
 - **TimestampManager**: Manages timestamp naming for time range queries
 - **ThreadMap**: Maps thread handles (e.g., `t-0`, `t-1`) to thread indexes
-- **MarkerMap**: Maps marker handles (e.g., `m-0`, `m-1`) to marker indexes within threads
+- **marker-map**: Builds and parses marker handles (e.g., `m-0-42`, or `m-0+2-42` for a merged thread selection), which encode the thread index and the marker index within that thread
 - **FilterStack**: Manages per-thread stacks of sample filters (backed by Redux transforms)
 - **Function handles**: Canonical handles like `f-123` refer to shared `profile.shared.funcTable` indices and are stable across sessions for the same processed profile data
 - **Source handles**: Handles like `src-3` refer to `profile.shared.sources` indices and, like function handles, are stable across sessions for the same profile
