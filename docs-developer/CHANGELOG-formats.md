@@ -6,6 +6,10 @@ Note that this is not an exhaustive list. Processed profile format upgraders can
 
 ## Processed profile format
 
+### Version 80
+
+A new marker schema field format was added: `duration-since-field`, an object format `{ type: "duration-since-field", startTimeField }` whose value is a timestamp. It is displayed as the duration since the timestamp in the field named by `startTimeField`.
+
 ### Version 79
 
 Three new marker schema field format types have been added: `causal-flow-id`, `causal-flow-terminating-id` and `causal-flow-nonterminating-id`, with string index values (like `flow-id`). They are flow ids that also express explicit cause/effect links between markers on any thread: the trigger, the effect that ends the flow, and an effect that leaves it open. No upgrade is needed.

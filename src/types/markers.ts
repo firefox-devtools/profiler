@@ -126,7 +126,11 @@ export type MarkerFormatType =
   // An image data URL, stored as an index into the profile's string table.
   // It is rendered at the aspect ratio of the 'screenshot-size' field named by
   // `sizeFieldForAspectRatio`.
-  | { type: 'screenshot-data-url'; sizeFieldForAspectRatio: string };
+  | { type: 'screenshot-data-url'; sizeFieldForAspectRatio: string }
+  // A timestamp, displayed as the duration since the timestamp in the field
+  // named by `startTimeField`.
+  // "Label: 5ms"
+  | { type: 'duration-since-field'; startTimeField: string };
 
 type TableColumnFormat = {
   // type for formatting, default is string

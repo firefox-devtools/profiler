@@ -41,6 +41,7 @@ import { Backtrace } from 'firefox-profiler/components/shared/Backtrace';
 
 import {
   getSchemaFromMarker,
+  formatDurationSinceField,
   formatFromMarkerSchema,
 } from 'firefox-profiler/profile-logic/marker-schema';
 import { computeScreenshotSize } from 'firefox-profiler/profile-logic/marker-data';
@@ -278,7 +279,13 @@ class MarkerTooltipContents extends React.PureComponent<Props> {
           const { key, label, format } = field;
 
           const value = (data as any)[key];
-          if (value === undefined || value === null) {
+          if (
+            (value === undefined || value === null) &&
+            !(
+              typeof format === 'object' &&
+              format.type === 'duration-since-field'
+            )
+          ) {
             // This marker doesn't have a value for this field. Values are optional.
             continue;
           }
@@ -539,6 +546,10 @@ export function renderMarkerFieldValue(
   // The payload the value comes from, for formats that refer to a sibling field.
   payload?: MarkerPayload | null
 ): React.ReactElement | string {
+  if (typeof format === 'object' && format.type === 'duration-since-field') {
+    // A missing timestamp is displayed as an unknown duration.
+    return formatDurationSinceField(format.startTimeField, value, payload);
+  }
   if (value === undefined || value === null) {
     console.warn(`Formatting ${value} for ${JSON.stringify(markerType)}`);
     return '(empty)';

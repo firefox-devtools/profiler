@@ -1429,6 +1429,53 @@ describe('marker time base', function () {
     ]);
   });
 
+  it('reports duration-since-field fields relative to the profile start and formats them as a duration', function () {
+    const profile = getProfileWithMarkers([
+      [
+        'Custom',
+        ZERO_AT,
+        null,
+        {
+          type: 'Custom',
+          startedAt: ZERO_AT + 40,
+          finishedAt: ZERO_AT + 45,
+        } as any,
+      ],
+    ]);
+    profile.meta.markerSchema = [
+      ...profile.meta.markerSchema,
+      {
+        name: 'Custom',
+        display: ['marker-table'],
+        fields: [
+          {
+            key: 'finishedAt',
+            label: 'Took',
+            format: {
+              type: 'duration-since-field',
+              startTimeField: 'startedAt',
+            },
+          },
+        ],
+      },
+    ];
+    const threadMap = new ThreadMap();
+    threadMap.handleForThreadIndex(0);
+
+    const [listed] = collectThreadMarkers(
+      storeWithProfile(profile),
+      threadMap,
+      new MarkerMap(),
+      undefined,
+      { list: true }
+    ).flatMarkers!;
+
+    expect(listed.data).toEqual({ startedAt: 40, finishedAt: 45 });
+    expect(listed.fields).toEqual([
+      { key: 'finishedAt', label: 'Took', value: 45, formattedValue: '5.0ms' },
+    ]);
+  });
+
   it('reports network request startTime relative to the profile start', function () {
     const { store, threadMap, markerMap } = setupWithNetworkRequest();
 

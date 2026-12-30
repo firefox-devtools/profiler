@@ -9,6 +9,7 @@ import {
   markerSchemaFrontEndOnly,
   isStringIndexFormat,
   computeStringIndexMarkerFieldsByDataType,
+  markerPayloadMatchesSearch,
 } from '../../profile-logic/marker-schema';
 import { renderMarkerFieldValue } from 'firefox-profiler/components/tooltip/Marker';
 import type {
@@ -664,6 +665,97 @@ describe('marker schema time formatting', function () {
         formatTime
       )
     ).toBe('12.500ms');
+  });
+});
+
+describe('duration-since-field format', function () {
+  const stringTable = StringTable.withBackingArray([]);
+  const format: MarkerFormatType = {
+    type: 'duration-since-field',
+    startTimeField: 'startedAt',
+  };
+  const schema: MarkerSchema = {
+    name: 'Custom',
+    display: [],
+    fields: [
+      { key: 'startedAt', format: 'time', hidden: true },
+      { key: 'finishedAt', format },
+    ],
+  };
+
+  it('formats the time elapsed since the start field', function () {
+    const payload = { type: 'Custom', startedAt: 10, finishedAt: 12.5 } as any;
+    expect(
+      formatFromMarkerSchema(
+        'Custom',
+        format,
+        payload.finishedAt,
+        stringTable,
+        undefined,
+        undefined,
+        undefined,
+        payload
+      )
+    ).toBe('2.5ms');
+    expect(
+      renderMarkerFieldValue(
+        'Custom',
+        format,
+        payload.finishedAt,
+        stringTable,
+        undefined,
+        undefined,
+        payload
+      )
+    ).toBe('2.5ms');
+  });
+
+  it('formats a duration with a missing timestamp as unknown', function () {
+    expect(
+      formatFromMarkerSchema(
+        'Custom',
+        format,
+        12.5,
+        stringTable,
+        undefined,
+        undefined,
+        undefined,
+        { type: 'Custom' } as any
+      )
+    ).toBe('unknown');
+    expect(
+      formatFromMarkerSchema(
+        'Custom',
+        format,
+        undefined,
+        stringTable,
+        undefined,
+        undefined,
+        undefined,
+        { type: 'Custom', startedAt: 10 } as any
+      )
+    ).toBe('unknown');
+    expect(
+      renderMarkerFieldValue(
+        'Custom',
+        format,
+        undefined,
+        stringTable,
+        undefined,
+        undefined,
+        { type: 'Custom', startedAt: 10 } as any
+      )
+    ).toBe('unknown');
+  });
+
+  it('does not match its timestamp in a marker search', function () {
+    const marker = {
+      name: 'Custom',
+      data: { type: 'Custom', startedAt: 10, finishedAt: 12.5 },
+    } as any;
+    expect(
+      markerPayloadMatchesSearch(schema, marker, stringTable, () => true)
+    ).toBe(false);
   });
 });
 
