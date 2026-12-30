@@ -9,22 +9,40 @@
 // can be applied quickly. The page then asks for the remaining files to be
 // cached in the background, so that the app works offline later.
 //
+// Tabs keep running the version they loaded after a new version is activated.
+// Activating a new version therefore keeps the cached files of the versions
+// that open tabs still run, and the hashed files of those versions are served
+// from the cache. The server only has the files of the latest deploy.
+//
 // scripts/lib/build-service-worker.mjs bundles this file into dist/sw.js and
-// injects ASSETS, an array of { url, revision, isStartupFile }:
-// - revision is the md5 of the file contents.
-// - isStartupFile is true for the files cached on install.
+// injects:
+// - ASSETS, an array of { url, revision, isStartupFile }:
+//   - revision is the md5 of the file contents.
+//   - isStartupFile is true for the files cached on install.
+// - VERSION, a string that identifies this version of the app files.
 //
 // Never rename dist/sw.js: existing installations only ever check that URL for
 // updates.
 
-/* global ASSETS */
+/* global ASSETS, VERSION */
 
 const CACHE_NAME = 'assets';
+
+// Records which version each tab runs, and which cache keys each version uses.
+// The URLs of the records start with METADATA_URL_PREFIX, followed by:
+// - client/<client id>?version=<version>&time=<ms since epoch>
+// - version/<version>, with { installedAt, cacheKeys } as JSON body.
+const METADATA_CACHE_NAME = 'metadata';
+const METADATA_URL_PREFIX = new URL('/__sw-metadata/', self.location.href).href;
+
+// A tab that is still loading might not be listed by clients.matchAll() yet,
+// so the record of a new tab is kept for this long even if it's not listed.
+const NEW_CLIENT_GRACE_PERIOD_MS = 60 * 1000;
 
 // Requests running at once while caching files in the background.
 const BACKGROUND_CONCURRENCY = 4;
 
-// Caches from previous service worker implementations. Matching entries of the
+// Caches from previous service worker implementations. The entries of the
 // workbox cache are copied on install, and both are deleted on activate.
 const WORKBOX_CACHE_NAME = `workbox-precache-v2-${self.registration.scope}`;
 const OFFLINE_PLUGIN_CACHE_PREFIX = 'webpack-offline:';
@@ -117,19 +135,114 @@ function cacheAsset({ url, cacheKey }, priority = 'auto') {
   );
 }
 
+// Copies all entries, including the files that only the tabs of the workbox
+// version use. These tabs have no record, so their files are kept until they
+// are closed.
 async function copyWorkboxEntries() {
+  const workboxCache = await caches.open(WORKBOX_CACHE_NAME);
   const cache = await caches.open(CACHE_NAME);
-  for (const { cacheKey } of assetsByUrl.values()) {
-    const response = await caches.match(cacheKey, {
-      cacheName: WORKBOX_CACHE_NAME,
-    });
-    if (response) {
-      await cache.put(cacheKey, response);
-    }
+  for (const request of await workboxCache.keys()) {
+    await cache.put(request, await workboxCache.match(request));
   }
 }
 
+function getVersionRecordUrl(version) {
+  return `${METADATA_URL_PREFIX}version/${encodeURIComponent(version)}`;
+}
+
+async function saveVersionRecord() {
+  const cache = await caches.open(METADATA_CACHE_NAME);
+  const cacheKeys = [...assetsByUrl.values()].map(({ cacheKey }) => cacheKey);
+  await cache.put(
+    getVersionRecordUrl(VERSION),
+    new Response(JSON.stringify({ installedAt: Date.now(), cacheKeys }))
+  );
+}
+
+async function saveClientRecord(clientId) {
+  const cache = await caches.open(METADATA_CACHE_NAME);
+  const url = new URL(
+    `client/${encodeURIComponent(clientId)}`,
+    METADATA_URL_PREFIX
+  );
+  url.searchParams.set('version', VERSION);
+  url.searchParams.set('time', String(Date.now()));
+  await cache.put(url.href, new Response(''));
+}
+
+// Returns the cache keys to keep when activating this version: the ones of
+// this version, of the versions that open tabs run, and of the versions
+// installed after this one. Deletes the records of the other versions, and of
+// the tabs that are closed.
+//
+// Returns null if a tab that this service worker controls has no record, which
+// means that all cached files need to be kept. This happens for tabs of a
+// version from before the records existed, and in browsers without
+// FetchEvent.resultingClientId. Tabs loaded without a service worker aren't
+// controlled, and fetch their files from the network.
+async function getCacheKeysToKeep() {
+  const metadataCache = await caches.open(METADATA_CACHE_NAME);
+  const openClients = await self.clients.matchAll({
+    type: 'window',
+    includeUncontrolled: true,
+  });
+  const openClientIds = new Set(openClients.map(({ id }) => id));
+  const now = Date.now();
+
+  const versionsInUse = new Set([VERSION]);
+  const recordedClientIds = new Set();
+  const versionRecords = [];
+  for (const request of await metadataCache.keys()) {
+    const url = new URL(request.url);
+    const [kind, id] = url.pathname
+      .slice(new URL(METADATA_URL_PREFIX).pathname.length)
+      .split('/')
+      .map(decodeURIComponent);
+    if (kind === 'client') {
+      recordedClientIds.add(id);
+      const time = Number(url.searchParams.get('time'));
+      if (openClientIds.has(id) || now - time < NEW_CLIENT_GRACE_PERIOD_MS) {
+        versionsInUse.add(url.searchParams.get('version'));
+      } else {
+        await metadataCache.delete(request);
+      }
+    } else if (kind === 'version') {
+      const response = await metadataCache.match(request);
+      versionRecords.push({ request, version: id, ...(await response.json()) });
+    }
+  }
+
+  const ownInstalledAt =
+    versionRecords.find(({ version }) => version === VERSION)?.installedAt ??
+    now;
+
+  // During activation, the tabs that the previous version controlled are
+  // already controlled by this version.
+  const controlledClients = await self.clients.matchAll({ type: 'window' });
+  if (controlledClients.some(({ id }) => !recordedClientIds.has(id))) {
+    return null;
+  }
+
+  const cacheKeysToKeep = new Set(
+    [...assetsByUrl.values()].map(({ cacheKey }) => cacheKey)
+  );
+  for (const { request, version, installedAt, cacheKeys } of versionRecords) {
+    // A version installed after this one might still be installing.
+    if (versionsInUse.has(version) || installedAt > ownInstalledAt) {
+      for (const cacheKey of cacheKeys) {
+        cacheKeysToKeep.add(cacheKey);
+      }
+    } else {
+      await metadataCache.delete(request);
+    }
+  }
+  return cacheKeysToKeep;
+}
+
 async function install() {
+  // Before caching anything, so that the activation of an older version keeps
+  // the files cached by this installation.
+  await saveVersionRecord();
   const isUpgradeFromWorkbox = await caches.has(WORKBOX_CACHE_NAME);
   if (isUpgradeFromWorkbox) {
     await copyWorkboxEntries();
@@ -152,12 +265,10 @@ async function install() {
 }
 
 async function activate() {
+  const cacheKeysToKeep = await getCacheKeysToKeep();
   const cache = await caches.open(CACHE_NAME);
-  const currentCacheKeys = new Set(
-    [...assetsByUrl.values()].map(({ cacheKey }) => cacheKey)
-  );
   for (const request of await cache.keys()) {
-    if (!currentCacheKeys.has(request.url)) {
+    if (cacheKeysToKeep !== null && !cacheKeysToKeep.has(request.url)) {
       await cache.delete(request);
     }
   }
@@ -235,7 +346,23 @@ async function respondWithAsset(event, asset) {
   return response;
 }
 
+// Answers a request for a file that isn't part of this version. It's requested
+// by a tab that runs another version, for example for a hashed chunk, or for
+// /mappings.wasm from before that file had a hash in its name.
+async function respondWithFileOfOtherVersion(request) {
+  const cache = await caches.open(CACHE_NAME);
+  // A hashed file never changes content, so the revision doesn't matter. The
+  // cache can hold several revisions of a file without a hash, and any of them
+  // is better than the index.html that the server answers with.
+  const cachedResponse = await cache.match(request.url, { ignoreSearch: true });
+  return cachedResponse ?? fetch(request);
+}
+
 self.addEventListener('install', (event) => {
+  // Tabs keep running the version they loaded, and the files of that version
+  // stay available, so the new version doesn't need to wait until these tabs
+  // are closed. It's activated as soon as the installation has finished.
+  self.skipWaiting();
   event.waitUntil(install());
 });
 
@@ -253,18 +380,34 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  const asset = assetsByUrl.get(url.origin + url.pathname);
-  if (asset !== undefined && url.search === '') {
+  if (request.mode === 'navigate' && event.resultingClientId) {
+    // The new tab most likely runs this version. This includes navigations
+    // that go to the network: the server answers missing paths with
+    // index.html, and pages like the docs keep at most one version alive.
+    event.waitUntil(
+      saveClientRecord(event.resultingClientId).catch((error) => {
+        console.warn(`[ServiceWorker] Couldn't record a new tab`, error);
+      })
+    );
+  }
+
+  let asset =
+    url.search === '' ? assetsByUrl.get(url.origin + url.pathname) : undefined;
+  if (
+    asset === undefined &&
+    request.mode === 'navigate' &&
+    !NAVIGATE_FALLBACK_DENYLIST.some((regexp) => regexp.test(url.pathname))
+  ) {
+    asset = indexHtmlAsset;
+  }
+
+  if (asset !== undefined) {
     event.respondWith(respondWithAsset(event, asset));
     return;
   }
 
-  if (
-    request.mode === 'navigate' &&
-    indexHtmlAsset !== undefined &&
-    !NAVIGATE_FALLBACK_DENYLIST.some((regexp) => regexp.test(url.pathname))
-  ) {
-    event.respondWith(respondWithAsset(event, indexHtmlAsset));
+  if (url.search === '' && request.mode !== 'navigate') {
+    event.respondWith(respondWithFileOfOtherVersion(request));
   }
 });
 

@@ -26,10 +26,11 @@ interface WorkerScope {
 }
 const scope = self as unknown as WorkerScope;
 
-// Resolve mappings.wasm relative to this worker bundle's URL. The wasm is
-// copied alongside the worker output by the esbuild copy plugin, so this
-// works under both root and subpath deploys.
-const mappingsWasmUrl = new URL('mappings.wasm', scope.location.href).href;
+// Resolve mappings.wasm relative to this worker bundle's URL. The build copies
+// the wasm next to the worker output, so this works under both root and subpath
+// deploys. Production builds add a content hash to its name.
+const mappingsWasmUrl = new URL(MAPPINGS_WASM_FILE_NAME, scope.location.href)
+  .href;
 
 scope.onmessage = async (e: MessageEvent<WorkerInput>) => {
   const output = await runSourceMapSymbolicationCore(e.data, mappingsWasmUrl);

@@ -14,6 +14,7 @@ import {
 import {
   cleanDist,
   copyLocaleFilesWithHashes,
+  copyMappingsWasmWithHash,
   saveMetafile,
 } from './lib/build-utils.mjs';
 import { buildServiceWorker } from './lib/build-service-worker.mjs';
@@ -22,12 +23,23 @@ async function build() {
   cleanDist();
   const isProduction = process.env.NODE_ENV === 'production';
 
+  const mappingsWasmFileName = isProduction ? copyMappingsWasmWithHash() : null;
+
   // Build the workers first so we can read their output paths from the
   // metafiles and inject them into the main bundle via SOURCE_MAP_WORKER_PATH
   // and FORMAT_WORKER_PATH.
   const workerEntryNames = isProduction ? '[name]-[hash]' : '[name]';
   const [workerResult, formatWorkerResult] = await Promise.all([
-    esbuild.build({ ...sourceMapWorkerConfig, entryNames: workerEntryNames }),
+    esbuild.build({
+      ...sourceMapWorkerConfig,
+      entryNames: workerEntryNames,
+      define: {
+        ...sourceMapWorkerConfig.define,
+        ...(mappingsWasmFileName === null
+          ? {}
+          : { MAPPINGS_WASM_FILE_NAME: JSON.stringify(mappingsWasmFileName) }),
+      },
+    }),
     esbuild.build({ ...formatWorkerConfig, entryNames: workerEntryNames }),
   ]);
 
@@ -35,7 +47,7 @@ async function build() {
 
   const buildResult = await esbuild.build({
     ...mainBundleConfig,
-    plugins: getMainBundlePlugins({ localeFilePaths }),
+    plugins: getMainBundlePlugins({ localeFilePaths, mappingsWasmFileName }),
     define: {
       ...mainBundleConfig.define,
       LOCALE_FILE_PATHS: JSON.stringify(localeFilePaths),

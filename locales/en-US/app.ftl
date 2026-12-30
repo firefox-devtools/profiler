@@ -1052,19 +1052,8 @@ Root--error-boundary-message =
 ## This is the component responsible for handling the service worker installation
 ## and update. It appears at the top of the UI.
 
-ServiceWorkerManager--applying-button = Applying…
-ServiceWorkerManager--pending-button = Apply and reload
-ServiceWorkerManager--installed-button = Reload the application
-ServiceWorkerManager--updated-while-not-ready =
-    A new version of the application was applied before this page
-    was fully loaded. You might see malfunctions.
-ServiceWorkerManager--new-version-is-ready =
-    A new version of the application has been downloaded and is ready to use.
 ServiceWorkerManager--updating-after-error =
     A new version of the application is being installed. The page will reload automatically when it’s ready.
-ServiceWorkerManager--hide-notice-button =
-    .title = Hide the reload notice
-    .aria-label = Hide the reload notice
 
 ## StackSettings
 ## This is the settings component that is used in Call Tree, Flame Graph and Stack
