@@ -175,11 +175,30 @@ const markerSchemaFrontEndOnlyWithoutPII: MarkerSchema[] = [
       { key: 'recvThreadName', label: 'To', format: 'string' },
       { key: 'otherPid', label: 'Other Pid', format: 'pid' },
       { key: 'startTime', format: 'time', hidden: true },
-      { key: 'endTime', format: 'time', hidden: true },
       // The following fields are added by correlateIPCMarkers.
-      { key: 'sendStartTime', format: 'time', hidden: true },
-      { key: 'sendEndTime', format: 'time', hidden: true },
-      { key: 'recvEndTime', format: 'time', hidden: true },
+      {
+        key: 'sendStartTime',
+        label: 'Send Thread Latency',
+        format: { type: 'duration-since-field', startTimeField: 'startTime' },
+      },
+      {
+        key: 'sendEndTime',
+        label: 'IPC Send Duration',
+        format: {
+          type: 'duration-since-field',
+          startTimeField: 'sendStartTime',
+        },
+      },
+      {
+        key: 'recvEndTime',
+        label: 'IPC Recv Latency',
+        format: { type: 'duration-since-field', startTimeField: 'sendEndTime' },
+      },
+      {
+        key: 'endTime',
+        label: 'Recv Thread Latency',
+        format: { type: 'duration-since-field', startTimeField: 'recvEndTime' },
+      },
     ],
   },
   {

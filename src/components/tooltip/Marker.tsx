@@ -5,10 +5,7 @@
 import * as React from 'react';
 import classNames from 'classnames';
 import { Localized } from '@fluent/react';
-import {
-  formatMilliseconds,
-  formatTimestamp,
-} from 'firefox-profiler/utils/format-numbers';
+import { formatTimestamp } from 'firefox-profiler/utils/format-numbers';
 import explicitConnect from 'firefox-profiler/utils/connect';
 import { useAltKey } from 'firefox-profiler/hooks/useAltKey';
 import {
@@ -74,16 +71,6 @@ import {
 } from './GCMarker';
 
 import './Marker.css';
-
-function _maybeFormatDuration(
-  start: number | void,
-  end: number | void
-): string {
-  if (start !== undefined && end !== undefined) {
-    return formatMilliseconds(end - start);
-  }
-  return 'unknown';
-}
 
 type OwnProps = {
   readonly markerIndex: MarkerIndex;
@@ -328,35 +315,6 @@ class MarkerTooltipContents extends React.PureComponent<Props> {
           // Network markers embed lots of timing information inside of them, that
           // must be reworked in the tooltip.
           details.push(...getNetworkMarkerDetails(data));
-          break;
-        }
-        case 'IPC': {
-          // The logic to subtract times to create durations is not supported by
-          // the marker schema. Use custom handling for these in addition to
-          // the other properties supported by the Marker Schema.
-          details.push(
-            <TooltipDetail
-              label="Send Thread Latency"
-              key="IPC-Send Thread Latency"
-            >
-              {_maybeFormatDuration(data.startTime, data.sendStartTime)}
-            </TooltipDetail>,
-            <TooltipDetail
-              label="IPC Send Duration"
-              key="IPC-IPC Send Duration"
-            >
-              {_maybeFormatDuration(data.sendStartTime, data.sendEndTime)}
-            </TooltipDetail>,
-            <TooltipDetail label="IPC Recv Latency" key="IPC-IPC Recv Latency">
-              {_maybeFormatDuration(data.sendEndTime, data.recvEndTime)}
-            </TooltipDetail>,
-            <TooltipDetail
-              label="Recv Thread Latency"
-              key="IPC-Recv Thread Latency"
-            >
-              {_maybeFormatDuration(data.recvEndTime, data.endTime)}
-            </TooltipDetail>
-          );
           break;
         }
         default:
