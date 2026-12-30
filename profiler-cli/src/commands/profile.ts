@@ -14,8 +14,10 @@ import { addGlobalOptions, parseFloatArg, runCommand } from './shared';
 
 export function registerProfileCommand(
   program: Command,
-  sessionDir: string
+  sessionDir: string,
+  interactive: boolean
 ): void {
+  const prefix = interactive ? '' : 'profiler-cli ';
   const profile = program
     .command('profile')
     .description('Profile-level commands');
@@ -63,7 +65,7 @@ export function registerProfileCommand(
     profile
       .command('markers')
       .description(
-        'Search markers across all threads (same rows as `thread markers --list`, plus a thread column)'
+        'List or search markers across all threads (same rows as `thread markers --list`, plus a thread column; no --list needed)'
       )
       .option(
         '--search <term>',
@@ -91,6 +93,13 @@ export function registerProfileCommand(
       .option(
         '--limit <N>',
         'Limit the number of marker rows shown (max 100000; the per-thread counts stay exact)'
+      )
+      .addHelpText(
+        'after',
+        `
+Examples:
+  ${prefix}profile markers --limit 20
+  ${prefix}profile markers --search Paint`
       )
   ).action(async (opts) => {
     const markerFilters: MarkerFilterOptions & { thread?: string } = {};

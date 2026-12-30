@@ -169,8 +169,10 @@ process lifetimes, counters, and CPU activity over time.`
 
 export function registerThreadCommand(
   program: Command,
-  sessionDir: string
+  sessionDir: string,
+  interactive: boolean
 ): void {
+  const prefix = interactive ? '' : 'profiler-cli ';
   const thread = program.command('thread').description('Thread-level commands');
 
   // thread list
@@ -335,9 +337,11 @@ export function registerThreadCommand(
   TextStack markers, so it matches their detail text too.
 
 Examples:
-  profiler-cli thread markers --search "eventType:keydown"
-  profiler-cli thread markers --search "-name:CompositorScreenshot"
-  profiler-cli thread markers --search "name:DOMEvent,-eventType:keydown"`
+  ${prefix}thread markers --search "eventType:keydown"
+  ${prefix}thread markers --search "-name:CompositorScreenshot"
+  ${prefix}thread markers --search "name:DOMEvent,-eventType:keydown"
+  ${prefix}thread markers --list
+  ${prefix}thread markers --list --json    # individual rows in flatMarkers`
       )
   ).action(async (opts) => {
     let markerFilters: MarkerFilterOptions | undefined;

@@ -1656,6 +1656,7 @@ export function formatThreadMarkersResult(
   }
 
   lines.push(
+    'Use --list for a flat chronological list (--list --json for flatMarkers).',
     'Use --search <term>, --category <name>, --min-duration <ms>, --max-duration <ms>, --has-stack, --limit <N>, --group-by <keys>, --auto-group, or --top-n <N> to filter/group markers, or m-<N> handles to inspect individual markers or zoom into their time range (profiler-cli zoom push m-<N>).'
   );
 

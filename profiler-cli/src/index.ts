@@ -333,9 +333,9 @@ Examples:
       await selfUpdate(SESSION_DIR, { force: opts.force ?? false });
     });
 
-  registerProfileCommand(program, SESSION_DIR);
-  registerThreadCommand(program, SESSION_DIR);
-  registerMarkerCommand(program, SESSION_DIR);
+  registerProfileCommand(program, SESSION_DIR, repl !== undefined);
+  registerThreadCommand(program, SESSION_DIR, repl !== undefined);
+  registerMarkerCommand(program, SESSION_DIR, repl !== undefined);
   registerFunctionCommand(program, SESSION_DIR);
   registerCounterCommand(program, SESSION_DIR);
   registerScreenshotCommand(program, SESSION_DIR);
