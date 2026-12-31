@@ -6,6 +6,7 @@ import { stripIndent } from 'common-tags';
 
 import * as UrlState from '../url-state';
 import * as MarkerData from '../../profile-logic/marker-data';
+import { addNetworkWaitingPhases } from '../../profile-logic/network';
 import * as MarkerTimingLogic from '../../profile-logic/marker-timing';
 import * as ProfileSelectors from '../profile';
 import { getRightClickedMarkerInfo } from '../right-clicked-marker';
@@ -99,7 +100,10 @@ export function getMarkerSelectorsPerThread(
 
   const _getDerivedMarkers: Selector<Marker[]> = createSelector(
     getDerivedMarkerInfo,
-    ({ markers }) => markers
+    ProfileSelectors.getNetworkChannelTimestamps,
+    (state: State) => threadSelectors.getThread(state).pid,
+    ({ markers }, channelTimestamps, pid) =>
+      addNetworkWaitingPhases(markers, channelTimestamps, pid)
   );
 
   const getMarkerIndexToRawMarkerIndexes: Selector<

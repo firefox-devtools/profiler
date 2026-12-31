@@ -14,6 +14,17 @@ export type NetworkRedirectType = 'Permanent' | 'Temporary' | 'Internal';
 
 export type NetworkPhaseName =
   | 'startTime'
+  | 'parentAsyncOpen'
+  | 'channelAsyncOpen'
+  | 'channelAsyncOpenUnblocked'
+  | 'channelBeginConnect'
+  | 'channelConnect'
+  | 'channelTailUnblocked'
+  | 'transactionPending'
+  | 'sharedDnsStart'
+  | 'sharedConnectStart'
+  | 'sharedTlsStart'
+  | 'transactionDispatched'
   | 'domainLookupStart'
   | 'domainLookupEnd'
   | 'connectStart'

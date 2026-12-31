@@ -28,6 +28,8 @@ import {
   computeSourceAddressProofs,
 } from '../profile-logic/profile-data';
 import type { IPCMarkerCorrelations } from '../profile-logic/marker-data';
+import type { NetworkChannelTimestamps } from '../profile-logic/network';
+import { collectNetworkChannelTimestamps } from '../profile-logic/network';
 import {
   computeCombinedMarkerSchemaList,
   computeMarkerSchemaByName,
@@ -442,6 +444,12 @@ function _createCounterSelectors(counterIndex: CounterIndex) {
 
 export const getIPCMarkerCorrelations: Selector<IPCMarkerCorrelations> =
   createSelector([getThreads, getRawProfileSharedData], correlateIPCMarkers);
+
+export const getNetworkChannelTimestamps: Selector<NetworkChannelTimestamps> =
+  createSelector(
+    [getThreads, getRawProfileSharedData],
+    collectNetworkChannelTimestamps
+  );
 
 /**
  * Returns an InnerWindowID -> Page map, so we can look up the page from inner

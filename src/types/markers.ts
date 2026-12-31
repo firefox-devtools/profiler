@@ -650,6 +650,43 @@ export type NetworkPayload = {
   // We don't expose it directly but this is useful for debugging.
   fetchStart?: Milliseconds;
 
+  // The following properties don't exist in raw markers either. They're
+  // added in the deriving process, from separate markers that share this
+  // request's channel id. They split up the time before the first timestamp
+  // coming from the socket thread. See `addNetworkWaitingPhases` in
+  // `src/profile-logic/network.ts`.
+  // parentAsyncOpen is when the parent process received the request from a
+  // content process.
+  parentAsyncOpen?: Milliseconds;
+  // The `channel*` properties are steps of nsHttpChannel, on the parent process'
+  // main thread. They're absent in older versions of Firefox.
+  // The request was tail blocked from channelAsyncOpen to
+  // channelAsyncOpenUnblocked. They're present only if that happened.
+  channelAsyncOpen?: Milliseconds;
+  channelAsyncOpenUnblocked?: Milliseconds;
+  // channelBeginConnect is when URL classification and proxy lookup are done.
+  channelBeginConnect?: Milliseconds;
+  // The request was tail blocked from channelConnect to channelTailUnblocked.
+  // channelConnect is absent if it wasn't blocked.
+  channelConnect?: Milliseconds;
+  // After that the channel opens the cache entry, and does the CORS preflight if
+  // there's one.
+  channelTailUnblocked?: Milliseconds;
+  // connectionId identifies the connection used by this request. It's absent in
+  // older versions of Firefox, and if the request was never dispatched.
+  connectionId?: number;
+  // transactionPending is when the connection manager received the transaction,
+  // on the socket thread.
+  transactionPending?: Milliseconds;
+  // The `shared*` properties are present if the transaction was waiting for a
+  // connection whose timings are reported by another request.
+  sharedDnsStart?: Milliseconds;
+  sharedConnectStart?: Milliseconds;
+  sharedTlsStart?: Milliseconds;
+  // transactionDispatched is when the connection manager assigned the
+  // transaction to a connection, on the socket thread.
+  transactionDispatched?: Milliseconds;
+
   // The following properties are present only in non-START markers.
   // domainLookupStart, if present, should be the first timestamp for an event
   // happening on the socket thread. However it's not present for persisted
