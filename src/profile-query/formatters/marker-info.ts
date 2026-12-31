@@ -29,8 +29,10 @@ import {
   formatFromMarkerSchema,
   getLabelGetter,
   getScreenshotImageData,
+  getTimeFieldKeys,
   isStringIndexFormat,
   isStringIndexMarkerField,
+  isTimeFormat,
 } from 'firefox-profiler/profile-logic/marker-schema';
 import { changeMarkersSearchString } from '../../actions/profile-view';
 import type { Store } from '../../types/store';
@@ -1300,20 +1302,23 @@ function collectMarkerFields(
       continue;
     }
 
+    const payloadValue = (data as any)[field.key];
     const rawValue = rebaseTimeValue(
-      (data as any)[field.key],
-      field.format,
+      payloadValue,
+      isTimeFormat(field.format),
       zeroAt
     );
     if (rawValue !== undefined && rawValue !== null) {
       const formattedValue = formatFromMarkerSchema(
         data.type,
         field.format,
-        rawValue,
+        // Only 'time' fields are formatted relative to the profile start.
+        field.format === 'time' ? rawValue : payloadValue,
         stringTable,
         undefined,
         undefined,
-        formatTime
+        formatTime,
+        data
       );
       // Resolve here too, so `fields[].value` and `data[key]` never disagree
       // about the same field on the same row.
@@ -1362,17 +1367,15 @@ function truncateScreenshotDataUrl(
 }
 
 /**
- * Payload values with the `time` format are raw profile timestamps. Make them
+ * Payload values that hold a timestamp are raw profile timestamps. Make them
  * relative to the profile start.
  */
 function rebaseTimeValue(
   value: unknown,
-  format: MarkerFormatType | undefined,
+  isTimestamp: boolean,
   zeroAt: Milliseconds
 ): unknown {
-  return format === 'time' && typeof value === 'number'
-    ? value - zeroAt
-    : value;
+  return isTimestamp && typeof value === 'number' ? value - zeroAt : value;
 }
 
 function collectMarkerData(
@@ -1389,6 +1392,7 @@ function collectMarkerData(
 
   const stringIndexFields = stringIndexFieldsByDataType.get(payload.type);
   const schema = markerSchemaByName[payload.type];
+  const timeFieldKeys = schema ? getTimeFieldKeys(schema.fields) : undefined;
   const data: { [key: string]: any } = {};
   for (const [key, value] of Object.entries(payload)) {
     if (OMITTED_PAYLOAD_KEYS.has(key) || value === undefined) {
@@ -1398,7 +1402,7 @@ function collectMarkerData(
     const resolved =
       stringIndexFields?.includes(key) && typeof value === 'number'
         ? stringTable.getString(value, '(empty)')
-        : rebaseTimeValue(value, format, zeroAt);
+        : rebaseTimeValue(value, timeFieldKeys?.has(key) ?? false, zeroAt);
     data[key] = truncateScreenshotDataUrl(resolved, format);
   }
 

@@ -24,6 +24,7 @@ import {
 } from 'firefox-profiler/app-logic/constants';
 import {
   getSchemaFromMarker,
+  getTimeFieldKeys,
   isStringIndexFormat,
   isStringIndexMarkerField,
   markerPayloadMatchesSearch,
@@ -968,7 +969,7 @@ export function computeCombinedMarkerSchemaList(
 
 /**
  * Returns a map of marker schema name -> array of field keys, listing the
- * fields with the `time` format. This takes the schemas from the profile and
+ * fields that hold a timestamp. This takes the schemas from the profile and
  * combines them with the front-end schemas. If a marker schema has no such
  * fields, then we don't put an entry for it in the returned map.
  */
@@ -979,9 +980,7 @@ export function computeTimeMarkerFieldsByDataType(
   for (const { name, fields } of computeCombinedMarkerSchemaList(
     markerSchemaFromProfile
   )) {
-    const timeFields = fields
-      .filter((field) => field.format === 'time')
-      .map((field) => field.key);
+    const timeFields = [...getTimeFieldKeys(fields)];
     if (timeFields.length !== 0) {
       timeMarkerFieldsByDataType.set(name, timeFields);
     }

@@ -3841,6 +3841,11 @@ const _upgraders: {
     // marker data with the new field types, and no modification is needed in the
     // frontend to display older formats.
   },
+  [80]: (_profile: any) => {
+    // This version bump added a new marker schema field format type, named
+    // "duration-since-field".
+    // Older frontends will not be able to display these fields.
+  },
   // If you add a new upgrader here, please document the change in
   // `docs-developer/CHANGELOG-formats.md`.
 };

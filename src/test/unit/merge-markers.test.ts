@@ -111,19 +111,28 @@ describe('mergeMarkersFromProfile', function () {
     expect(data.cause).toBeUndefined();
   });
 
-  it('shifts the payload fields that have the time format', function () {
+  it('shifts the payload fields that hold a timestamp', function () {
     const { target, source } = setup();
     source.meta.markerSchema.push({
       name: 'Custom',
       display: [],
       fields: [
         { key: 'happenedAt', format: 'time' },
+        {
+          key: 'finishedAt',
+          format: {
+            type: 'duration-since-field',
+            startTimeField: 'startedAt',
+          },
+        },
         { key: 'took', format: 'duration' },
       ],
     });
     source.threads[0].markers.data[0] = {
       type: 'Custom',
       happenedAt: 2,
+      startedAt: 1,
+      finishedAt: 4,
       took: 2,
     } as any;
     // The Network schema is a front-end schema, it isn't in the profile.
@@ -141,6 +150,8 @@ describe('mergeMarkersFromProfile', function () {
     expect(profile.threads[1].markers.data[0]).toEqual({
       type: 'Custom',
       happenedAt: 12,
+      startedAt: 11,
+      finishedAt: 14,
       took: 2,
     });
     expect(profile.threads[0].markers.data[1]).toEqual({

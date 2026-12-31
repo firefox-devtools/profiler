@@ -175,11 +175,30 @@ const markerSchemaFrontEndOnlyWithoutPII: MarkerSchema[] = [
       { key: 'recvThreadName', label: 'To', format: 'string' },
       { key: 'otherPid', label: 'Other Pid', format: 'pid' },
       { key: 'startTime', format: 'time', hidden: true },
-      { key: 'endTime', format: 'time', hidden: true },
       // The following fields are added by correlateIPCMarkers.
-      { key: 'sendStartTime', format: 'time', hidden: true },
-      { key: 'sendEndTime', format: 'time', hidden: true },
-      { key: 'recvEndTime', format: 'time', hidden: true },
+      {
+        key: 'sendStartTime',
+        label: 'Send Thread Latency',
+        format: { type: 'duration-since-field', startTimeField: 'startTime' },
+      },
+      {
+        key: 'sendEndTime',
+        label: 'IPC Send Duration',
+        format: {
+          type: 'duration-since-field',
+          startTimeField: 'sendStartTime',
+        },
+      },
+      {
+        key: 'recvEndTime',
+        label: 'IPC Recv Latency',
+        format: { type: 'duration-since-field', startTimeField: 'sendEndTime' },
+      },
+      {
+        key: 'endTime',
+        label: 'Recv Thread Latency',
+        format: { type: 'duration-since-field', startTimeField: 'recvEndTime' },
+      },
     ],
   },
   {
@@ -435,7 +454,11 @@ export function parseLabel(
                 markerSchema.name,
                 format,
                 value,
-                stringTable
+                stringTable,
+                undefined,
+                undefined,
+                undefined,
+                marker.data
               )
             : value;
         };
@@ -648,7 +671,60 @@ function parseFirstField(
     return null;
   }
 
-  return formatFromMarkerSchema(payload.type, field.format, value, stringTable);
+  return formatFromMarkerSchema(
+    payload.type,
+    field.format,
+    value,
+    stringTable,
+    undefined,
+    undefined,
+    undefined,
+    payload
+  );
+}
+
+/**
+ * Whether this field format means the payload holds a timestamp.
+ */
+export function isTimeFormat(format: MarkerFormatType | undefined): boolean {
+  if (typeof format === 'object') {
+    return format.type === 'duration-since-field';
+  }
+  return format === 'time';
+}
+
+/**
+ * Returns the keys of the payload fields that hold a timestamp. This includes
+ * the start fields named by 'duration-since-field' fields, which don't need a
+ * schema field of their own.
+ */
+export function getTimeFieldKeys(fields: MarkerSchemaField[]): Set<string> {
+  const timeFieldKeys = new Set<string>();
+  for (const { key, format } of fields) {
+    if (isTimeFormat(format)) {
+      timeFieldKeys.add(key);
+    }
+    if (typeof format === 'object' && format.type === 'duration-since-field') {
+      timeFieldKeys.add(format.startTimeField);
+    }
+  }
+  return timeFieldKeys;
+}
+
+/**
+ * Formats the value of a 'duration-since-field' field: the time elapsed between
+ * the payload's `startTimeField` timestamp and `endTime`.
+ */
+export function formatDurationSinceField(
+  startTimeField: string,
+  endTime: unknown,
+  payload: MarkerPayload | null | undefined
+): string {
+  const startTime = payload ? (payload as any)[startTimeField] : undefined;
+  if (typeof startTime !== 'number' || typeof endTime !== 'number') {
+    return 'unknown';
+  }
+  return formatMilliseconds(endTime - startTime);
 }
 
 /**
@@ -662,8 +738,14 @@ export function formatFromMarkerSchema(
   threadIdToNameMap?: Map<Tid, string>,
   processIdToNameMap?: Map<Pid, string>,
   // Formats the values of 'time' fields.
-  formatTime: (time: Milliseconds) => string = formatTimestamp
+  formatTime: (time: Milliseconds) => string = formatTimestamp,
+  // The payload the value comes from, for formats that refer to a sibling field.
+  payload?: MarkerPayload | null
 ): string {
+  if (typeof format === 'object' && format.type === 'duration-since-field') {
+    // A missing timestamp is formatted as an unknown duration.
+    return formatDurationSinceField(format.startTimeField, value, payload);
+  }
   if (value === undefined || value === null) {
     console.warn(
       `Formatting ${value} for ${markerType} with format ${JSON.stringify(
@@ -702,7 +784,8 @@ export function formatFromMarkerSchema(
               stringTable,
               threadIdToNameMap,
               processIdToNameMap,
-              formatTime
+              formatTime,
+              payload
             );
           });
         });
@@ -811,7 +894,7 @@ export function markerPayloadMatchesSearch(
       // Searching a base64-encoded image isn't useful.
       continue;
     }
-    if (format === 'time') {
+    if (isTimeFormat(format)) {
       // A raw timestamp would match any search for a number.
       continue;
     }
