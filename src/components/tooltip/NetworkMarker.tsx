@@ -16,13 +16,11 @@ import {
   formatMilliseconds,
 } from 'firefox-profiler/utils/format-numbers';
 import {
-  getLatestPreconnectPhaseAndValue,
+  getSeparatePreconnectPhases,
   getMatchingPhaseValues,
   getHumanReadableDataStatus,
   getHumanReadablePriority,
   getHumanReadableHttpVersion,
-  PRECONNECT_PHASES_IN_ORDER,
-  REQUEST_PHASES_IN_ORDER,
   ALL_NETWORK_PHASES_IN_ORDER,
 } from 'firefox-profiler/profile-logic/network';
 
@@ -38,6 +36,17 @@ import './NetworkMarker.css';
 /* The labels are for the duration between _this_ label and the next label. */
 const HUMAN_LABEL_FOR_PHASE: Record<NetworkPhaseName, string> = {
   startTime: 'Waiting for socket thread',
+  parentAsyncOpen: 'Waiting for socket thread',
+  channelAsyncOpen: 'Tail blocking',
+  channelAsyncOpenUnblocked: 'Opening channel (classification, proxy)',
+  channelBeginConnect: 'Observers and HTTPS record lookup',
+  channelConnect: 'Tail blocking',
+  channelTailUnblocked: 'Preparing request (cache, CORS preflight)',
+  transactionPending: 'Queued in connection manager',
+  sharedDnsStart: 'Waiting for connection (DNS)',
+  sharedConnectStart: 'Waiting for connection (TCP)',
+  sharedTlsStart: 'Waiting for connection (TLS)',
+  transactionDispatched: 'Waiting to send request',
   domainLookupStart: 'DNS request',
   domainLookupEnd: 'After DNS request',
   connectStart: 'TCP connection',
@@ -50,8 +59,26 @@ const HUMAN_LABEL_FOR_PHASE: Record<NetworkPhaseName, string> = {
   endTime: 'End',
 };
 
+/* These durations are better described by the phase that ends them. */
+const HUMAN_LABEL_FOR_NEXT_PHASE: Partial<Record<NetworkPhaseName, string>> = {
+  parentAsyncOpen: 'Waiting for parent process',
+  channelAsyncOpen: 'Creating channel',
+  channelBeginConnect: 'Opening channel (classification, proxy)',
+};
+
 const OPACITY_FOR_PHASE: Record<NetworkPhaseName, number> = {
   startTime: 0,
+  parentAsyncOpen: 0,
+  channelAsyncOpen: 0,
+  channelAsyncOpenUnblocked: 0,
+  channelBeginConnect: 0,
+  channelConnect: 0,
+  channelTailUnblocked: 0,
+  transactionPending: 0,
+  sharedDnsStart: 0,
+  sharedConnectStart: 0,
+  sharedTlsStart: 0,
+  transactionDispatched: 0,
   domainLookupStart: 0.5,
   domainLookupEnd: 0.5,
   connectStart: 0.5,
@@ -66,6 +93,7 @@ const OPACITY_FOR_PHASE: Record<NetworkPhaseName, number> = {
 
 type NetworkPhaseProps = {
   readonly propertyName: NetworkPhaseName;
+  readonly label: string;
   readonly dur: Milliseconds;
   readonly startPosition: Milliseconds;
   readonly phaseDuration: Milliseconds;
@@ -73,16 +101,15 @@ type NetworkPhaseProps = {
 
 class NetworkPhase extends React.PureComponent<NetworkPhaseProps> {
   override render() {
-    const { startPosition, dur, propertyName, phaseDuration } = this.props;
+    const { startPosition, dur, propertyName, label, phaseDuration } =
+      this.props;
     const startPositionPercent = (startPosition / dur) * 100;
     const durationPercent = Math.max(0.3, (phaseDuration / dur) * 100);
     const opacity = OPACITY_FOR_PHASE[propertyName];
 
     return (
       <React.Fragment>
-        <div className="tooltipLabel">
-          {HUMAN_LABEL_FOR_PHASE[propertyName]}:
-        </div>
+        <div className="tooltipLabel">{label}:</div>
         <div
           aria-label={`Starting at ${formatNumber(
             startPosition
@@ -113,6 +140,19 @@ type Props = {
   readonly zeroAt: Milliseconds;
 };
 
+function _getLabel(
+  phase: NetworkPhaseName,
+  nextPhase: NetworkPhaseName,
+  payload: NetworkPayload
+): string {
+  if (phase === 'transactionPending' && payload.connectionId === undefined) {
+    // Without a connection id we can't know if another request was opening the
+    // connection.
+    return 'Waiting for connection or queued';
+  }
+  return HUMAN_LABEL_FOR_NEXT_PHASE[nextPhase] ?? HUMAN_LABEL_FOR_PHASE[phase];
+}
+
 export class TooltipNetworkMarkerPhases extends React.PureComponent<Props> {
   _renderPhases(
     properties: NetworkPhaseAndValue[],
@@ -130,7 +170,7 @@ export class TooltipNetworkMarkerPhases extends React.PureComponent<Props> {
 
     for (let i = 1; i < properties.length; i++) {
       const { phase: previousProperty, value: startValue } = properties[i - 1];
-      const { value: endValue } = properties[i];
+      const { phase: nextProperty, value: endValue } = properties[i];
       const phaseDuration = endValue - startValue;
       const startPosition = startValue - startTime;
 
@@ -138,9 +178,11 @@ export class TooltipNetworkMarkerPhases extends React.PureComponent<Props> {
         <NetworkPhase
           key={previousProperty}
           propertyName={previousProperty}
+          label={_getLabel(previousProperty, nextProperty, this.props.payload)}
           startPosition={startPosition}
           phaseDuration={phaseDuration}
-          dur={sectionDuration}
+          // The duration can be 0 when the DNS response was cached.
+          dur={sectionDuration || 1}
         />
       );
     }
@@ -148,39 +190,20 @@ export class TooltipNetworkMarkerPhases extends React.PureComponent<Props> {
     return phases;
   }
 
-  _renderPreconnectPhases(): React.ReactNode {
+  _renderPreconnectPhases(
+    preconnectPhases: NetworkPhaseName[]
+  ): React.ReactNode {
     const { payload, zeroAt } = this.props;
-    const preconnectStart = payload.domainLookupStart;
-    if (typeof preconnectStart !== 'number') {
-      // All preconnect operations include a domain lookup part.
+    const preconnectValues = getMatchingPhaseValues(payload, preconnectPhases);
+    if (preconnectValues.length === 0) {
       return null;
     }
 
     // The preconnect bar goes from the start to the end of the whole preconnect
     // operation, that includes both the domain lookup and the connection
-    // process. Therefore we want the value that represents the latest phase.
-    const preconnectEndPhase = getLatestPreconnectPhaseAndValue(
-      this.props.payload
-    );
-    if (preconnectEndPhase === null) {
-      return null;
-    }
-    const preconnectEnd = preconnectEndPhase.value;
-
-    // If the latest phase ends before the start of the marker, we'll display a
-    // separate preconnect section.
-    // It could theorically happen that a preconnect session starts before
-    // `startTime` but ends after `startTime`; in that case we'll still draw
-    // only one diagram.
-    const hasPreconnect = preconnectEnd < payload.startTime;
-    if (!hasPreconnect) {
-      return null;
-    }
-
-    const preconnectValues = getMatchingPhaseValues(
-      payload,
-      PRECONNECT_PHASES_IN_ORDER
-    );
+    // process.
+    const preconnectStart = preconnectValues[0].value;
+    const preconnectEnd = preconnectValues[preconnectValues.length - 1].value;
     const dur = preconnectEnd - preconnectStart;
 
     const phases = this._renderPhases(preconnectValues, dur, preconnectStart);
@@ -206,11 +229,20 @@ export class TooltipNetworkMarkerPhases extends React.PureComponent<Props> {
       return null;
     }
 
-    const preconnectPhases = this._renderPreconnectPhases();
+    // These phases didn't hold up this request, we display them separately.
+    const separatePhases = getSeparatePreconnectPhases(payload);
+    const preconnectPhases = this._renderPreconnectPhases(separatePhases);
     const availablePhases = getMatchingPhaseValues(
       payload,
-      preconnectPhases ? REQUEST_PHASES_IN_ORDER : ALL_NETWORK_PHASES_IN_ORDER
-    );
+      ALL_NETWORK_PHASES_IN_ORDER.filter(
+        (phase) => !separatePhases.includes(phase)
+      )
+    ).map(({ phase, value }) => ({
+      phase,
+      // A preconnect can still be in progress when the request starts. In that
+      // case only the remaining time held up this request.
+      value: Math.max(value, payload.startTime),
+    }));
 
     if (availablePhases.length === 0 || availablePhases.length === 1) {
       // This shouldn't happen as we should always have both startTime and endTime.
@@ -224,6 +256,7 @@ export class TooltipNetworkMarkerPhases extends React.PureComponent<Props> {
         <div className={`tooltipNetworkPhases ${markerColorClass}`}>
           <NetworkPhase
             propertyName="responseStart"
+            label={HUMAN_LABEL_FOR_PHASE.responseStart}
             startPosition={0}
             phaseDuration={dur}
             dur={dur}

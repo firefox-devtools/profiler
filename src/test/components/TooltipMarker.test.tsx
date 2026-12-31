@@ -944,6 +944,59 @@ describe('TooltipMarker', function () {
     expect(getValueForProperty('Response Status Code')).toBe('403');
   });
 
+  it('splits up the waiting time in network markers', () => {
+    const connectionId = 3;
+    const channelId = 1235;
+    const url = 'https://example.org/index.html';
+    setupWithPayload([
+      ...getNetworkMarkers({
+        id: channelId,
+        startTime: 100,
+        fetchStart: 101,
+        endTime: 200,
+        uri: url,
+        payload: { requestStart: 150, responseStart: 180, responseEnd: 190 },
+      }),
+      [
+        'Receive AsyncOpen in Parent',
+        102,
+        null,
+        { type: 'ChannelMarker', url, channelId },
+      ],
+      ['ProcessNewTransaction', 110, null, { type: 'Url', url, channelId }],
+      [
+        'DispatchTransaction',
+        110,
+        145,
+        { type: 'Url', url, channelId, connectionId },
+      ],
+    ] as TestDefinedMarker[]);
+
+    expect(getValueForProperty('Waiting for parent process')).toBe('2.0ms');
+    expect(getValueForProperty('Waiting for socket thread')).toBe('8.0ms');
+    expect(getValueForProperty('Queued in connection manager')).toBe('35ms');
+    expect(getValueForProperty('Waiting to send request')).toBe('5.0ms');
+  });
+
+  it('does not claim that a request was queued when its connection is unknown', () => {
+    const channelId = 1235;
+    setupWithPayload([
+      ...getNetworkMarkers({
+        id: channelId,
+        startTime: 100,
+        fetchStart: 101,
+        endTime: 200,
+        payload: { requestStart: 150, responseStart: 180, responseEnd: 190 },
+      }),
+      ['ProcessNewTransaction', 110, null, { type: 'Url', channelId }],
+      ['DispatchTransaction', 110, 145, { type: 'Url', channelId }],
+    ] as TestDefinedMarker[]);
+
+    expect(getValueForProperty('Waiting for connection or queued')).toBe(
+      '35ms'
+    );
+  });
+
   it('renders properly network markers with a preconnect part', () => {
     const { container } = setupWithPayload(
       getNetworkMarkers({
@@ -974,6 +1027,35 @@ describe('TooltipMarker', function () {
     expect(preconnectTitle).toBeInTheDocument();
     expect(preconnectTitle).toMatchSnapshot();
     expect(container.firstChild).toMatchSnapshot();
+  });
+
+  it('only counts the remaining time of a preconnect that is still in progress', () => {
+    setupWithPayload(
+      getNetworkMarkers({
+        startTime: 19000,
+        fetchStart: 19201,
+        endTime: 20433,
+        id: 1235,
+        uri: 'https://example.com/image.jpg',
+        payload: {
+          domainLookupStart: 18900,
+          domainLookupEnd: 18910,
+          connectStart: 18920,
+          tcpConnectEnd: 19030,
+          secureConnectionStart: 19030,
+          connectEnd: 19080,
+          requestStart: 19080,
+          responseStart: 19400,
+          responseEnd: 20200,
+        },
+      })
+    );
+
+    expect(screen.queryByText(/preconnect/i)).not.toBeInTheDocument();
+    expect(getValueForProperty('Waiting for socket thread')).toBe('0ms');
+    expect(getValueForProperty('DNS request')).toBe('0ms');
+    expect(getValueForProperty('TCP connection')).toBe('30ms');
+    expect(getValueForProperty('Establishing TLS session')).toBe('50ms');
   });
 
   it('renders properly network markers with a preconnect part containing only the domain lookup', () => {
