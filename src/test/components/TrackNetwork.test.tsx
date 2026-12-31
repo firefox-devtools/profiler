@@ -35,7 +35,11 @@ import {
   addRootOverlayElement,
   removeRootOverlayElement,
 } from '../fixtures/utils';
-import { getNetworkTrackProfile } from '../fixtures/profiles/processed-profile';
+import {
+  getNetworkMarkers,
+  getNetworkTrackProfile,
+  getProfileWithMarkers,
+} from '../fixtures/profiles/processed-profile';
 import {
   autoMockElementSize,
   setMockedElementSize,
@@ -327,6 +331,23 @@ describe('VerticalIndicators', function () {
     expect(tooltip).toMatchSnapshot();
   });
 
+  it.each([
+    'FirstContentfulPaint',
+    'FirstContentfulComposite',
+    'LargestContentfulPaint',
+  ])('shows the time since navigation for %s', (name) => {
+    const profile = getProfileWithMarkers([
+      ...getNetworkMarkers(),
+      [name, 100, 350],
+    ]);
+    const { getIndicatorLines } = setup(profile);
+    const [indicator] = getIndicatorLines();
+    fireEvent.mouseOver(indicator);
+    fireEvent.mouseMove(indicator);
+
+    expect(screen.getByTestId('tooltip')).toHaveTextContent(`${name}: 250ms`);
+  });
+
   it('displays a context menu when right clicking', () => {
     // Always use fake timers when dealing with context menus.
     jest.useFakeTimers();
@@ -359,8 +380,7 @@ describe('VerticalIndicators', function () {
   });
 });
 
-function setup() {
-  const profile = getNetworkTrackProfile();
+function setup(profile = getNetworkTrackProfile()) {
   const store = storeWithProfile(profile);
 
   const { getState, dispatch } = store;

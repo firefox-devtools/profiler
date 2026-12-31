@@ -4,7 +4,10 @@
 import * as React from 'react';
 import { DivWithTooltip } from 'firefox-profiler/components/tooltip/DivWithTooltip';
 import { displayNiceUrl } from 'firefox-profiler/utils';
-import { formatSeconds } from 'firefox-profiler/utils/format-numbers';
+import {
+  formatSeconds,
+  formatTimestamp,
+} from 'firefox-profiler/utils/format-numbers';
 
 import type {
   Marker,
@@ -56,8 +59,8 @@ export class VerticalIndicators extends React.PureComponent<Props> {
     } = this.props;
     return verticalMarkerIndexes.map<React.ReactNode>((markerIndex) => {
       const marker = getMarker(markerIndex);
-      // Decide on the indicator color.
       let color = '#000';
+      let paintDuration: Milliseconds | null = null;
       switch (marker.name) {
         case 'Navigation::Start':
           color = 'var(--grey-40)';
@@ -72,6 +75,10 @@ export class VerticalIndicators extends React.PureComponent<Props> {
         case 'FirstContentfulComposite':
         case 'LargestContentfulPaint':
           color = 'var(--magenta-60)';
+          // Gecko records these intervals from navigation start to paint.
+          if (marker.end !== null && !marker.incomplete) {
+            paintDuration = marker.end - marker.start;
+          }
           break;
         default:
           color = '#000';
@@ -125,10 +132,12 @@ export class VerticalIndicators extends React.PureComponent<Props> {
                   />{' '}
                   {marker.name}
                   <span className="timelineVerticalIndicatorsDim">
-                    {' at '}
+                    {paintDuration === null ? ' at ' : ': '}
                   </span>
                   <span className="timelineVerticalIndicatorsTime">
-                    {formatSeconds(markerPos - zeroAt)}
+                    {paintDuration === null
+                      ? formatSeconds(markerPos - zeroAt)
+                      : formatTimestamp(paintDuration)}
                   </span>{' '}
                 </div>
                 {url}
