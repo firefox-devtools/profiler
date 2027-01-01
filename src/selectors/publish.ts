@@ -584,6 +584,7 @@ export const getRemoveProfileInformation: DangerousSelectorWithArguments<
           ? null
           : committedRange,
         shouldRemoveUrls: !checkedSharingOptions.includeUrls,
+        shouldRedactLogSecrets: mode === 'upload',
         shouldRemoveThreadsWithScreenshots: new Set<ThreadIndex>(
           checkedSharingOptions.includeScreenshots
             ? []

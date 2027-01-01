@@ -51,6 +51,21 @@ export type SanitizeProfileResult = {
 // Some constants to make it easier to read.
 const PRIVATE_BROWSING_STACK = 1;
 
+// These patterns are best-effort: not every log line has an identifiable secret.
+// Mask the whole header value, since it can contain multiple credentials.
+function redactLogSecrets(text: string): string {
+  return text
+    .replace(
+      /([{,]\s*"(?:Proxy-Authorization|Authorization|Set-Cookie|Cookie)"\s*:\s*)"(?:[^"\\\r\n]|\\.)*"/gi,
+      '$1"<redacted>"'
+    )
+    .replace(
+      /(?<![\w-])((?:Proxy-Authorization|Authorization|Set-Cookie|Cookie):[ \t]*)(?:[^\s][^\r\n]*|(?=\r?\n[ \t]))(?:\r?\n[ \t]+[^\r\n]*)*/gi,
+      '$1<redacted>'
+    )
+    .replace(/\b(Bearer[ \t]+)[A-Za-z0-9._~+/-]+=*/gi, '$1<redacted>');
+}
+
 /**
  * Take a processed profile with PII that user wants to be removed and remove the
  * thread data depending on that PII status. Look at `RemoveProfileInformation`
@@ -121,6 +136,35 @@ export function sanitizePII(
     // This is expensive but needs to be done somehow.
     // Maybe we can find something better here.
     stringArray = stringArray.map((s) => removeURLs(s));
+  }
+  if (PIIToBeRemoved.shouldRedactLogSecrets) {
+    // Replace indexed log messages on the copy before creating its StringTable.
+    // This also covers strings that are referenced elsewhere in the profile.
+    const logMessageIndexes = new Set<number>();
+    for (const { markers } of profile.threads) {
+      for (const marker of markers.data) {
+        if (
+          marker?.type === 'Log' &&
+          'message' in marker &&
+          typeof marker.message === 'number'
+        ) {
+          logMessageIndexes.add(marker.message);
+        }
+      }
+    }
+    for (const index of logMessageIndexes) {
+      const message = stringArray[index];
+      if (typeof message !== 'string') {
+        continue;
+      }
+      const redacted = redactLogSecrets(message);
+      if (redacted !== message) {
+        if (stringArray === profile.shared.stringArray) {
+          stringArray = stringArray.slice();
+        }
+        stringArray[index] = redacted;
+      }
+    }
   }
   const stringTable = StringTable.withBackingArray(stringArray);
   const newShared = {
@@ -484,6 +528,7 @@ function sanitizeThreadPII(
   const markersToDelete = new Set<number>();
   if (
     PIIToBeRemoved.shouldRemoveUrls ||
+    PIIToBeRemoved.shouldRedactLogSecrets ||
     PIIToBeRemoved.shouldRemovePreferenceValues ||
     PIIToBeRemoved.shouldRemoveExtensions ||
     PIIToBeRemoved.shouldRemoveThreadsWithScreenshots.size > 0 ||
@@ -507,6 +552,27 @@ function sanitizeThreadPII(
           currentMarker = markerTable.data[i] = sanitizedMarker.markerPayload;
           if (sanitizedMarker.shouldRemoveMarker) {
             markersToDelete.add(i);
+          }
+        }
+      }
+
+      if (
+        PIIToBeRemoved.shouldRedactLogSecrets &&
+        currentMarker?.type === 'Log'
+      ) {
+        if ('name' in currentMarker) {
+          const name = redactLogSecrets(currentMarker.name);
+          if (name !== currentMarker.name) {
+            currentMarker = markerTable.data[i] = { ...currentMarker, name };
+          }
+        }
+        if (
+          'message' in currentMarker &&
+          typeof currentMarker.message === 'string'
+        ) {
+          const message = redactLogSecrets(currentMarker.message);
+          if (message !== currentMarker.message) {
+            currentMarker = markerTable.data[i] = { ...currentMarker, message };
           }
         }
       }

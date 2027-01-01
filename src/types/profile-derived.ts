@@ -948,6 +948,8 @@ export type RemoveProfileInformation = {
   readonly shouldFilterToCommittedRange: StartEndRange | null;
   // Remove all the URLs if it's true.
   readonly shouldRemoveUrls: boolean;
+  // Mask recognizable secrets in Gecko log messages.
+  readonly shouldRedactLogSecrets: boolean;
   // Remove the extension list if it's true.
   readonly shouldRemoveExtensions: boolean;
   // Remove the preference values if it's true.

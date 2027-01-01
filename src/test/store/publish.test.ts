@@ -367,6 +367,21 @@ describe('encodeSanitizedProfile', function () {
 });
 
 describe('getRemoveProfileInformation', function () {
+  it('redacts log secrets for sanitized uploads, not local downloads', function () {
+    const { getState, dispatch } = storeWithProfile();
+    dispatch(updateSharingOption('upload', 'includeUrls', false));
+    dispatch(updateSharingOption('download', 'includeUrls', false));
+
+    expect(
+      ensureExists(getRemoveProfileInformation(getState(), 'upload'))
+        .shouldRedactLogSecrets
+    ).toBe(true);
+    expect(
+      ensureExists(getRemoveProfileInformation(getState(), 'download'))
+        .shouldRedactLogSecrets
+    ).toBe(false);
+  });
+
   it('should bail out early when there is no preference marker in the profile', function () {
     const { getState, dispatch } = storeWithProfile();
     // Checking to see that we don't have Preference markers.
