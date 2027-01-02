@@ -17,7 +17,10 @@ import {
   fetchSource,
   type FetchSourceResult,
 } from 'firefox-profiler/utils/fetch-source';
-import { RegularExternalCommunicationDelegate } from 'firefox-profiler/utils/query-api';
+import {
+  RegularExternalCommunicationDelegate,
+  type ExternalCommunicationCallbacks,
+} from 'firefox-profiler/utils/query-api';
 import { assertExhaustiveCheck } from 'firefox-profiler/utils/types';
 import type {
   Action,
@@ -26,6 +29,7 @@ import type {
   ApiQueryError,
   DecodedInstruction,
   IndexIntoSourceTable,
+  State,
 } from 'firefox-profiler/types';
 import { runFormatWorker } from 'firefox-profiler/profile-logic/js-format/run-format-worker';
 
@@ -72,6 +76,33 @@ export function failLoadingSourceCode(
   return { type: 'SOURCE_CODE_LOADING_ERROR', sourceIndex, errors, generation };
 }
 
+export function finishLoadingSourceCodeBatch(
+  results: ReadonlyMap<IndexIntoSourceTable, FetchSourceResult>,
+  generation: number
+): Action {
+  return { type: 'SOURCE_CODE_LOADING_BATCH_FINISHED', results, generation };
+}
+
+function _fetchSourceCode(
+  state: State,
+  sourceIndex: IndexIntoSourceTable,
+  archiveCache: Map<string, Promise<Uint8Array>>,
+  callbacks: ExternalCommunicationCallbacks
+): Promise<FetchSourceResult> {
+  const { sources, stringArray } = getProfile(state).shared;
+  return fetchSource(
+    stringArray[sources.filename[sourceIndex]],
+    sources.id[sourceIndex],
+    getSymbolServerUrl(state),
+    getSourceAddressProofs(state).get(sourceIndex) ?? null,
+    archiveCache,
+    new RegularExternalCommunicationDelegate(
+      getBrowserConnection(state),
+      callbacks
+    )
+  );
+}
+
 /**
  * Fetch the contents of a source file into the source code cache, from the
  * browser, a symbol server or the web, whichever can serve it.
@@ -86,31 +117,19 @@ export function fetchSourceCode(
 ): ThunkAction<Promise<FetchSourceResult>> {
   return async (dispatch, getState) => {
     const state = getState();
-    const { sources, stringArray } = getProfile(state).shared;
     // Read once here, so that the reducer can drop everything this fetch
     // dispatches after another profile got loaded.
     const generation = getSourceCodeCacheGeneration(state);
-    const delegate = new RegularExternalCommunicationDelegate(
-      getBrowserConnection(state),
-      {
-        onBeginUrlRequest: (url) => {
-          dispatch(beginLoadingSourceCodeFromUrl(sourceIndex, url, generation));
-        },
-        onBeginBrowserConnectionQuery: () => {
-          dispatch(
-            beginLoadingSourceCodeFromBrowserConnection(sourceIndex, generation)
-          );
-        },
-      }
-    );
-    const result = await fetchSource(
-      stringArray[sources.filename[sourceIndex]],
-      sources.id[sourceIndex],
-      getSymbolServerUrl(state),
-      getSourceAddressProofs(state).get(sourceIndex) ?? null,
-      archiveCache,
-      delegate
-    );
+    const result = await _fetchSourceCode(state, sourceIndex, archiveCache, {
+      onBeginUrlRequest: (url) => {
+        dispatch(beginLoadingSourceCodeFromUrl(sourceIndex, url, generation));
+      },
+      onBeginBrowserConnectionQuery: () => {
+        dispatch(
+          beginLoadingSourceCodeFromBrowserConnection(sourceIndex, generation)
+        );
+      },
+    });
     switch (result.type) {
       case 'SUCCESS':
         dispatch(
@@ -124,6 +143,92 @@ export function fetchSourceCode(
         throw assertExhaustiveCheck(result);
     }
     return result;
+  };
+}
+
+// How many source files fetchSourceCodesInBulk fetches at once.
+const SOURCE_CODE_FETCH_CONCURRENCY = 6;
+
+// How long fetchSourceCodesInBulk collects outcomes before recording them.
+const SOURCE_CODE_BATCH_INTERVAL_MS = 200;
+
+/**
+ * Like fetchSourceCode, but for many files at once. Every update of the source
+ * code cache can be costly to render, like the publish panel's file tree, which
+ * gets rebuilt. So the files aren't marked as loading, and their outcomes are
+ * recorded in batches. A file that the source view opens meanwhile gets
+ * fetched again.
+ *
+ * No new fetch starts once `shouldStop` returns true. `onBatchRecorded` gets
+ * the number of outcomes recorded so far, after each batch.
+ */
+export function fetchSourceCodesInBulk(
+  sourceIndexes: IndexIntoSourceTable[],
+  archiveCache: Map<string, Promise<Uint8Array>>,
+  shouldStop: () => boolean,
+  onBatchRecorded: (completedCount: number) => void
+): ThunkAction<Promise<void>> {
+  return async (dispatch, getState) => {
+    // The source indexes belong to this state's profile.
+    const state = getState();
+    const generation = getSourceCodeCacheGeneration(state);
+    let pendingResults = new Map<IndexIntoSourceTable, FetchSourceResult>();
+    let batchTimeout: ReturnType<typeof setTimeout> | null = null;
+    let completedCount = 0;
+
+    const recordBatch = () => {
+      if (batchTimeout !== null) {
+        clearTimeout(batchTimeout);
+        batchTimeout = null;
+      }
+      if (pendingResults.size === 0) {
+        return;
+      }
+      completedCount += pendingResults.size;
+      dispatch(finishLoadingSourceCodeBatch(pendingResults, generation));
+      pendingResults = new Map();
+      onBatchRecorded(completedCount);
+    };
+
+    let nextIndex = 0;
+    const worker = async () => {
+      while (nextIndex < sourceIndexes.length && !shouldStop()) {
+        const sourceIndex = sourceIndexes[nextIndex++];
+        const result = await _fetchSourceCode(
+          state,
+          sourceIndex,
+          archiveCache,
+          {
+            onBeginUrlRequest: () => {},
+            onBeginBrowserConnectionQuery: () => {},
+          }
+        );
+        pendingResults.set(sourceIndex, result);
+        // The timer starts with the first outcome after a batch, which comes
+        // after the batch got rendered, so slow renders space out the batches.
+        if (batchTimeout === null) {
+          batchTimeout = setTimeout(recordBatch, SOURCE_CODE_BATCH_INTERVAL_MS);
+        }
+      }
+    };
+
+    try {
+      await Promise.all(
+        Array.from(
+          {
+            length: Math.min(
+              SOURCE_CODE_FETCH_CONCURRENCY,
+              sourceIndexes.length
+            ),
+          },
+          worker
+        )
+      );
+    } finally {
+      // The outcomes go into the cache even after a stop, so that they don't
+      // get fetched again.
+      recordBatch();
+    }
   };
 }
 

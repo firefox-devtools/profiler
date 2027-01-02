@@ -12,6 +12,7 @@ import type {
   SourceFormattingCacheState,
 } from 'firefox-profiler/types';
 import { combineReducers } from 'redux';
+import type { FetchSourceResult } from 'firefox-profiler/utils/fetch-source';
 import { assertExhaustiveCheck } from 'firefox-profiler/utils/types';
 import { updateFormatEdits } from 'firefox-profiler/profile-logic/js-format/formatted-source';
 
@@ -32,6 +33,16 @@ const sourceCodeCache: Reducer<SourceCodeCacheState> = (
       }
       const statuses = new Map(state.statuses);
       statuses.set(action.sourceIndex, _getSourceCodeStatus(action));
+      return { ...state, statuses };
+    }
+    case 'SOURCE_CODE_LOADING_BATCH_FINISHED': {
+      if (action.generation !== state.generation) {
+        return state;
+      }
+      const statuses = new Map(state.statuses);
+      for (const [sourceIndex, result] of action.results) {
+        statuses.set(sourceIndex, _getSourceCodeStatusForResult(result));
+      }
       return { ...state, statuses };
     }
     case 'PROFILE_LOADED':
@@ -65,6 +76,19 @@ function _getSourceCodeStatus(
       return { type: 'ERROR', errors: action.errors };
     default:
       throw assertExhaustiveCheck(action);
+  }
+}
+
+function _getSourceCodeStatusForResult(
+  result: FetchSourceResult
+): SourceCodeStatus {
+  switch (result.type) {
+    case 'SUCCESS':
+      return { type: 'AVAILABLE', code: result.source };
+    case 'ERROR':
+      return { type: 'ERROR', errors: result.errors };
+    default:
+      throw assertExhaustiveCheck(result);
   }
 }
 

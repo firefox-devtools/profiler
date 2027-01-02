@@ -1137,6 +1137,45 @@ describe('attemptToPublish', function () {
         ).toEqual([NATIVE_SOURCE]);
       });
 
+      it('records the downloaded files together rather than one by one', async function () {
+        const FILE_COUNT = 20;
+        const samples = Array.from(
+          { length: FILE_COUNT },
+          (_, i) =>
+            `F${i}[file:/home/user/moz/mozilla-central/dom/base/File${i}.cpp][lib:xul][address:${1000 + i}]`
+        ).join('  ');
+        const store = storeWithProfile(
+          getProfileFromTextSamples(samples).profile
+        );
+        connectFakeBrowser(store, async () => NATIVE_SOURCE);
+        const { dispatch, getState, subscribe } = store;
+        dispatch(turnOnSourceCodeSharing('download'));
+        expect(getSourceFilesToFetch(getState(), 'download').size).toBe(
+          FILE_COUNT
+        );
+
+        // Every update of the cache rebuilds the panel's file tree.
+        let cacheUpdateCount = 0;
+        let previousCache = getSourceCodeCache(getState());
+        const unsubscribe = subscribe(() => {
+          const cache = getSourceCodeCache(getState());
+          if (cache !== previousCache) {
+            cacheUpdateCount++;
+            previousCache = cache;
+          }
+        });
+        await dispatch(fetchSourceFilesToShare('download'));
+        unsubscribe();
+
+        expect(cacheUpdateCount).toBe(1);
+        expect(getSourceFilesToFetch(getState(), 'download').size).toBe(0);
+        expect(getSourceCodeFetchState(getState(), 'download')).toMatchObject({
+          totalCount: FILE_COUNT,
+          completedCount: FILE_COUNT,
+        });
+        await waitForEncodings(getState());
+      });
+
       it('also downloads the files picked while downloading', async function () {
         const OTHER_FILE = '/home/user/moz/mozilla-central/dom/base/Other.cpp';
         const resolvers = new Map<string, (source: string) => void>();
@@ -1239,8 +1278,8 @@ describe('attemptToPublish', function () {
           false
         );
 
-        // The late result still lands in the cache, so the file isn't stuck
-        // as loading, but the fetch reports the cancellation.
+        // The late result still lands in the cache, so the file doesn't get
+        // fetched again, but the fetch reports the cancellation.
         resolveFetch(NATIVE_SOURCE);
         expect(await fetchPromise).toEqual({ wasCancelled: true });
         expect(getSourceCodeSharingFiles(getState(), 'upload')).toMatchObject([
